@@ -24,6 +24,21 @@ function saveProjects() {
     } catch (e) { console.error('Projecten bewaren mislukt:', e.message); }
   }, 500);
 }
+// Weergavenamen: de projectnamen uit je Claude-app. Mapnamen worden er los aan gekoppeld
+// (half-life → Half Life), en project-names.json kan een map ook expliciet koppelen (velvet-table → PKR).
+let PNAMES = { names: [], aliases: {} };
+for (const f of [path.join(__dirname, 'project-names.json'), path.join(path.dirname(DATA), 'project-names.json')]) {
+  try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); PNAMES = { names: [...PNAMES.names, ...(j.names || [])], aliases: { ...PNAMES.aliases, ...(j.aliases || {}) } }; } catch { /* geen bestand */ }
+}
+const squash = (s) => String(s || '').toLowerCase().replace(/\bonline\b/g, '').replace(/[^a-z0-9]/g, '');
+function displayName(folder) {
+  const k = squash(folder);
+  if (!k) return folder;
+  for (const [from, to] of Object.entries(PNAMES.aliases)) if (squash(from) === k) return to;
+  const hit = PNAMES.names.find((n) => squash(n) === k) || (k.length >= 4 && PNAMES.names.find((n) => { const m = squash(n); return m.length >= 4 && (m.startsWith(k) || k.startsWith(m)); }));
+  return hit || folder;
+}
+
 // Gewone codemappen (scripts, src, tools…) zijn nooit een project: dan telt de map erboven.
 const CODE_DIRS = /^(src|lib|app|apps|packages|test|tests|spec|docs|scripts|public|assets|build|dist|bin|config|server|client|web|api|prisma|components|pages|node_modules|vendor|tools|work|tmp)$/i;
 // Tijdelijke mappen (_vt_voices_test, scratch-2026-12-…, tmp) horen bij het project erboven.
@@ -441,10 +456,11 @@ function onEvent(body) {
   const desk = deskProject(a, h);
   if (desk) a.desk = desk;
   // Start je Claude in een verzamelmap (zoals GamesDev), dan hoort de agent bij het project in die map waar hij werkt.
-  if (desk && a.cwdIsRepo === false) {
-    const top = String(a.cwd || '').replace(/\\/g, '/').replace(/\/$/, '');
-    const sub = `${top}/${desk}`;
-    if (a.project === top || a.project === sub) {
+  const inCollection = a.sub ? (agents.get(a.parent) || {}).cwdIsRepo === false : a.cwdIsRepo === false;
+  if (desk && inCollection) {
+    const top = lift(a.cwd);
+    const sub = lift(`${top}/${desk}`);
+    if (sub !== top && (a.project === top || a.project.startsWith(top + '/'))) {
       const holder = projects.get(top);
       if (holder && !holder.collection) { holder.collection = true; saveProjects(); }
       if (a.project !== sub) { const proj = touchProject(sub); a.project = proj.id; a.projectName = proj.name; }
@@ -570,7 +586,10 @@ const VERSION = require('crypto').createHash('sha1')
   .update(fs.readFileSync(__filename)).update(fs.readFileSync(path.join(__dirname, 'index.html'))).digest('hex').slice(0, 12);
 
 // Kamers met dezelfde zelfgekozen naam worden één kamer, ook als ze uit verschillende mappen komen.
-const roomKey = (p) => (p && p.alias ? 'naam:' + p.alias.toLowerCase() : p ? p.id : '');
+const roomKey = (p) => {
+  if (!p) return '';
+  return 'naam:' + (p.alias || displayName(p.name)).toLowerCase(); // gelijke namen = één kamer
+};
 function rooms() {
   const out = new Map();
   const busy = new Set([...agents.values()].map((a) => a.project));
@@ -578,7 +597,7 @@ function rooms() {
     if (p.collection && !busy.has(p.id)) continue; // verzamelmap: alleen tonen zolang er iemand nog niet weet waar hij werkt
     if (CODE_DIRS.test(path.posix.basename(p.id)) && !busy.has(p.id)) continue; // oude kamer van een codemap
     const key = roomKey(p), r = out.get(key);
-    if (!r) out.set(key, { id: key, name: p.alias || p.name, lastActive: p.lastActive, folders: [p.id] });
+    if (!r) out.set(key, { id: key, name: p.alias || displayName(p.name), lastActive: p.lastActive, folders: [p.id] });
     else { r.lastActive = Math.max(r.lastActive, p.lastActive); r.folders.push(p.id); }
   }
   return [...out.values()];
@@ -591,13 +610,13 @@ function snapshot() {
     build: { sha: (process.env.AGENT_STUDIO_SHA || '').slice(0, 7), pr: process.env.AGENT_STUDIO_PR || '', time: process.env.AGENT_STUDIO_BUILT || '' },
     projects: rooms(),
     messages: messages.slice(-100),
-    tasks: [...tasks.values()].sort((x, y) => y.updated - x.updated).slice(0, 300),
+    tasks: [...tasks.values()].sort((x, y) => y.updated - x.updated).slice(0, 300).map((t) => ({ ...t, projectName: displayName(t.projectName) })),
     agents: [...agents.values()].map(({ pending, ...rest }) => ({
       ...rest,
       project: roomKey(projects.get(rest.project)) || rest.project,
-      projectName: (projects.get(rest.project) || {}).alias || rest.projectName,
+      projectName: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
       short: label(rest),
-      deskLabel: rest.desk || rest.projectName,
+      deskLabel: displayName(rest.desk || rest.projectName),
     })),
   });
 }
