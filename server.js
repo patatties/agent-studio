@@ -272,6 +272,27 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
+  if (req.method === 'POST' && url === '/projects') {
+    // Bekende projecten van een computer: alleen toevoegen of de laatste activiteit bijwerken.
+    let raw = '';
+    req.on('data', (d) => { raw += d; if (raw.length > 2e5) req.destroy(); });
+    req.on('end', () => {
+      try {
+        let changed = false;
+        for (const { cwd, lastActive } of (JSON.parse(raw).projects || []).slice(0, 100)) {
+          const id = String(cwd || '').replace(/\\/g, '/').replace(/\/$/, '');
+          if (!id) continue;
+          const t = Math.min(Number(lastActive) || 0, Date.now());
+          const p = projects.get(id);
+          if (!p) { projects.set(id, { id, name: path.basename(id) || id, lastActive: t }); changed = true; }
+          else if (t > p.lastActive) { p.lastActive = t; changed = true; }
+        }
+        if (changed) { saveProjects(); broadcast(); }
+      } catch (e) { console.error('Ongeldige projectlijst:', e.message); }
+      res.writeHead(204).end();
+    });
+    return;
+  }
   if (req.method === 'POST' && url === '/event') {
     let raw = '';
     req.on('data', (d) => { raw += d; if (raw.length > 2e6) req.destroy(); });

@@ -26,6 +26,10 @@ De plugin draait `node`, dus Node.js 18 of nieuwer moet op die computer staan.
 
 De hooks gelden daarna voor al je projecten. Zonder draaiend dashboard merken je sessies er niets van.
 
+Sessies die al openstonden doen mee zodra je daarin `/reload-plugins` typt; ze verschijnen bij hun volgende actie.
+Bij de eerste sessie na de installatie (en daarna hooguit eens per zes uur) meldt de plugin ook alle projecten
+waar je de afgelopen 30 dagen met Claude Code aan werkte, zodat ze meteen als kamer in het kantoor staan.
+
 Elke gebruiker installeert de plugin in zijn eigen Claude Code, met zijn eigen account; het dashboard ziet alleen wat de hooks melden.
 
 ## 2. Dashboard starten
