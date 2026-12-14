@@ -1,6 +1,8 @@
 # Starten:    docker compose up -d
-# Bijwerken:  docker compose pull && docker compose up -d
+# Bijwerken gaat vanzelf: de dienst "updater" kijkt elk uur of er een nieuwe image is.
+# Met de hand bijwerken kan ook: docker compose pull && docker compose up -d
 # Zelf bouwen uit deze map in plaats van de kant-en-klare image: docker compose up -d --build
+name: agent-studio
 services:
   agent-studio:
     # Kant-en-klare image. Voor Docker Hub: zet AGENT_STUDIO_IMAGE=<gebruiker>/agent-studio:latest in .env
@@ -20,5 +22,25 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+  # Houdt het dashboard automatisch bij: haalt elk uur de nieuwste image op en herstart alleen als er iets nieuws is.
+  # Uitzetten: haal dit blok weg, of start met "docker compose up -d agent-studio".
+  updater:
+    image: docker:cli
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./:/work:ro
+    working_dir: /work
+    environment:
+      EVERY: ${AGENT_STUDIO_UPDATE_EVERY:-3600}
+    entrypoint:
+      - sh
+      - -c
+      - |
+        while true; do
+          sleep "$$EVERY"
+          docker compose pull -q agent-studio && docker compose up -d --no-deps --no-build agent-studio
+          docker image prune -f >/dev/null 2>&1
+        done
 volumes:
   studio-data:
