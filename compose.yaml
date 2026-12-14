@@ -33,10 +33,15 @@ services:
     working_dir: /work
     environment:
       EVERY: ${AGENT_STUDIO_UPDATE_EVERY:-300}
+      IMAGE: ${AGENT_STUDIO_IMAGE:-ghcr.io/patatties/agent-studio:latest}
     entrypoint:
       - sh
       - -c
       - |
+        case "$$IMAGE" in
+          *:latest|*/agent-studio) ;;
+          *) echo "LET OP: AGENT_STUDIO_IMAGE=$$IMAGE is niet :latest; nieuwe versies komen alleen binnen als die tag meebeweegt. Voor alle updates: zet hem op ...:latest in .env." ;;
+        esac
         while true; do
           sleep "$$EVERY"
           docker compose pull -q agent-studio && docker compose up -d --no-deps --no-build agent-studio
