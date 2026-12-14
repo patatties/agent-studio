@@ -24,8 +24,15 @@ function saveProjects() {
     } catch (e) { console.error('Projecten bewaren mislukt:', e.message); }
   }, 500);
 }
+// Gewone codemappen (scripts, src, tools…) zijn nooit een project: dan telt de map erboven.
+const CODE_DIRS = /^(src|lib|app|apps|packages|test|tests|spec|docs|scripts|public|assets|build|dist|bin|config|server|client|web|api|prisma|components|pages|node_modules|vendor|tools|work|tmp)$/i;
+function lift(id) {
+  let p = String(id || '').replace(/\\/g, '/').replace(/\/$/, '');
+  while (CODE_DIRS.test(path.posix.basename(p)) && p.split('/').filter(Boolean).length > 2) p = path.posix.dirname(p);
+  return p;
+}
 function touchProject(cwd) {
-  const id = String(cwd || '').replace(/\\/g, '/').replace(/\/$/, '') || 'onbekend';
+  const id = lift(cwd) || 'onbekend';
   let p = projects.get(id);
   if (!p) { p = { id, name: path.basename(id) || id, lastActive: Date.now() }; projects.set(id, p); saveProjects(); }
   else if (Date.now() - p.lastActive > 60000) { p.lastActive = Date.now(); saveProjects(); }
@@ -155,7 +162,7 @@ function getAgent(h, root) {
     agents.set(key, a);
   }
   // Werkt de agent in een project binnen zijn map (bijvoorbeeld GamesDev/PKR), dan verhuist hij naar die kamer.
-  if (root && root !== a.project) {
+  if (root && lift(root) !== a.project) {
     const proj = touchProject(root);
     a.project = proj.id; a.projectName = proj.name;
   } else touchProject(a.project);
@@ -263,7 +270,6 @@ function shortLine(text) {
 // Alleen als de werkmap zelf geen git-repository is: dan is het een verzamelmap met losse projecten.
 function norm(p) { return String(p || '').replace(/\\/g, '/').replace(/^\/([a-zA-Z])\//, '$1:/').replace(/\/+$/, '').toLowerCase(); }
 // Gewone codemappen zijn geen project: dan staat de projectnaam zelf op het bordje.
-const CODE_DIRS = /^(src|lib|app|apps|packages|test|tests|spec|docs|scripts|public|assets|build|dist|bin|config|server|client|web|api|prisma|components|pages|node_modules|vendor|tools|work|tmp)$/i;
 function deskProject(a, h) {
   if (a.cwdIsRepo) return '';
   const i = h.tool_input || {};
@@ -318,7 +324,8 @@ function rootFrom(h, dirs) {
   if (!Array.isArray(dirs) || !dirs.length) return '';
   const [cwd, ...below] = dirs;
   if (h.hook_event_name === 'SessionStart' || (cwd.names || []).includes('.git')) return cwd.path;
-  for (const d of below) if ((d.names || []).some((n) => MARKER.test(n))) return d.path;
+  // Alleen een echte git-repo onder de werkmap telt als ander project; een losse package.json of README niet.
+  for (const d of below) if ((d.names || []).includes('.git')) return d.path;
   return '';
 }
 
@@ -329,7 +336,7 @@ function mergeProjects(list) {
     .sort((a, b) => b.lastActive - a.lastActive).slice(0, 40);
   let changed = false;
   for (const { cwd, lastActive } of recent) {
-    const id = String(cwd).replace(/\\/g, '/').replace(/\/$/, '');
+    const id = lift(cwd);
     const t = Math.min(Number(lastActive) || 0, Date.now());
     const p = projects.get(id);
     if (!p) { projects.set(id, { id, name: path.basename(id) || id, lastActive: t }); changed = true; }
@@ -529,6 +536,7 @@ function rooms() {
   const busy = new Set([...agents.values()].map((a) => a.project));
   for (const p of projects.values()) {
     if (p.collection && !busy.has(p.id)) continue; // verzamelmap: alleen tonen zolang er iemand nog niet weet waar hij werkt
+    if (CODE_DIRS.test(path.posix.basename(p.id)) && !busy.has(p.id)) continue; // oude kamer van een codemap
     const key = roomKey(p), r = out.get(key);
     if (!r) out.set(key, { id: key, name: p.alias || p.name, lastActive: p.lastActive, folders: [p.id] });
     else { r.lastActive = Math.max(r.lastActive, p.lastActive); r.folders.push(p.id); }
