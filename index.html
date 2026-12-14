@@ -55,8 +55,9 @@
   @keyframes nudge { 50% { margin-bottom: 3px; } }
   .bubble[data-status="idle"] { border-color: var(--ok); }
   .bubble[data-status="gone"] { border-color: var(--ok); opacity: .85; }
-  .bubble .btn { display: none; margin-top: 5px; font: 11px var(--mono); }
+  .bubble .btn { display: none; position: absolute; top: 2px; right: 2px; padding: 0 5px; font: 11px var(--mono); line-height: 16px; box-shadow: none; }
   .bubble[data-status="idle"] .btn { display: inline-block; }
+  .bubble[data-status="idle"] { padding-right: 22px; }
 
   #empty { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); text-align: center; color: #b9b3d6;
     max-width: 520px; font-size: 13px; }
@@ -81,7 +82,7 @@
 <div id="bar">
   <h1>Agent Studio</h1>
   <span id="summary"></span>
-  <button class="btn ok" id="approve-all" hidden>Alles goedkeuren</button>
+  <button class="btn" id="approve-all" hidden title="Haalt alle agents die klaar zijn van kantoor. Dit doet niets met Claude zelf.">Klaar-agents opruimen</button>
   <button class="btn" id="sound"></button>
   <span id="conn">verbinden…</span>
 </div>
@@ -528,7 +529,7 @@ function sync(st) {
 
   const n = st.agents.length, busy = st.agents.filter((a) => a.status === 'working' || a.status === 'thinking').length;
   const wait = st.agents.filter((a) => a.status === 'waiting').length, done = st.agents.filter((a) => a.status === 'idle' && !a.sub).length;
-  $('#summary').innerHTML = `${st.projects.length} projecten · ${n} aan tafel · ${busy} bezig` + (wait ? ` · <b>${wait} wacht op jou</b>` : '') + (done ? ` · ${done} klaar voor goedkeuring` : '');
+  $('#summary').innerHTML = `${st.projects.length} projecten · ${n} aan tafel · ${busy} bezig` + (wait ? ` · <b>${wait} wacht op jou</b>` : '') + (done ? ` · ${done} klaar` : '');
   $('#approve-all').hidden = !done;
   $('#empty').hidden = n > 0;
   document.title = (wait ? `(${wait}) ` : '') + 'Agent Studio';
@@ -743,7 +744,7 @@ function placeDom(t) {
     if (!w.pos) continue;
     if (!w.bubble) {
       w.bubble = document.createElement('div'); w.bubble.className = 'bubble';
-      w.bubble.innerHTML = '<p class="thought"></p><p class="action"></p><button class="btn ok">Goedkeuren</button>';
+      w.bubble.innerHTML = '<p class="thought"></p><p class="action"></p><button class="btn" title="Haal deze agent van kantoor. Dit doet niets met Claude zelf.">×</button>';
       w.bubble.onclick = () => { selected = w.id; renderPanel(); };
       w.bubble.querySelector('button').onclick = (e) => { e.stopPropagation(); post('/approve', { id: w.id }); };
       w.tag = document.createElement('div'); w.tag.className = 'tag';
