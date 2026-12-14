@@ -44,6 +44,26 @@ const ROLES = {
 
 function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 function clip(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+// Maakt van ruwe prompt- of modeltekst een korte, leesbare zin: geen XML-omhulsels, codeblokken of opmaak.
+function tidy(s) {
+  s = String(s || '');
+  // Doorgestuurde berichten (<note>, <message>, <cited>): neem de inhoud van het laatste blok.
+  const blocks = [...s.matchAll(/<(note|message|cited)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[2].trim()).filter(Boolean);
+  if (blocks.length) s = blocks[blocks.length - 1];
+  s = s
+    .replace(/<(system-[\w-]+|untrusted[\w-]*|session-context|wake)\b[\s\S]*?<\/\1>/g, ' ')
+    .replace(/```[\s\S]*?(```|$)/g, ' [code] ')
+    .replace(/<\/?[a-zA-Z][\w:-]*(\s[^<>]*)?\/?>/g, ' ')
+    .replace(/`([^`\n]{1,60})`/g, '$1').replace(/`+/g, '')
+    .replace(/^\s{0,3}(#{1,6}\s+|[-*+]\s+|\d+\.\s+|>\s*)/gm, '')
+    .replace(/(\*\*|__)(.*?)\1/g, '$2')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/(\s*\[code\]\s*)+/g, ' [code] ');
+  // Regels die vooral uit code bestaan weglaten.
+  s = s.split('\n').filter((l) => { const t = l.trim(); if (!t) return false;
+    const sym = (t.match(/[{}();=<>\[\]$|\\]/g) || []).length; return sym < 6 || sym / t.length < 0.12; }).join(' ');
+  return s.replace(/\s+/g, ' ').trim();
+}
 function firstLine(s) { return String(s || '').split('\n').map((l) => l.trim()).find(Boolean) || ''; }
 
 function pickName(id) {
@@ -117,13 +137,13 @@ function describe(tool, i, cwd) {
   return `Ik gebruik ${tool}: ${clip(JSON.stringify(i), 100)}`;
 }
 
-function getAgent(h) {
+function getAgent(h, root) {
   const key = h.agent_id ? `${h.session_id}:${h.agent_id}` : h.session_id;
   let a = agents.get(key);
   if (!a) {
     const parent = h.agent_id ? agents.get(h.session_id) : null;
     const cwd = parent ? parent.cwd : (h.cwd || '');
-    const proj = touchProject(cwd);
+    const proj = touchProject(parent ? parent.project : (root || cwd));
     a = {
       id: key, session: h.session_id, sub: !!h.agent_id, agentType: h.agent_type || '',
       parent: h.agent_id ? h.session_id : null, boss: parent ? parent.name : '',
@@ -134,7 +154,11 @@ function getAgent(h) {
     };
     agents.set(key, a);
   }
-  touchProject(a.cwd);
+  // Werkt de agent in een project binnen zijn map (bijvoorbeeld GamesDev/PKR), dan verhuist hij naar die kamer.
+  if (root && root !== a.project) {
+    const proj = touchProject(root);
+    a.project = proj.id; a.projectName = proj.name;
+  } else touchProject(a.project);
   a.lastSeen = Date.now();
   return a;
 }
@@ -150,22 +174,22 @@ function think(a, status, thought, action) {
 function onEvent(body) {
   const h = body && body.hook;
   if (!h || !h.session_id) return;
-  const mind = clip(body.mind, 420);
+  const mind = clip(tidy(body.mind), 420);
   const ev = h.hook_event_name;
 
   if (ev === 'SessionEnd') {
     for (const [k, a] of agents) if (a.session === h.session_id) agents.delete(k);
     return;
   }
-  const a = getAgent(h);
+  const a = getAgent(h, typeof body.root === 'string' ? body.root.replace(/\\/g, '/').replace(/\/$/, '') : '');
 
   switch (ev) {
     case 'SessionStart':
       if (!a.thought) think(a, 'idle', 'Ik ben binnen. Even kijken wat er vandaag ligt.', '');
       break;
     case 'UserPromptSubmit':
-      a.task = clip(h.prompt, 160);
-      think(a, 'thinking', `Nieuwe opdracht: “${clip(h.prompt, 260)}” Even bedenken hoe ik dit aanpak.`, '');
+      a.task = clip(tidy(h.prompt), 160);
+      think(a, 'thinking', `Nieuwe opdracht: “${clip(tidy(h.prompt), 260)}” Even bedenken hoe ik dit aanpak.`, '');
       break;
     case 'PreToolUse': {
       const action = describe(h.tool_name, h.tool_input, a.cwd);
@@ -181,13 +205,13 @@ function onEvent(body) {
       if (a.status !== 'gone') a.status = 'thinking';
       break;
     case 'Notification':
-      think(a, 'waiting', `Ik kan niet verder zonder jou: ${clip(h.message, 220)}`, '');
+      think(a, 'waiting', `Ik kan niet verder zonder jou: ${clip(tidy(h.message), 220)}`, '');
       break;
     case 'PreCompact':
       think(a, 'thinking', 'Mijn hoofd zit vol. Ik vat even samen wat ik tot nu toe weet.', '');
       break;
     case 'Stop':
-      think(a, 'idle', `Klaar. ${clip(h.last_assistant_message || mind || 'Ik wacht op de volgende opdracht.', 380)}`, '');
+      think(a, 'idle', `Klaar. ${clip(tidy(h.last_assistant_message) || mind || 'Ik wacht op de volgende opdracht.', 380)}`, '');
       break;
     case 'SubagentStart': {
       const parent = agents.get(h.session_id);
@@ -198,12 +222,12 @@ function onEvent(body) {
       }
       a.task = job ? clip(job.description, 160) : '';
       think(a, 'thinking', job
-        ? `${a.boss || 'De lead'} haalt me erbij voor: “${clip(job.description, 100)}”. ${clip(job.prompt, 260)}`
+        ? `${a.boss || 'De lead'} haalt me erbij voor: “${clip(tidy(job.description), 100)}”. ${clip(tidy(job.prompt), 260)}`
         : 'Ik ben erbij gehaald. Even inlezen wat de bedoeling is.', '');
       break;
     }
     case 'SubagentStop':
-      think(a, 'gone', `Klaar, ik lever in. ${clip(h.last_assistant_message || mind, 300)}`, '');
+      think(a, 'gone', `Klaar, ik lever in. ${clip(tidy(h.last_assistant_message) || mind, 300)}`, '');
       a.goneAt = Date.now();
       break;
   }
