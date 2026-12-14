@@ -184,6 +184,8 @@ function shortLine(text) {
 // Aan welk project werkt de agent binnen zijn map? Kijkt naar paden in de tool-aanroep (ook in shell-commando's).
 // Alleen als de werkmap zelf geen git-repository is: dan is het een verzamelmap met losse projecten.
 function norm(p) { return String(p || '').replace(/\\/g, '/').replace(/^\/([a-zA-Z])\//, '$1:/').replace(/\/+$/, '').toLowerCase(); }
+// Gewone codemappen zijn geen project: dan staat de projectnaam zelf op het bordje.
+const CODE_DIRS = /^(src|lib|app|apps|packages|test|tests|spec|docs|scripts|public|assets|build|dist|bin|config|server|client|web|api|prisma|components|pages|node_modules|vendor|tools|work|tmp)$/i;
 function deskProject(a, h) {
   if (a.cwdIsRepo) return '';
   const i = h.tool_input || {};
@@ -196,10 +198,10 @@ function deskProject(a, h) {
     let k = low.indexOf(cwd + '/');
     if (k >= 0) {
       const seg = t.slice(k + cwd.length + 1).split(/[\/\s"';&|]/)[0];
-      if (seg && !/\.[a-z0-9]{1,5}$/i.test(seg) && !seg.startsWith('.')) return seg;
+      if (seg && !/\.[a-z0-9]{1,5}$/i.test(seg) && !seg.startsWith('.') && !CODE_DIRS.test(seg)) return seg;
     }
     const cd = t.match(/(?:^|&&|;)\s*cd\s+["']?([\w.-]+)(?:[\/"'\s]|$)/);
-    if (cd && cd[1] !== '..' && cd[1] !== '.') return cd[1];
+    if (cd && cd[1] !== '..' && cd[1] !== '.' && !CODE_DIRS.test(cd[1])) return cd[1];
   }
   return '';
 }
@@ -282,6 +284,7 @@ function onEvent(body) {
       break;
     case 'UserPromptSubmit':
       a.task = clip(tidy(h.prompt), 160);
+      a.label = 'Denkt na';
       think(a, 'thinking', `Nieuwe opdracht: “${clip(tidy(h.prompt), 260)}” Even bedenken hoe ik dit aanpak.`, '');
       break;
     case 'PreToolUse': {
@@ -291,6 +294,7 @@ function onEvent(body) {
         a.pending.push({ type: i.subagent_type || '', description: i.description || '', prompt: i.prompt || '' });
       }
       const waiting = h.tool_name === 'AskUserQuestion' || h.tool_name === 'ExitPlanMode';
+      a.label = toolLabel(h.tool_name, h.tool_input);
       think(a, waiting ? 'waiting' : 'working', mind || action, mind ? action : '');
       break;
     }
@@ -301,6 +305,7 @@ function onEvent(body) {
       think(a, 'waiting', `Ik kan niet verder zonder jou: ${clip(tidy(h.message), 220)}`, '');
       break;
     case 'PreCompact':
+      a.label = 'Ruimt geheugen op';
       think(a, 'thinking', 'Mijn hoofd zit vol. Ik vat even samen wat ik tot nu toe weet.', '');
       break;
     case 'Stop':
@@ -326,6 +331,43 @@ function onEvent(body) {
   }
 }
 
+// Een paar woorden voor in de ballon: in één oogopslag zien wat een agent doet.
+function base(p) { return String(p || '').split(/[\\/]/).filter(Boolean).pop() || ''; }
+function toolLabel(tool, i) {
+  i = i || {};
+  const f = base(i.file_path || i.notebook_path);
+  switch (tool) {
+    case 'Read': return f ? `Leest ${f}` : 'Leest code';
+    case 'Edit': case 'MultiEdit': case 'Write': case 'NotebookEdit': return f ? `Schrijft ${f}` : 'Schrijft code';
+    case 'Grep': case 'Glob': case 'LS': return 'Zoekt in de code';
+    case 'WebSearch': case 'WebFetch': return 'Zoekt op internet';
+    case 'Agent': case 'Task': return 'Zet een collega in';
+    case 'TodoWrite': case 'TaskCreate': case 'TaskUpdate': return 'Plant het werk';
+    case 'AskUserQuestion': return 'Heeft een vraag voor je';
+    case 'ExitPlanMode': return 'Plan klaar, wacht op jou';
+    case 'Skill': case 'ToolSearch': return 'Pakt gereedschap';
+    case 'Bash': {
+      const c = String(i.command || '');
+      if (/\b(test|tests|jest|vitest|pytest|mocha|playwright|spec)\b/i.test(c)) return 'Draait tests';
+      if (/\b(build|tsc|webpack|vite|compile|make|cargo|dotnet|gradle)\b/i.test(c)) return 'Bouwt het project';
+      if (/\b(npm|pnpm|yarn|pip|bun)\s+(i|install|add)\b/i.test(c)) return 'Installeert pakketten';
+      if (/\bgit\s+(commit|push)\b/.test(c)) return 'Slaat werk op in git';
+      if (/\bgit\b/.test(c)) return 'Kijkt in git';
+      if (/\b(lint|eslint|prettier|ruff)\b/i.test(c)) return 'Controleert de code';
+      if (/^\s*(ls|dir|cat|head|tail|find|grep|rg|type|Get-ChildItem)\b/i.test(c)) return 'Bekijkt bestanden';
+      return 'Draait een commando';
+    }
+  }
+  if (tool && tool.startsWith('mcp__')) return `Gebruikt ${tool.split('__')[1].replace(/[_-]/g, ' ')}`;
+  return tool ? `Gebruikt ${tool}` : 'Aan het werk';
+}
+function label(a) {
+  if (a.status === 'waiting') return a.label && /vraag|plan/i.test(a.label) ? a.label : 'Wacht op jou';
+  if (a.status === 'idle') return 'Klaar';
+  if (a.status === 'gone') return 'Levert in';
+  return a.label || 'Denkt na';
+}
+
 // Versie van deze server: verandert bij elke nieuwe image, zodat open browsers zichzelf verversen.
 const VERSION = require('crypto').createHash('sha1')
   .update(fs.readFileSync(__filename)).update(fs.readFileSync(path.join(__dirname, 'index.html'))).digest('hex').slice(0, 12);
@@ -336,7 +378,7 @@ function snapshot() {
     projects: [...projects.values()],
     agents: [...agents.values()].map(({ pending, ...rest }) => ({
       ...rest,
-      short: shortLine(rest.thought) || shortLine(rest.action),
+      short: label(rest),
       deskLabel: rest.desk || rest.projectName,
     })),
   });
