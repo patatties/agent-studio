@@ -67,7 +67,7 @@
   #empty b { color: var(--gold); font-size: 15px; }
   #empty code { background: var(--ink); padding: 1px 6px; }
 
-  aside { position: fixed; top: 36px; right: 0; bottom: 0; width: min(420px, 100vw); background: var(--ink);
+  aside { position: fixed; top: 36px; z-index: 7; right: 0; bottom: 0; width: min(420px, 100vw); background: var(--ink);
     border-left: 3px solid #0e0b1a; transform: translateX(105%); transition: transform .18s steps(6); z-index: 6;
     display: flex; flex-direction: column; }
   aside.open { transform: none; }
@@ -77,6 +77,45 @@
   #stream time { font-size: 10px; color: #9d97bd; }
   #stream p { margin: 2px 0 0; overflow-wrap: anywhere; font: 13px/1.4 system-ui, sans-serif; color: var(--paper); }
   #stream p.act { font: 11px/1.4 var(--mono); color: #9d97bd; }
+
+  /* ── Takenbord ── */
+  #board { position: fixed; left: 0; right: 0; top: 36px; height: 146px; display: none; gap: 10px; padding: 6px 10px;
+    background: #191430; border-bottom: 3px solid #0e0b1a; z-index: 4; }
+  body.has-board #board { display: flex; }
+  #board .col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  #board h4 { margin: 0 0 2px; font: 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #9d97bd; }
+  #board h4 b { color: var(--gold); }
+  .kcard { display: flex; gap: 6px; align-items: center; background: var(--paper); color: var(--ink); padding: 2px 6px;
+    font: 12px/17px system-ui, "Segoe UI", sans-serif; cursor: pointer; border-left: 4px solid #9d97bd; white-space: nowrap; }
+  .kcard:hover { background: #fff; }
+  .kcard span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .kcard small { font: 10px var(--mono); color: #6b6585; }
+  .kcard[data-s="doing"] { border-left-color: #f7c948; }
+  .kcard[data-s="done"] { border-left-color: var(--ok); color: #6b6585; }
+  .kcard.blocked span::before { content: "⛔ "; }
+  #board .side { display: flex; flex-direction: column; justify-content: flex-end; }
+  .pill { font: 10px var(--mono); padding: 1px 6px; color: #fff; background: #6b6585; text-transform: uppercase; letter-spacing: .06em; }
+  .pill[data-s="doing"] { background: #b8860b; } .pill[data-s="done"] { background: var(--ok); }
+  .modal { position: fixed; inset: 0; background: rgba(14, 11, 26, .7); z-index: 20; display: none; align-items: center; justify-content: center; }
+  .modal.open { display: flex; }
+  .modal .box { background: var(--ink); color: var(--paper); border: 3px solid #0e0b1a; width: min(760px, 94vw); max-height: 86vh;
+    display: flex; flex-direction: column; box-shadow: 6px 6px 0 rgba(0,0,0,.4); }
+  .modal header { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 3px solid #0e0b1a; }
+  .modal header h3 { margin: 0; flex: 1; font: 600 15px/1.3 system-ui, sans-serif; color: var(--gold); }
+  .modal .body { overflow: auto; padding: 12px 16px 20px; font: 13px/1.45 system-ui, sans-serif; }
+  .modal dl { display: grid; grid-template-columns: 130px 1fr; gap: 4px 10px; margin: 0 0 14px; }
+  .modal dt { color: #9d97bd; font: 11px var(--mono); text-transform: uppercase; padding-top: 2px; }
+  .modal dd { margin: 0; }
+  .modal h5 { margin: 14px 0 6px; font: 11px var(--mono); color: #9d97bd; text-transform: uppercase; letter-spacing: .1em; }
+  .modal .link { color: #9ff3ff; cursor: pointer; text-decoration: underline dotted; }
+  .modal .cmt { border-left: 2px solid #3a3358; padding: 2px 0 2px 10px; margin-bottom: 8px; }
+  .modal .cmt time { display: block; font: 10px var(--mono); color: #9d97bd; }
+  .trow { display: flex; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid #2a2445; }
+  .trow .tog { width: 16px; cursor: pointer; color: #9d97bd; font: 12px var(--mono); }
+  .trow .t { flex: 1; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trow small { font: 10px var(--mono); color: #9d97bd; white-space: nowrap; }
+  .subs { margin-left: 24px; }
+  .subs .trow { font-size: 12px; }
 </style>
 </head>
 <body>
@@ -89,6 +128,9 @@
   <button class="btn" id="sound"></button>
   <span id="conn">verbinden…</span>
 </div>
+<div id="board"></div>
+<div class="modal" id="card-modal"><div class="box"><header><h3 id="card-title"></h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="card-body"></div></div></div>
+<div class="modal" id="all-modal"><div class="box"><header><h3>Alle taken</h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="all-body"></div></div></div>
 <div id="empty" hidden>
   <p><b>Het is stil op kantoor</b></p>
   <p>Start een Claude Code-sessie in een van je projecten, of draai <code>node demo.js</code> om het kantoor tot leven te zien komen.</p>
@@ -448,7 +490,7 @@ function dimRoom(r) {
 
 // ───────────────────────── toestand ─────────────────────────
 let S = 3, W = 0, H = 0, TOP = 13;
-let state = { agents: [], projects: [] };
+let state = { agents: [], projects: [], tasks: [] };
 const rooms = new Map(), workers = new Map();
 let particles = [], couriers = [], rings = [];
 let selected = null, firstSync = true, fighting = false;
@@ -456,7 +498,7 @@ let SLOT_W = 86, SLOT_H = 84;
 
 function resize() {
   S = innerWidth >= 2300 ? 4 : innerWidth < 900 ? 2 : 3;
-  W = Math.ceil(innerWidth / S); H = Math.ceil(innerHeight / S); TOP = Math.ceil(38 / S);
+  W = Math.ceil(innerWidth / S); H = Math.ceil(innerHeight / S); TOP = Math.ceil((38 + (document.body.classList.contains('has-board') ? 149 : 0)) / S);
   cv.width = W; cv.height = H; cv.style.width = W * S + 'px'; cv.style.height = H * S + 'px';
   ctx.imageSmoothingEnabled = false;
   SLOT_W = Math.max(UW + 4, Math.round(262 / S)); SLOT_H = UH + 6 + Math.round(122 / S);
@@ -506,6 +548,7 @@ function newRoom(p) {
 }
 function sync(st) {
   state = st;
+  renderBoard();
   const now = performance.now() / 1000;
   const seen = new Set();
   for (const p of st.projects) { seen.add(p.id); if (!rooms.has(p.id)) rooms.set(p.id, newRoom(p)); const r = rooms.get(p.id); r.name = p.name; r.folders = p.folders || [p.id]; }
@@ -808,6 +851,107 @@ function renderPanel() {
     stream.append(row);
   }
 }
+
+// ───────────────────────── takenbord ─────────────────────────
+const SLABEL = { todo: 'To do', doing: 'In progress', done: 'Done' };
+const KIND = { opdracht: 'Opdracht', taak: 'Taak', collega: 'Collega ingeschakeld' };
+let openCard = null, openAll = false;
+const expanded = new Set();
+function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+function ago(t) { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'net' : m < 60 ? `${m} min` : `${Math.round(m / 60)} u`; }
+function taskMap() { return new Map((state.tasks || []).map((t) => [t.id, t])); }
+function childrenOf(id) { return (state.tasks || []).filter((t) => t.parent === id).sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.created - b.created); }
+function isBlocked(t, map) { return (t.blockedBy || []).some((b) => map.get(b) && map.get(b).status !== 'done'); }
+function kcard(t, map) {
+  const c = el('div', 'kcard'); c.dataset.s = t.status; c.classList.toggle('blocked', isBlocked(t, map));
+  c.append(el('span', '', t.title || '(zonder titel)'), el('small', '', `${t.projectName || ''} · ${t.agent || ''}`));
+  c.onclick = () => { openCard = t.id; renderCard(); };
+  return c;
+}
+function renderBoard() {
+  const list = state.tasks || [], map = taskMap();
+  const has = list.length > 0;
+  if (document.body.classList.contains('has-board') !== has) { document.body.classList.toggle('has-board', has); resize(); }
+  const key = list.map((t) => t.id + t.status + t.updated).join('|');
+  const board = $('#board');
+  if (board.dataset.key !== key) {
+    board.dataset.key = key; board.textContent = '';
+    // Op het bord: losse taken, en opdrachten zonder eigen takenlijst.
+    const cards = list.filter((t) => t.kind !== 'opdracht' || !list.some((x) => x.parent === t.id));
+    for (const s of ['todo', 'doing', 'done']) {
+      const col = el('div', 'col'), all = cards.filter((t) => t.status === s);
+      const h = el('h4'); h.append(SLABEL[s] + ' '); h.append(el('b', '', String(all.length))); col.append(h);
+      for (const t of all.slice(0, 5)) col.append(kcard(t, map));
+      board.append(col);
+    }
+    const side = el('div', 'side'), b = el('button', 'btn', `Alles bekijken (${list.filter((t) => !t.parent).length})`);
+    b.onclick = () => { openAll = true; renderAll(); };
+    side.append(b); board.append(side);
+  }
+  if (openCard) renderCard();
+  if (openAll) renderAll();
+}
+function link(id, map) {
+  const t = map.get(id); const a = el('span', 'link', t ? t.title : id.split(':k').pop());
+  if (t) a.onclick = () => { openCard = id; renderCard(); };
+  return a;
+}
+function renderCard() {
+  const map = taskMap(), t = map.get(openCard);
+  $('#card-modal').classList.toggle('open', !!t);
+  if (!t) return;
+  $('#card-title').textContent = t.title || '(zonder titel)';
+  const body = $('#card-body'); body.textContent = '';
+  const dl = el('dl');
+  const row = (k, v) => { dl.append(el('dt', '', k)); const d = el('dd'); d.append(v); dl.append(d); };
+  const pill = el('span', 'pill', SLABEL[t.status]); pill.dataset.s = t.status;
+  row('Status', pill);
+  row('Soort', KIND[t.kind] || t.kind || '');
+  row('Project', t.projectName || '');
+  row('Agent', t.agent || '');
+  if (t.parent && map.get(t.parent)) row('Hoort bij', link(t.parent, map));
+  const deps = (ids) => { const s = el('span'); ids.forEach((id, n) => { if (n) s.append(', '); s.append(link(id, map)); }); return s; };
+  if ((t.blockedBy || []).length) row('Wacht op', deps(t.blockedBy));
+  if ((t.blocks || []).length) row('Blokkeert', deps(t.blocks));
+  row('Bijgewerkt', `${ago(t.updated)} geleden`);
+  body.append(dl);
+  if (t.desc) { body.append(el('h5', '', 'Beschrijving'), el('p', '', t.desc)); }
+  const kids = childrenOf(t.id);
+  if (kids.length) {
+    body.append(el('h5', '', `Subtaken (${kids.filter((k) => k.status === 'done').length}/${kids.length} klaar)`));
+    for (const k of kids) { const r = el('div', 'trow'); const p = el('span', 'pill', SLABEL[k.status]); p.dataset.s = k.status; const ti = el('span', 't', k.title); ti.onclick = () => { openCard = k.id; renderCard(); }; r.append(p, ti); body.append(r); }
+  }
+  body.append(el('h5', '', `Opmerkingen (${(t.comments || []).length})`));
+  for (const c of [...(t.comments || [])].reverse()) { const d = el('div', 'cmt'); d.append(el('time', '', new Date(c.t).toLocaleTimeString('nl-NL')), el('div', '', c.text)); body.append(d); }
+}
+function renderAll() {
+  $('#all-modal').classList.toggle('open', openAll);
+  if (!openAll) return;
+  const body = $('#all-body'), top = (state.tasks || []).filter((t) => !t.parent);
+  const key = (state.tasks || []).map((t) => t.id + t.status).join('|') + [...expanded].join();
+  if (body.dataset.key === key) return;
+  body.dataset.key = key; body.textContent = '';
+  if (!top.length) body.append(el('p', '', 'Nog geen taken.'));
+  for (const t of top) {
+    const kids = childrenOf(t.id), r = el('div', 'trow');
+    const tog = el('span', 'tog', kids.length ? (expanded.has(t.id) ? '▾' : '▸') : '');
+    tog.onclick = () => { expanded.has(t.id) ? expanded.delete(t.id) : expanded.add(t.id); renderAll(); };
+    const p = el('span', 'pill', SLABEL[t.status]); p.dataset.s = t.status;
+    const ti = el('span', 't', t.title); ti.onclick = () => { openCard = t.id; renderCard(); };
+    r.append(tog, p, ti, el('small', '', `${t.projectName || ''} · ${t.agent || ''}${kids.length ? ` · ${kids.filter((k) => k.status === 'done').length}/${kids.length}` : ''}`));
+    body.append(r);
+    if (kids.length && expanded.has(t.id)) {
+      const sub = el('div', 'subs');
+      for (const k of kids) { const kr = el('div', 'trow'); const kp = el('span', 'pill', SLABEL[k.status]); kp.dataset.s = k.status; const kt = el('span', 't', k.title); kt.onclick = () => { openCard = k.id; renderCard(); }; kr.append(el('span', 'tog', ''), kp, kt, el('small', '', k.agent || '')); sub.append(kr); }
+      body.append(sub);
+    }
+  }
+}
+for (const m of document.querySelectorAll('.modal')) {
+  m.onclick = (e) => { if (e.target === m || e.target.hasAttribute('data-close')) { if (m.id === 'card-modal') openCard = null; else openAll = false; m.classList.remove('open'); } };
+}
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (openCard) { openCard = null; renderCard(); } else if (openAll) { openAll = false; renderAll(); } } });
+
 $('#panel-close').onclick = () => { selected = null; renderPanel(); };
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { selected = null; renderPanel(); } });
 cv.addEventListener('click', (e) => {
