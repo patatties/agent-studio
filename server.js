@@ -124,7 +124,36 @@ function promptTitle(prompt) {
 }
 // Automatische berichten (achtergrondtaken, terugmeldingen van collega's) zijn geen nieuwe opdracht.
 function isSystemPrompt(prompt) {
-  return /<task-notification|^\s*\[(Subagent|SYSTEM|Request interrupted)|\btoolu_[A-Za-z0-9]{10,}/i.test(String(prompt || ''));
+  const s = String(prompt || '');
+  return /<task-notification|<(coordinator-)?relay\b|^\s*\[(Subagent|SYSTEM|Request interrupted)|\btoolu_[A-Za-z0-9]{10,}/i.test(s)
+    || REPORT.test(tidy(s));
+}
+// Doorgestuurde verslagen en rapporten zijn geen opdracht.
+const REPORT = /^\s*(the (text|message|output) below|below is (the|a)|here is (the|a) (final )?(report|summary|result)|this is the (final )?report|final report|hieronder (staat|volgt|het))\b/i;
+// Eigen vertelling van een agent ("I'm planning…") is geen doel; alleen een echte opdracht of klus telt.
+const NARRATION = /^\s*(i'm|i am|i'll|i will|i've|let me|now i|ok(ay)?,? (so|now|i)|great|perfect|ik ga|laat me)\b/i;
+const badGoal = (a) => !a.task || REPORT.test(a.task) || (!a.taskSrc && NARRATION.test(a.task));
+
+// Maakt van een opdracht een kort doel van een paar woorden: zonder beleefdheden, aanloop of bijzin.
+const FILLER = /^(hoi|hey|hi|hallo|ok(é|ay)?|top|prima|mooi|goed|graag|please|pls|alsjeblieft|nu|now|also|ook|en|and|so|dus|kun je( even| nog)?|kan je( even| nog)?|kunnen we|kun jij|could you|can you|would you|will you|i want you to|i'd like you to|i want to|i need you to|ik wil( graag)?( dat je)?|wil je( even)?|zou je( even)?|je moet|we moeten|let'?s|laten we|go ahead and|ga|even)\b[\s,:!.-]*/i;
+function shortGoal(t) {
+  t = tidy(String(t || '')).replace(/^["“'‘]+|["”'’]+$/g, '').trim();
+  const strip = (x) => { for (let n = 0; n < 5 && FILLER.test(x); n++) x = x.replace(FILLER, ''); return x.replace(/^(de|het|een|the|a|an)\s+/i, ''); };
+  const sentences = t.split(/(?<=[.!?])\s/).map((x) => strip(x.replace(/[.!?]+$/, '')).trim()).filter(Boolean);
+  t = sentences.find((x) => x.split(/\s+/).length >= 3) || sentences[0] || '';
+  const parts = t.split(/\s*(?:[,;:–—(]|\s-\s|\s(?:zodat|omdat|want|maar|so that|because|but|which|when|wanneer|if|waarbij|en dan|and then)\s)\s*/i);
+  if (parts[0] && parts[0].split(/\s+/).length >= 3) t = parts[0];
+  t = t.trim();
+  if (t.length > 64) t = t.slice(0, 64).replace(/\s+\S*$/, '') + '…';
+  return t ? t[0].toUpperCase() + t.slice(1) : '';
+}
+// Wat staat er boven het hoofd: het eigen doel, anders dat van de lead, anders het project.
+function goalOf(a) {
+  if (!badGoal(a)) return shortGoal(a.task);
+  const parent = a.sub ? agents.get(a.parent) : null;
+  if (parent && !badGoal(parent)) return shortGoal(`Helpt ${parent.name}: ${shortGoal(parent.task)}`);
+  if (parent) return `Helpt ${parent.name}`;
+  return `Werkt aan ${displayName(a.projectName)}`;
 }
 
 function firstLine(s) { return String(s || '').split('\n').map((l) => l.trim()).find(Boolean) || ''; }
@@ -408,14 +437,14 @@ function promptFrom(lines) {
 
 // Waarom bestaat deze agent? Altijd iets tonen: de opdracht, anders de klus van de lead, anders zijn eerste gedachte.
 function fillGoal(a, body, mind) {
-  if (a.task) return;
+  if (!badGoal(a)) return;
+  a.task = '';
   const first = typeof body.first === 'string' && !isSystemPrompt(body.first) ? body.first : '';
   const parent = a.sub ? agents.get(a.parent) : null;
   const t = (first && promptTitle(first))
     || (parent && parent.lastJob && clip(parent.lastJob, 160))
-    || (body.v >= 2 && promptTitle(promptFrom(body.transcript)))
-    || (mind && words(mind.split(/(?<=[.!?])\s/)[0], 90));
-  if (t) a.task = t;
+    || (body.v >= 2 && promptTitle(promptFrom(body.transcript)));
+  if (t) { a.task = t; a.taskSrc = 'afgeleid'; }
 }
 
 // In welk project werkt de agent echt? Is de werkmap een git-repository, dan die. Anders kan het een
@@ -523,7 +552,7 @@ function onEvent(body) {
       if (!a.thought) think(a, 'idle', 'Ik ben binnen. Even kijken wat er vandaag ligt.', '');
       break;
     case 'UserPromptSubmit':
-      if (!isSystemPrompt(h.prompt) || !a.task) a.task = promptTitle(h.prompt);
+      if (!isSystemPrompt(h.prompt)) { a.task = promptTitle(h.prompt); a.taskSrc = 'prompt'; }
       a.label = 'Denkt na';
       think(a, 'thinking', `Nieuwe opdracht: “${clip(tidy(h.prompt), 260)}” Even bedenken hoe ik dit aanpak.`, '');
       break;
@@ -559,7 +588,7 @@ function onEvent(body) {
         const idx = parent.pending.findIndex((p) => !p.type || p.type === h.agent_type);
         if (idx >= 0) job = parent.pending.splice(idx, 1)[0];
       }
-      if (job) a.task = clip(job.description || promptTitle(job.prompt), 160);
+      if (job) { a.task = clip(job.description || promptTitle(job.prompt), 160); a.taskSrc = 'klus'; }
       think(a, 'thinking', job
         ? `${a.boss || 'De lead'} haalt me erbij voor: “${clip(tidy(job.description), 100)}”. ${clip(tidy(job.prompt), 260)}`
         : 'Ik ben erbij gehaald. Even inlezen wat de bedoeling is.', '');
@@ -632,7 +661,6 @@ function label(a) {
     return done && !/^Ik wacht op de volgende/.test(done) ? `Klaar: ${done}` : 'Klaar';
   }
   if (a.status === 'gone') return 'Levert in';
-  if ((!a.label || a.label === 'Denkt na') && a.task) return `Denkt na over: ${words(a.task, 36)}`;
   return a.label || 'Denkt na';
 }
 
@@ -672,7 +700,7 @@ function snapshot() {
       project: roomKey(projects.get(rest.project)) || rest.project,
       projectName: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
       short: label(rest),
-      goal: rest.task ? words(rest.task, 44) : '',
+      goal: goalOf(rest),
       deskLabel: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
     })),
   });
