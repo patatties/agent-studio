@@ -1,0 +1,42 @@
+name: Release
+# Elke merge naar main wordt meteen een release: de volgende minor-versie (v1.0.0, v1.1.0, ...),
+# met automatische release notes. Daarna start de Docker-image build voor die tag,
+# zodat er ook images met versienummer (1.1.0 en 1.1) verschijnen.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: release
+  cancel-in-progress: false
+permissions:
+  contents: write
+  actions: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Volgende versie bepalen
+        id: v
+        run: |
+          last=$(gh api "repos/$REPO/git/matching-refs/tags/v" --jq '.[].ref' \
+            | sed 's#refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+          if [ -z "$last" ]; then next=v1.0.0; else
+            IFS=. read -r major minor _ <<< "${last#v}"
+            next="v${major}.$((minor + 1)).0"
+          fi
+          # Staat main al op de laatste tag, dan is er niets nieuws.
+          if [ -n "$last" ] && [ "$(gh api "repos/$REPO/commits/$last" --jq .sha)" = "$GITHUB_SHA" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+      - name: Release maken
+        if: steps.v.outputs.skip != 'true'
+        run: |
+          gh api -X POST "repos/$REPO/releases" -f tag_name="${{ steps.v.outputs.next }}" \
+            -f target_commitish="$GITHUB_SHA" -f name="${{ steps.v.outputs.next }}" -F generate_release_notes=true --jq .html_url
+          # Een tag die met GITHUB_TOKEN is gemaakt start zelf geen workflows; daarom de image-build hier aanzetten.
+          gh workflow run image.yml --repo "$REPO" --ref "${{ steps.v.outputs.next }}"
