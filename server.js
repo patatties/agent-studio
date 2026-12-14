@@ -171,17 +171,74 @@ function think(a, status, thought, action) {
   if (a.history.length > 40) a.history.shift();
 }
 
+// ── Wat de dunne hook ruw meestuurt, wordt hier uitgelegd. Zo komen verbeteringen via de image binnen. ──
+
+// De laatste gedachte of tekst van de agent in deze beurt, uit de ruwe transcriptregels.
+function mindFrom(lines) {
+  if (!Array.isArray(lines)) return '';
+  for (let i = lines.length - 1, seen = 0; i >= 0 && seen < 40; i--, seen++) {
+    let row;
+    try { row = JSON.parse(lines[i]); } catch { continue; }
+    const msg = row && row.message;
+    if (!msg) continue;
+    if (row.type === 'user') {
+      // Een echte prompt (geen tool-resultaat) is het begin van de beurt: niet verder terugkijken.
+      const c = msg.content;
+      if (typeof c === 'string' || (Array.isArray(c) && c.some((b) => b.type === 'text'))) break;
+      continue;
+    }
+    if (row.type !== 'assistant' || !Array.isArray(msg.content)) continue;
+    for (let j = msg.content.length - 1; j >= 0; j--) {
+      const b = msg.content[j];
+      const text = b.type === 'text' ? b.text : b.type === 'thinking' ? b.thinking : '';
+      if (text && text.trim()) return text.trim().slice(0, 1200);
+    }
+  }
+  return '';
+}
+
+// In welk project werkt de agent echt? Is de werkmap een git-repository, dan die. Anders kan het een
+// verzamelmap zijn (zoals GamesDev met losse projecten erin): dan telt het dichtstbijzijnde project rond
+// het aangeraakte bestand, herkend aan .git, README, package.json, .sln en dergelijke. Niets gevonden: ''.
+const MARKER = /^(\.git|package\.json|readme(\.md|\.txt)?|claude\.md|cargo\.toml|go\.mod|pyproject\.toml|project\.godot|.*\.(sln|csproj|uproject|xcodeproj))$/i;
+function rootFrom(h, dirs) {
+  if (!Array.isArray(dirs) || !dirs.length) return '';
+  const [cwd, ...below] = dirs;
+  if (h.hook_event_name === 'SessionStart' || (cwd.names || []).includes('.git')) return cwd.path;
+  for (const d of below) if ((d.names || []).some((n) => MARKER.test(n))) return d.path;
+  return '';
+}
+
+// Projecten van een computer: alleen de afgelopen 30 dagen, de 40 meest recente.
+function mergeProjects(list) {
+  const since = Date.now() - 30 * 24 * 3600 * 1000;
+  const recent = (Array.isArray(list) ? list : []).filter((p) => p && p.cwd && Number(p.lastActive) > since)
+    .sort((a, b) => b.lastActive - a.lastActive).slice(0, 40);
+  let changed = false;
+  for (const { cwd, lastActive } of recent) {
+    const id = String(cwd).replace(/\\/g, '/').replace(/\/$/, '');
+    const t = Math.min(Number(lastActive) || 0, Date.now());
+    const p = projects.get(id);
+    if (!p) { projects.set(id, { id, name: path.basename(id) || id, lastActive: t }); changed = true; }
+    else if (t > p.lastActive) { p.lastActive = t; changed = true; }
+  }
+  if (changed) saveProjects();
+}
+
 function onEvent(body) {
   const h = body && body.hook;
   if (!h || !h.session_id) return;
-  const mind = clip(tidy(body.mind), 420);
+  if (body.projects) mergeProjects(body.projects);
+  // Nieuwe hook (v2) stuurt ruwe gegevens; een oude hook stuurt mind en root zelf al mee.
+  const mind = clip(tidy(body.v >= 2 ? mindFrom(body.transcript) : body.mind), 420);
+  const rawRoot = body.v >= 2 ? rootFrom(h, body.dirs) : body.root;
   const ev = h.hook_event_name;
 
   if (ev === 'SessionEnd') {
     for (const [k, a] of agents) if (a.session === h.session_id) agents.delete(k);
     return;
   }
-  const a = getAgent(h, typeof body.root === 'string' ? body.root.replace(/\\/g, '/').replace(/\/$/, '') : '');
+  const a = getAgent(h, typeof rawRoot === 'string' ? rawRoot.replace(/\\/g, '/').replace(/\/$/, '') : '');
 
   switch (ev) {
     case 'SessionStart':
@@ -297,22 +354,11 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (req.method === 'POST' && url === '/projects') {
-    // Bekende projecten van een computer: alleen toevoegen of de laatste activiteit bijwerken.
+    // Oudere hooks sturen de projectlijst apart.
     let raw = '';
     req.on('data', (d) => { raw += d; if (raw.length > 2e5) req.destroy(); });
     req.on('end', () => {
-      try {
-        let changed = false;
-        for (const { cwd, lastActive } of (JSON.parse(raw).projects || []).slice(0, 100)) {
-          const id = String(cwd || '').replace(/\\/g, '/').replace(/\/$/, '');
-          if (!id) continue;
-          const t = Math.min(Number(lastActive) || 0, Date.now());
-          const p = projects.get(id);
-          if (!p) { projects.set(id, { id, name: path.basename(id) || id, lastActive: t }); changed = true; }
-          else if (t > p.lastActive) { p.lastActive = t; changed = true; }
-        }
-        if (changed) { saveProjects(); broadcast(); }
-      } catch (e) { console.error('Ongeldige projectlijst:', e.message); }
+      try { mergeProjects(JSON.parse(raw).projects); broadcast(); } catch (e) { console.error('Ongeldige projectlijst:', e.message); }
       res.writeHead(204).end();
     });
     return;
