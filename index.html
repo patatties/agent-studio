@@ -78,6 +78,13 @@
   #stream p { margin: 2px 0 0; overflow-wrap: anywhere; font: 13px/1.4 system-ui, sans-serif; color: var(--paper); }
   #stream p.act { font: 11px/1.4 var(--mono); color: #9d97bd; }
 
+  /* ── Berichten naar agents ── */
+  .say { display: flex; gap: 6px; padding: 10px 12px; border-top: 3px solid #0e0b1a; margin-top: auto; }
+  .say textarea { flex: 1; resize: vertical; font: 13px/1.35 system-ui, sans-serif; background: var(--paper); color: var(--ink);
+    border: 2px solid #0e0b1a; padding: 5px 7px; }
+  .msg { align-self: flex-end; max-width: 85%; background: #2f4a7a; color: #fff; padding: 5px 9px; font: 13px/1.4 system-ui, sans-serif; }
+  .msg small, .cmt small.st { display: block; font: 10px var(--mono); color: #b9c7e6; margin-top: 2px; }
+  .cmt.mine { border-left-color: #5b8bd9; }
   /* ── Takenbord ── */
   #board { position: fixed; left: 0; right: 0; top: 36px; height: 146px; display: none; gap: 10px; padding: 6px 10px;
     background: #191430; border-bottom: 3px solid #0e0b1a; z-index: 4; }
@@ -135,7 +142,7 @@
   <p><b>Het is stil op kantoor</b></p>
   <p>Start een Claude Code-sessie in een van je projecten, of draai <code>node demo.js</code> om het kantoor tot leven te zien komen.</p>
 </div>
-<aside id="panel"><header><h3 id="panel-title"></h3><button class="btn" id="panel-close">Sluiten</button></header><div id="stream"></div></aside>
+<aside id="panel"><header><h3 id="panel-title"></h3><button class="btn" id="panel-close">Sluiten</button></header><div id="stream"></div><form class="say" id="say"><textarea placeholder="Schrijf iets naar deze agent… (hij leest het bij zijn volgende stap)" rows="2"></textarea><button class="btn ok">Stuur</button></form></aside>
 
 <script>
 'use strict';
@@ -841,9 +848,14 @@ function renderPanel() {
   $('#panel').classList.toggle('open', !!a);
   if (!a) return;
   $('#panel-title').textContent = `Gedachtenstroom van ${a.name}`;
-  const stream = $('#stream'), key = a.id + ':' + a.history.length + ':' + (a.changed || 0);
+  const stream = $('#stream'), key = a.id + ':' + a.history.length + ':' + (a.changed || 0) + ':' + (state.messages || []).filter((x) => x.target === a.id).map((x) => x.id + x.status).join();
   if (stream.dataset.key === key) return;
   stream.dataset.key = key; stream.textContent = '';
+  for (const m of (state.messages || []).filter((x) => x.target === a.id).reverse()) {
+    const d = el('div', 'msg', m.text);
+    d.append(el('small', '', m.status === 'afgeleverd' ? `✓ gelezen door ${m.deliveredTo || a.name} om ${new Date(m.deliveredAt).toLocaleTimeString('nl-NL')}` : '⏳ wacht tot de agent een volgende stap zet'));
+    stream.append(d);
+  }
   for (const h of [...a.history].reverse()) {
     const row = document.createElement('div'), tm = document.createElement('time'), p = document.createElement('p');
     tm.textContent = new Date(h.t).toLocaleTimeString('nl-NL'); p.textContent = h.thought; row.append(tm, p);
@@ -901,7 +913,12 @@ function renderCard() {
   $('#card-modal').classList.toggle('open', !!t);
   if (!t) return;
   $('#card-title').textContent = t.title || '(zonder titel)';
-  const body = $('#card-body'); body.textContent = '';
+  const body = $('#card-body');
+  const key = t.id + t.updated + t.status + (state.messages || []).map((m) => m.id + m.status).join();
+  if (body.dataset.key === key) return;
+  body.dataset.key = key;
+  const prev = body.querySelector('textarea'), keep = prev ? prev.value : '', focused = prev && document.activeElement === prev;
+  body.textContent = '';
   const dl = el('dl');
   const row = (k, v) => { dl.append(el('dt', '', k)); const d = el('dd'); d.append(v); dl.append(d); };
   const pill = el('span', 'pill', SLABEL[t.status]); pill.dataset.s = t.status;
@@ -922,7 +939,20 @@ function renderCard() {
     for (const k of kids) { const r = el('div', 'trow'); const p = el('span', 'pill', SLABEL[k.status]); p.dataset.s = k.status; const ti = el('span', 't', k.title); ti.onclick = () => { openCard = k.id; renderCard(); }; r.append(p, ti); body.append(r); }
   }
   body.append(el('h5', '', `Opmerkingen (${(t.comments || []).length})`));
-  for (const c of [...(t.comments || [])].reverse()) { const d = el('div', 'cmt'); d.append(el('time', '', new Date(c.t).toLocaleTimeString('nl-NL')), el('div', '', c.text)); body.append(d); }
+  const form = el('form', 'say'); const ta = el('textarea'); ta.rows = 2; ta.placeholder = `Opmerking voor ${t.agent || 'de agent'} over deze taak…`;
+  const send = el('button', 'btn ok', 'Stuur'); form.append(ta, send);
+  form.onsubmit = (e) => { e.preventDefault(); const text = ta.value.trim(); if (!text) return; post('/message', { card: t.id, text }); ta.value = ''; };
+  body.append(form);
+  ta.value = keep; if (focused) ta.focus();
+  ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } };
+  const msgs = new Map((state.messages || []).map((m) => [m.id, m]));
+  for (const c of [...(t.comments || [])].reverse()) {
+    const d = el('div', 'cmt' + (c.from === 'jij' ? ' mine' : ''));
+    d.append(el('time', '', `${new Date(c.t).toLocaleTimeString('nl-NL')}${c.from === 'jij' ? ' · jij' : ` · ${t.agent || 'agent'}`}`), el('div', '', c.text));
+    const m = c.msg && msgs.get(c.msg);
+    if (m) d.append(el('small', 'st', m.status === 'afgeleverd' ? `✓ gelezen door ${m.deliveredTo}` : '⏳ wacht tot de agent een volgende stap zet'));
+    body.append(d);
+  }
 }
 function renderAll() {
   $('#all-modal').classList.toggle('open', openAll);
@@ -952,6 +982,13 @@ for (const m of document.querySelectorAll('.modal')) {
 }
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (openCard) { openCard = null; renderCard(); } else if (openAll) { openAll = false; renderAll(); } } });
 
+$('#say').onsubmit = (e) => {
+  e.preventDefault();
+  const ta = $('#say textarea'), text = ta.value.trim();
+  if (!text || !selected) return;
+  post('/message', { agent: selected, text }); ta.value = '';
+};
+$('#say textarea').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#say').requestSubmit(); } };
 $('#panel-close').onclick = () => { selected = null; renderPanel(); };
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { selected = null; renderPanel(); } });
 cv.addEventListener('click', (e) => {

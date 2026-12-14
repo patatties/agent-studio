@@ -338,6 +338,44 @@ function mergeProjects(list) {
   if (changed) saveProjects();
 }
 
+// ── Berichten vanuit het kantoor naar een agent. De hook haalt ze op bij de volgende stap van die agent. ──
+const messages = [];
+let msgSeq = 0;
+const DELIVER_ON = new Set(['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop', 'SubagentStop', 'SessionStart', 'SubagentStart']);
+function addMessage({ agent, card, text }) {
+  text = String(text || '').trim().slice(0, 2000);
+  if (!text) return null;
+  const t = card && tasks.get(card);
+  const target = agent ? agents.get(agent) : t ? agents.get(t.session) : null;
+  if (!target && !t) return null;
+  const m = {
+    id: ++msgSeq, t: Date.now(), text, card: t ? t.id : null, cardTitle: t ? t.title : '',
+    target: target ? target.id : t.session, session: target ? target.session : t.session,
+    agentName: target ? target.name : t.agent || '', status: 'wacht',
+  };
+  messages.push(m);
+  if (messages.length > 200) messages.shift();
+  if (t) { t.comments.push({ t: m.t, text, from: 'jij', msg: m.id }); t.updated = Date.now(); }
+  return m;
+}
+// Welke berichten mag deze agent nu lezen? Ook berichten voor een collega die al weg is, gaan naar de lead.
+function takeMessages(a, ev) {
+  if (!DELIVER_ON.has(ev)) return [];
+  const out = [];
+  for (const m of messages) {
+    if (m.status !== 'wacht' || m.session !== a.session) continue;
+    const forMe = m.target === a.id || (!a.sub && !agents.has(m.target));
+    if (!forMe) continue;
+    m.status = 'afgeleverd'; m.deliveredAt = Date.now(); m.deliveredTo = a.name;
+    out.push(m);
+  }
+  return out;
+}
+function inboxText(list) {
+  return 'Berichten van je gebruiker via Agent Studio (het dashboard dat meekijkt). Neem ze mee in je werk:\n' +
+    list.map((m) => `- ${m.cardTitle ? `Over de taak "${m.cardTitle}": ` : ''}${m.text}`).join('\n');
+}
+
 function onEvent(body) {
   const h = body && body.hook;
   if (!h || !h.session_id) return;
@@ -418,6 +456,10 @@ function onEvent(body) {
       break;
   }
   try { taskEvent(a, h, ev); } catch (e) { console.error('Takenbord:', e.message); }
+  if (body.v >= 3) {
+    const inbox = takeMessages(a, ev);
+    if (inbox.length) { think(a, a.status, `Ik lees je bericht: “${clip(inbox.map((m) => m.text).join(' / '), 200)}”`, ''); return { context: inboxText(inbox) }; }
+  }
 }
 
 // Een paar woorden voor in de ballon: in één oogopslag zien wat een agent doet.
@@ -480,6 +522,7 @@ function snapshot() {
   return JSON.stringify({
     now: Date.now(), version: VERSION,
     projects: rooms(),
+    messages: messages.slice(-100),
     tasks: [...tasks.values()].sort((x, y) => y.updated - x.updated).slice(0, 300),
     agents: [...agents.values()].map(({ pending, ...rest }) => ({
       ...rest,
@@ -527,6 +570,17 @@ const server = http.createServer((req, res) => {
       res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Toegangscode nodig: open deze pagina met ?token=JOUWCODE erachter.');
       return;
     }
+  }
+  if (req.method === 'POST' && url === '/message') {
+    let raw = '';
+    req.on('data', (d) => { raw += d; if (raw.length > 8000) req.destroy(); });
+    req.on('end', () => {
+      let m = null;
+      try { m = addMessage(JSON.parse(raw)); } catch { /* negeren */ }
+      if (m) broadcast();
+      res.writeHead(m ? 200 : 400, { 'Content-Type': 'application/json' }).end(JSON.stringify(m || { error: 'onbekende agent of kaart' }));
+    });
+    return;
   }
   if (req.method === 'POST' && url === '/rename') {
     let raw = '';
@@ -576,8 +630,10 @@ const server = http.createServer((req, res) => {
     req.on('data', (d) => { raw += d; if (raw.length > 2e6) req.destroy(); });
     req.on('end', () => {
       if (process.env.AGENT_STUDIO_LOG) fs.appendFileSync(process.env.AGENT_STUDIO_LOG, raw + '\n');
-      try { onEvent(JSON.parse(raw)); broadcast(); } catch (e) { console.error('Ongeldig event:', e.message); }
-      res.writeHead(204).end();
+      let out = null;
+      try { out = onEvent(JSON.parse(raw)); broadcast(); } catch (e) { console.error('Ongeldig event:', e.message); }
+      if (out) res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(out));
+      else res.writeHead(204).end();
     });
     return;
   }
