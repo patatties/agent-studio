@@ -24,8 +24,17 @@ function saveProjects() {
     } catch (e) { console.error('Projecten bewaren mislukt:', e.message); }
   }, 500);
 }
+// Gewone codemappen (scripts, src, tools…) zijn nooit een project: dan telt de map erboven.
+const CODE_DIRS = /^(src|lib|app|apps|packages|test|tests|spec|docs|scripts|public|assets|build|dist|bin|config|server|client|web|api|prisma|components|pages|node_modules|vendor|tools|work|tmp)$/i;
+// Tijdelijke mappen (_vt_voices_test, scratch-2026-12-…, tmp) horen bij het project erboven.
+const JUNK = /^([_.].*|(scratch|tmp|temp|sandbox|playground)([-_ ].*)?|.*[-_](tmp|temp|test|scratch|old|bak))$/i;
+function lift(id) {
+  let p = String(id || '').replace(/\\/g, '/').replace(/\/$/, '');
+  while ((CODE_DIRS.test(path.posix.basename(p)) || JUNK.test(path.posix.basename(p))) && p.split('/').filter(Boolean).length > 2) p = path.posix.dirname(p);
+  return p;
+}
 function touchProject(cwd) {
-  const id = String(cwd || '').replace(/\\/g, '/').replace(/\/$/, '') || 'onbekend';
+  const id = lift(cwd) || 'onbekend';
   let p = projects.get(id);
   if (!p) { p = { id, name: path.basename(id) || id, lastActive: Date.now() }; projects.set(id, p); saveProjects(); }
   else if (Date.now() - p.lastActive > 60000) { p.lastActive = Date.now(); saveProjects(); }
@@ -64,6 +73,22 @@ function tidy(s) {
     const sym = (t.match(/[{}();=<>\[\]$|\\]/g) || []).length; return sym < 6 || sym / t.length < 0.12; }).join(' ');
   return s.replace(/\s+/g, ' ').trim();
 }
+// Een titel voor een opdracht: liefst de eigen woorden van de gebruiker, zonder ids, paden en labels.
+function promptTitle(prompt) {
+  const raw = String(prompt || '');
+  const mine = [...raw.matchAll(/<cited\b[^>]*author="user"[^>]*>([\s\S]*?)<\/cited>/g)].map((m) => m[1].trim()).filter(Boolean);
+  let t = tidy(mine.length ? mine[mine.length - 1] : raw)
+    .replace(/^(\s*\[[^\]]{1,40}\]\s*)+/, '')
+    .replace(/\btoolu_\w+/g, '').replace(/\b(?=\w*\d)[a-z0-9]{8,}\b/gi, '')
+    .replace(/[A-Za-z]:\\[^\s]+|\/[\w.-]+(\/[\w.-]+){2,}/g, '').replace(/\s+/g, ' ').trim();
+  const first = t.split(/(?<=[.!?])\s/)[0];
+  return clip(first.length >= 12 ? first : t, 90);
+}
+// Automatische berichten (achtergrondtaken, terugmeldingen van collega's) zijn geen nieuwe opdracht.
+function isSystemPrompt(prompt) {
+  return /<task-notification|^\s*\[(Subagent|SYSTEM|Request interrupted)|\btoolu_[A-Za-z0-9]{10,}/i.test(String(prompt || ''));
+}
+
 function firstLine(s) { return String(s || '').split('\n').map((l) => l.trim()).find(Boolean) || ''; }
 
 function pickName(id) {
@@ -137,6 +162,25 @@ function describe(tool, i, cwd) {
   return `Ik gebruik ${tool}: ${clip(JSON.stringify(i), 100)}`;
 }
 
+// Noemt een agent een pad in een bekend project (ook buiten zijn werkmap), dan hoort hij bij dat project.
+function normPaths(text) {
+  return String(text || '').replace(/\\/g, '/').replace(/(^|[\s"'=(])\/([a-zA-Z])\//g, '$1$2:/').toLowerCase();
+}
+function knownRoot(h) {
+  const i = h.tool_input || {};
+  const text = normPaths([i.file_path, i.notebook_path, i.path, i.command, i.pattern && i.path].filter((v) => typeof v === 'string').join(' '));
+  if (!text) return '';
+  let best = '';
+  for (const p of projects.values()) {
+    if (p.collection || CODE_DIRS.test(path.posix.basename(p.id)) || JUNK.test(path.posix.basename(p.id))) continue;
+    const id = p.id.toLowerCase();
+    if (id.split('/').filter(Boolean).length < 3) continue; // te algemeen, zoals C:/DEV
+    const k = text.indexOf(id);
+    if (k >= 0 && /^($|[\/\s"';&|])/.test(text.slice(k + id.length)) && p.id.length > best.length) best = p.id;
+  }
+  return best;
+}
+
 function getAgent(h, root) {
   const key = h.agent_id ? `${h.session_id}:${h.agent_id}` : h.session_id;
   let a = agents.get(key);
@@ -155,7 +199,7 @@ function getAgent(h, root) {
     agents.set(key, a);
   }
   // Werkt de agent in een project binnen zijn map (bijvoorbeeld GamesDev/PKR), dan verhuist hij naar die kamer.
-  if (root && root !== a.project) {
+  if (root && lift(root) !== a.project) {
     const proj = touchProject(root);
     a.project = proj.id; a.projectName = proj.name;
   } else touchProject(a.project);
@@ -193,11 +237,13 @@ function taskEvent(a, h, ev) {
     card(a.mainTask, { ...whoFields(a), kind: 'opdracht', title: a.task || `Lopend werk in ${a.projectName}`, status: 'doing' });
   }
   const main = a.sub ? (agents.get(a.parent) || {}).mainTask : a.mainTask;
-  if (ev === 'UserPromptSubmit' && !a.sub) {
+  if (ev === 'UserPromptSubmit' && !a.sub && isSystemPrompt(h.prompt) && a.mainTask) {
+    card(a.mainTask, { status: 'doing' });
+  } else if (ev === 'UserPromptSubmit' && !a.sub) {
     if (a.mainTask && tasks.get(a.mainTask) && tasks.get(a.mainTask).status !== 'done') card(a.mainTask, { status: 'done' });
     a.taskCount = (a.taskCount || 0) + 1;
     a.mainTask = `${a.session}:o${a.taskCount}`;
-    card(a.mainTask, { ...whoFields(a), kind: 'opdracht', title: clip(tidy(h.prompt), 140) || 'Nieuwe opdracht', status: 'doing' });
+    card(a.mainTask, { ...whoFields(a), kind: 'opdracht', title: promptTitle(h.prompt) || 'Nieuwe opdracht', status: 'doing' });
   } else if (ev === 'PreToolUse' && h.tool_name === 'TodoWrite' && main) {
     (i.todos || []).forEach((td, n) => {
       const title = clip(td.content || td.activeForm, 140);
@@ -263,7 +309,6 @@ function shortLine(text) {
 // Alleen als de werkmap zelf geen git-repository is: dan is het een verzamelmap met losse projecten.
 function norm(p) { return String(p || '').replace(/\\/g, '/').replace(/^\/([a-zA-Z])\//, '$1:/').replace(/\/+$/, '').toLowerCase(); }
 // Gewone codemappen zijn geen project: dan staat de projectnaam zelf op het bordje.
-const CODE_DIRS = /^(src|lib|app|apps|packages|test|tests|spec|docs|scripts|public|assets|build|dist|bin|config|server|client|web|api|prisma|components|pages|node_modules|vendor|tools|work|tmp)$/i;
 function deskProject(a, h) {
   if (a.cwdIsRepo) return '';
   const i = h.tool_input || {};
@@ -318,7 +363,8 @@ function rootFrom(h, dirs) {
   if (!Array.isArray(dirs) || !dirs.length) return '';
   const [cwd, ...below] = dirs;
   if (h.hook_event_name === 'SessionStart' || (cwd.names || []).includes('.git')) return cwd.path;
-  for (const d of below) if ((d.names || []).some((n) => MARKER.test(n))) return d.path;
+  // Alleen een echte git-repo onder de werkmap telt als ander project; een losse package.json of README niet.
+  for (const d of below) if ((d.names || []).includes('.git')) return d.path;
   return '';
 }
 
@@ -329,7 +375,7 @@ function mergeProjects(list) {
     .sort((a, b) => b.lastActive - a.lastActive).slice(0, 40);
   let changed = false;
   for (const { cwd, lastActive } of recent) {
-    const id = String(cwd).replace(/\\/g, '/').replace(/\/$/, '');
+    const id = lift(cwd);
     const t = Math.min(Number(lastActive) || 0, Date.now());
     const p = projects.get(id);
     if (!p) { projects.set(id, { id, name: path.basename(id) || id, lastActive: t }); changed = true; }
@@ -389,7 +435,7 @@ function onEvent(body) {
     for (const [k, a] of agents) if (a.session === h.session_id) agents.delete(k);
     return;
   }
-  const a = getAgent(h, typeof rawRoot === 'string' ? rawRoot.replace(/\\/g, '/').replace(/\/$/, '') : '');
+  const a = getAgent(h, body.repo || knownRoot(h) || (typeof rawRoot === 'string' ? rawRoot.replace(/\\/g, '/').replace(/\/$/, '') : ''));
   if (body.v >= 2 && Array.isArray(body.dirs) && body.dirs[0] && !a.sub) a.cwdIsRepo = (body.dirs[0].names || []).includes('.git');
   const desk = deskProject(a, h);
   if (desk) a.desk = desk;
@@ -409,7 +455,7 @@ function onEvent(body) {
       if (!a.thought) think(a, 'idle', 'Ik ben binnen. Even kijken wat er vandaag ligt.', '');
       break;
     case 'UserPromptSubmit':
-      a.task = clip(tidy(h.prompt), 160);
+      if (!isSystemPrompt(h.prompt) || !a.task) a.task = promptTitle(h.prompt);
       a.label = 'Denkt na';
       think(a, 'thinking', `Nieuwe opdracht: “${clip(tidy(h.prompt), 260)}” Even bedenken hoe ik dit aanpak.`, '');
       break;
@@ -529,6 +575,7 @@ function rooms() {
   const busy = new Set([...agents.values()].map((a) => a.project));
   for (const p of projects.values()) {
     if (p.collection && !busy.has(p.id)) continue; // verzamelmap: alleen tonen zolang er iemand nog niet weet waar hij werkt
+    if (CODE_DIRS.test(path.posix.basename(p.id)) && !busy.has(p.id)) continue; // oude kamer van een codemap
     const key = roomKey(p), r = out.get(key);
     if (!r) out.set(key, { id: key, name: p.alias || p.name, lastActive: p.lastActive, folders: [p.id] });
     else { r.lastActive = Math.max(r.lastActive, p.lastActive); r.folders.push(p.id); }

@@ -79,6 +79,27 @@ function dirs(input) {
   return out;
 }
 
+// De git-repo waar een bestand of map in zit, ook buiten de werkmap: zo weet het dashboard aan welk project iemand werkt.
+function repoOf(input) {
+  try {
+    const i = input.tool_input || {};
+    let p = i.file_path || i.notebook_path || i.path;
+    if (typeof p !== 'string' && typeof i.command === 'string') {
+      const m = i.command.match(/(?:^|[\s"'])((?:[A-Za-z]:[\\/]|\/)[^\s"';&|]+)/);
+      if (m) p = m[1].replace(/^\/([a-zA-Z])\//, '$1:/');
+    }
+    if (typeof p !== 'string' || !p) return '';
+    let dir = path.resolve(input.cwd || '.', p);
+    for (let n = 0; n < 8; n++) {
+      if (fs.existsSync(path.join(dir, '.git'))) return dir;
+      const up = path.dirname(dir);
+      if (up === dir) break;
+      dir = up;
+    }
+  } catch { /* niets */ }
+  return '';
+}
+
 // Alle mappen waarin je met Claude Code werkte, met de laatste activiteit. Het dashboard kiest zelf welke het toont.
 function projects() {
   const found = [];
@@ -147,7 +168,7 @@ process.stdin.on('end', () => {
   try { input = JSON.parse(raw); } catch { return done(); }
   delete input.tool_response;
   EVENT = input.hook_event_name || '';
-  const body = { v: 3, hook: shrink(input), transcript: transcriptLines(input), dirs: dirs(input) };
+  const body = { v: 3, hook: shrink(input), transcript: transcriptLines(input), dirs: dirs(input), repo: repoOf(input) };
   if (input.hook_event_name === 'SessionStart') body.projects = projects();
   post('/event', JSON.stringify(body));
 });
