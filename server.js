@@ -436,6 +436,7 @@ function onEvent(body) {
     return;
   }
   const a = getAgent(h, body.repo || knownRoot(h) || (typeof rawRoot === 'string' ? rawRoot.replace(/\\/g, '/').replace(/\/$/, '') : ''));
+  a.hookV = Number(body.v) || 1;
   if (body.v >= 2 && Array.isArray(body.dirs) && body.dirs[0] && !a.sub) a.cwdIsRepo = (body.dirs[0].names || []).includes('.git');
   const desk = deskProject(a, h);
   if (desk) a.desk = desk;
@@ -587,6 +588,7 @@ function membersOf(key) { return [...projects.values()].filter((p) => roomKey(p)
 function snapshot() {
   return JSON.stringify({
     now: Date.now(), version: VERSION,
+    build: { sha: (process.env.AGENT_STUDIO_SHA || '').slice(0, 7), pr: process.env.AGENT_STUDIO_PR || '', time: process.env.AGENT_STUDIO_BUILT || '' },
     projects: rooms(),
     messages: messages.slice(-100),
     tasks: [...tasks.values()].sort((x, y) => y.updated - x.updated).slice(0, 300),
