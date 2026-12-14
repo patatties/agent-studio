@@ -15,9 +15,9 @@ Het bestaat uit twee delen: een **plugin** die in Claude Code meldt wat er gebeu
 
 ## 1. Plugin installeren
 
-In Claude Code (vervang `<owner>/<repo>` door deze repository):
+In Claude Code:
 
-    /plugin install agent-studio --marketplace <owner>/<repo>
+    /plugin install agent-studio --marketplace patatties/agent-studio
 
 De hooks gelden daarna voor al je projecten. Zonder draaiend dashboard merken je sessies er niets van.
 
@@ -61,7 +61,7 @@ Gebruik dit niet tegelijk met de plugin, anders komt elk event dubbel binnen.
 - `server.js` houdt per agent bij wat die denkt en doet en streamt dat naar de browser. Bekende projecten staan in `data/projects.json`
   (in Docker: het volume `studio-data`). Een rustig project vergeten: beweeg over het naambordje en klik op ×.
 - `index.html` tekent het kantoor. De developers worden per agent gegenereerd; `/#sprites` toont een galerij.
-- `.github/workflows/image.yml` bouwt bij elke push naar `main` een image naar `ghcr.io/<owner>/<repo>`.
+- `.github/workflows/image.yml` bouwt bij elke push naar `main` een image naar `ghcr.io/patatties/agent-studio`.
 
 Instellingen via omgevingsvariabelen: `AGENT_STUDIO_PORT`, `AGENT_STUDIO_HOST`, `AGENT_STUDIO_TOKEN`, `AGENT_STUDIO_DATA`,
 en voor de hook zonder plugin `AGENT_STUDIO_URL`.
