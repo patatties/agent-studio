@@ -171,6 +171,39 @@ function think(a, status, thought, action) {
   if (a.history.length > 40) a.history.shift();
 }
 
+// Eén korte zin voor de tekstballon: de eerste zin(nen) tot ~80 tekens, zonder commando's.
+function shortLine(text) {
+  let t = String(text || '').split(' — $ ')[0].replace(/\s+/g, ' ').trim();
+  if (!t) return '';
+  const parts = t.split(/(?<=[.!?])\s+/).filter((p, i, all) => p !== all[i - 1]);
+  let out = '';
+  for (const p of parts) { if (out && (out + ' ' + p).length > 80) break; out += (out ? ' ' : '') + p; if (out.length >= 24) break; }
+  return clip(out.trim(), 85);
+}
+
+// Aan welk project werkt de agent binnen zijn map? Kijkt naar paden in de tool-aanroep (ook in shell-commando's).
+// Alleen als de werkmap zelf geen git-repository is: dan is het een verzamelmap met losse projecten.
+function norm(p) { return String(p || '').replace(/\\/g, '/').replace(/^\/([a-zA-Z])\//, '$1:/').replace(/\/+$/, '').toLowerCase(); }
+function deskProject(a, h) {
+  if (a.cwdIsRepo) return '';
+  const i = h.tool_input || {};
+  const cwd = norm(a.cwd);
+  if (!cwd) return '';
+  const texts = [i.file_path, i.notebook_path, i.path, i.command].filter((v) => typeof v === 'string');
+  for (const raw of texts) {
+    const t = raw.replace(/\\/g, '/').replace(/(^|[\s"'=])\/([a-zA-Z])\//g, '$1$2:/');
+    const low = t.toLowerCase();
+    let k = low.indexOf(cwd + '/');
+    if (k >= 0) {
+      const seg = t.slice(k + cwd.length + 1).split(/[\/\s"';&|]/)[0];
+      if (seg && !/\.[a-z0-9]{1,5}$/i.test(seg) && !seg.startsWith('.')) return seg;
+    }
+    const cd = t.match(/(?:^|&&|;)\s*cd\s+["']?([\w.-]+)(?:[\/"'\s]|$)/);
+    if (cd && cd[1] !== '..' && cd[1] !== '.') return cd[1];
+  }
+  return '';
+}
+
 // ── Wat de dunne hook ruw meestuurt, wordt hier uitgelegd. Zo komen verbeteringen via de image binnen. ──
 
 // De laatste gedachte of tekst van de agent in deze beurt, uit de ruwe transcriptregels.
@@ -239,6 +272,9 @@ function onEvent(body) {
     return;
   }
   const a = getAgent(h, typeof rawRoot === 'string' ? rawRoot.replace(/\\/g, '/').replace(/\/$/, '') : '');
+  if (body.v >= 2 && Array.isArray(body.dirs) && body.dirs[0] && !a.sub) a.cwdIsRepo = (body.dirs[0].names || []).includes('.git');
+  const desk = deskProject(a, h);
+  if (desk) a.desk = desk;
 
   switch (ev) {
     case 'SessionStart':
@@ -290,11 +326,19 @@ function onEvent(body) {
   }
 }
 
+// Versie van deze server: verandert bij elke nieuwe image, zodat open browsers zichzelf verversen.
+const VERSION = require('crypto').createHash('sha1')
+  .update(fs.readFileSync(__filename)).update(fs.readFileSync(path.join(__dirname, 'index.html'))).digest('hex').slice(0, 12);
+
 function snapshot() {
   return JSON.stringify({
-    now: Date.now(),
+    now: Date.now(), version: VERSION,
     projects: [...projects.values()],
-    agents: [...agents.values()].map(({ pending, ...rest }) => rest),
+    agents: [...agents.values()].map(({ pending, ...rest }) => ({
+      ...rest,
+      short: shortLine(rest.thought) || shortLine(rest.action),
+      deskLabel: rest.desk || rest.projectName,
+    })),
   });
 }
 
