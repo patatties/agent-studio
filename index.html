@@ -557,7 +557,7 @@ function newRoom(p) {
   return { id: p.id, name: p.name, seed, theme: THEMES[themeCount++ % THEMES.length], x: null, y: 0, w: 0, h: 0, vx: 0, vy: 0, vw: 0, vh: 0,
     pulse: 0, lit: 0, active: false, activeSince: 0, n: 0, plate: null, phase: (seed % 628) / 100 };
 }
-const HOOK_V = 3; // nieuwste plugin-versie
+const HOOK_V = 4; // nieuwste plugin-versie
 function showVersion(st) {
   const b = st.build || {}, leads = st.agents.filter((a) => !a.sub), old = leads.filter((a) => (a.hookV || 1) < HOOK_V).length;
   const when = b.time ? new Date(b.time).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
