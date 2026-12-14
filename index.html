@@ -52,6 +52,7 @@
   @keyframes pop { 0% { transform: scale(.7); } 60% { transform: scale(1.06); } 100% { transform: none; } }
   .bubble p { margin: 0; overflow-wrap: anywhere; }
   .bubble .thought { font-weight: 600; font-size: 13px; }
+  .bubble .action { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bubble .thought { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
   .bubble .action { margin-top: 4px; padding-top: 3px; border-top: 2px dotted #c9c2ae; font: 10.5px/13px var(--mono);
     color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -659,21 +660,52 @@ function fitQ(n, aw, ah) {
   for (let c = 1; c <= n; c++) { const rr = Math.ceil(n / c), q = Math.min(aw / c / SLOT_W, ah / rr / SLOT_H); if (!best || q > best.q) best = { c, r: rr, q }; }
   return best;
 }
+// Een lead en zijn collega's vormen een team: ze zitten in dezelfde rij, naast elkaar, op een eigen kleed.
+function packTeams(teams, c) {
+  const rows = []; let cur = [];
+  for (const team of teams) for (let k = 0; k < team.length; k += c) {
+    const piece = team.slice(k, k + c);
+    if (cur.length && cur.length + piece.length > c) { rows.push(cur); cur = []; }
+    cur.push(...piece);
+  }
+  if (cur.length) rows.push(cur);
+  return rows;
+}
 function slotsFor(r) {
   const list = [...workers.values()].filter((w) => w.a.project === r.id);
   const leads = list.filter((w) => !w.a.sub).sort((a, b) => a.a.since - b.a.since);
-  const ordered = [];
-  for (const l of leads) { ordered.push(l); for (const s of list) if (s.a.parent === l.id) ordered.push(s); }
-  for (const s of list) if (!ordered.includes(s)) ordered.push(s);
-  const ax = r.x + 3, ay = r.y + 9, aw = r.w - 6, ah = r.h - 12, n = ordered.length;
-  const best = fitQ(n, aw, ah);
-  const sw = Math.min(aw / best.c, SLOT_W * 1.2), sh = Math.min(ah / best.r, SLOT_H * 1.12);
-  const x0 = ax + (aw - sw * best.c) / 2, y0 = ay + (ah - sh * best.r) / 2;
-  ordered.forEach((w, i) => {
-    const row = Math.floor(i / best.c), inRow = row === best.r - 1 ? n - row * best.c : best.c;
-    w.tx = x0 + (best.c - inRow) * sw / 2 + (i % best.c + 0.5) * sw; w.ty = y0 + (row + 1) * sh - 6;
-    w.sw = sw; w.sh = sh;
+  const teams = leads.map((l) => [l, ...list.filter((s) => s.a.parent === l.id)]);
+  for (const s of list) if (!teams.some((t) => t.includes(s))) teams.push([s]);
+  const ax = r.x + 3, ay = r.y + 9, aw = r.w - 6, ah = r.h - 12, n = list.length;
+  let best = null;
+  for (let c = 1; c <= Math.max(1, n); c++) {
+    const rows = packTeams(teams, c), splits = teams.filter((t) => t.length > c).length;
+    const q = Math.min(aw / c / SLOT_W, ah / rows.length / SLOT_H) * Math.pow(0.55, splits); // een team liever niet over rijen verdelen
+    if (!best || q > best.q + 0.02) best = { c, rows, q };
+  }
+  if (!best) return;
+  const R = best.rows.length;
+  const sw = Math.min(aw / best.c, SLOT_W * 1.2), sh = Math.min(ah / R, SLOT_H * 1.12);
+  const y0 = ay + (ah - sh * R) / 2;
+  best.rows.forEach((row, ri) => {
+    const x0 = ax + (aw - sw * row.length) / 2;
+    row.forEach((w, i) => {
+      w.tx = x0 + (i + 0.5) * sw; w.ty = y0 + (ri + 1) * sh - 6; w.sw = sw; w.sh = sh;
+      w.team = w.a.sub ? w.a.parent : w.id; w.row = r.id + ':' + ri;
+    });
   });
+}
+function drawRugs(ws) {
+  const groups = new Map();
+  for (const w of ws) { if (!w.pos || w.dying) continue; const k = w.row + '|' + w.team; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); }
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    const xs = g.map((w) => w.pos.x), y = Math.round(Math.max(...g.map((w) => w.pos.y)));
+    const x0 = Math.round(Math.min(...xs) - UW / 2 - 4), x1 = Math.round(Math.max(...xs) + UW / 2 + 4);
+    const col = tone(traits(g[0].team).cloth, 1);
+    px(x0, y - UH + 8, x1 - x0, UH - 4, col + '40');
+    px(x0, y - UH + 8, x1 - x0, 1, col + '90'); px(x0, y + 3, x1 - x0, 1, col + '90');
+  }
 }
 
 function spring(o, key, vkey, target, k, c, dt) { o[vkey] += (k * (target - o[key]) - c * o[vkey]) * dt; o[key] += o[vkey] * dt; }
@@ -769,6 +801,7 @@ function frame() {
     if (!r.active) { const x = Math.round(r.x + r.w / 2 - UW / 2), y = Math.round(r.y + r.h - 4 - UH); if (r.w > 30) ctx.drawImage(deskFrame(r.id, 'empty'), x, y); }
   }
   const ws = [...workers.values()].filter((w) => w.pos).sort((a, b) => a.pos.y - b.pos.y);
+  drawRugs(ws);
   for (const w of ws) { const p = workers.get(w.a.parent); if (p && p.pos && !w.dying && w.a.status !== 'gone') drawLink(p, w, t); }
   for (const w of ws) drawWorker(w, t);
   for (const r of order) dimRoom(r);
@@ -836,8 +869,9 @@ function placeDom(t) {
       // Elke tekst blijft minstens 2,5 seconde staan, zodat het niet flikkert. 'Wacht op jou' komt meteen.
       const want = a.short || a.thought || '…', nowS = performance.now() / 1000;
       if (want !== w.lbl && (!w.lbl || a.status === 'waiting' || nowS - (w.lblAt || 0) > 2.5)) { w.lbl = want; w.lblAt = nowS; }
-      setText(th, w.lbl); th.style.webkitLineClamp = a.short ? 1 : Math.min(lines, 3);
-      setText(th.nextSibling, a.short ? '' : a.action || '');
+      // Bovenaan het doel (blijft staan), daaronder wat hij nu doet.
+      if (a.goal) { setText(th, a.goal); th.style.webkitLineClamp = 1; setText(th.nextSibling, w.lbl); }
+      else { setText(th, w.lbl); th.style.webkitLineClamp = a.short ? 1 : Math.min(lines, 3); setText(th.nextSibling, a.short ? '' : a.action || ''); }
       w.bubble.style.width = bw + 'px';
       w.bubble.style.left = Math.round(w.pos.x * S - bw / 2) + 'px';
       w.bubble.style.bottom = Math.round(innerHeight - (headTop - 6) * S) + 'px';
