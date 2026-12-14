@@ -696,7 +696,9 @@ function drawMini(w, t) {                         // als er geen plek is voor ee
 function drawLink(a, b, t) {
   const x0 = a.pos.x, y0 = a.pos.y + 2, x1 = b.pos.x, y1 = b.pos.y + 2, d = Math.hypot(x1 - x0, y1 - y0);
   const col = tone(traits(a.id).cloth, 2), off = (t * 9) % 5;
-  for (let s = off; s < d; s += 5) { const p = s / d, x = Math.round(lerp(x0, x1, p)), y = Math.round(lerp(y0, y1, p)); px(x, y + 2, 2, 1, 'rgba(29,23,48,.5)'); px(x, y, 2, 2, col); }
+  // Niet onder de bureaus door tekenen: anders steekt het eind onder het bureau van de collega uit.
+  const cut = 14;
+  for (let s = off + cut; s < d - cut; s += 5) { const p = s / d, x = Math.round(lerp(x0, x1, p)), y = Math.round(lerp(y0, y1, p)); px(x, y + 2, 2, 1, 'rgba(29,23,48,.5)'); px(x, y, 2, 2, col); }
 }
 function drawCourier(c) {
   if (!c.from.pos || !c.to.pos) return;
