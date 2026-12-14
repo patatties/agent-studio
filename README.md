@@ -83,7 +83,10 @@ Gebruik dit niet tegelijk met de plugin, anders komt elk event dubbel binnen.
 
 ## Hoe het werkt
 
-- `hook.js` krijgt elke gebeurtenis van Claude Code, leest de laatste tekst van de agent uit het transcript en stuurt beide naar het dashboard.
+De plugin is bewust dun: hij geeft alleen ruwe gegevens door. Alle logica zit in het dashboard, dus nieuwe functies
+komen binnen via de image en de updater, zonder dat je Claude Code opnieuw hoeft te starten.
+
+- `hook.js` krijgt elke gebeurtenis van Claude Code en stuurt die door, samen met het einde van het transcript, de namen in de betrokken mappen en (bij de start van een sessie) je recente projecten.
 - `server.js` houdt per agent bij wat die denkt en doet en streamt dat naar de browser. Bekende projecten staan in `data/projects.json`
   (in Docker: het volume `studio-data`). Een rustig project vergeten: beweeg over het naambordje en klik op ×.
 - `index.html` tekent het kantoor. De developers worden per agent gegenereerd; `/#sprites` toont een galerij.
