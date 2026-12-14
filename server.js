@@ -420,7 +420,7 @@ function onEvent(body) {
         a.pending.push({ type: i.subagent_type || '', description: i.description || '', prompt: i.prompt || '' });
       }
       const waiting = h.tool_name === 'AskUserQuestion' || h.tool_name === 'ExitPlanMode';
-      a.label = toolLabel(h.tool_name, h.tool_input);
+      a.label = toolLabel(h.tool_name, h.tool_input, a);
       think(a, waiting ? 'waiting' : 'working', mind || action, mind ? action : '');
       break;
     }
@@ -464,38 +464,57 @@ function onEvent(body) {
 
 // Een paar woorden voor in de ballon: in één oogopslag zien wat een agent doet.
 function base(p) { return String(p || '').split(/[\\/]/).filter(Boolean).pop() || ''; }
-function toolLabel(tool, i) {
+// Kort maar specifiek: wat en waaraan, zodat je in één oogopslag ziet wat iemand doet.
+function words(t, n) { t = tidy(String(t || '')).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; }
+function toolLabel(tool, i, a) {
   i = i || {};
   const f = base(i.file_path || i.notebook_path);
+  const where = base(i.path) || (a && a.desk) || '';
   switch (tool) {
     case 'Read': return f ? `Leest ${f}` : 'Leest code';
-    case 'Edit': case 'MultiEdit': case 'Write': case 'NotebookEdit': return f ? `Schrijft ${f}` : 'Schrijft code';
-    case 'Grep': case 'Glob': case 'LS': return 'Zoekt in de code';
-    case 'WebSearch': case 'WebFetch': return 'Zoekt op internet';
-    case 'Agent': case 'Task': return 'Zet een collega in';
-    case 'TodoWrite': case 'TaskCreate': case 'TaskUpdate': return 'Plant het werk';
+    case 'Edit': case 'MultiEdit': case 'NotebookEdit': return f ? `Bewerkt ${f}` : 'Bewerkt code';
+    case 'Write': return f ? `Schrijft ${f}` : 'Schrijft een bestand';
+    case 'Grep': return `Zoekt “${words(i.pattern, 24)}”${where ? ` in ${where}` : ''}`;
+    case 'Glob': return `Zoekt bestanden ${words(i.pattern, 30)}`;
+    case 'LS': return `Bekijkt map ${where || ''}`.trim();
+    case 'WebSearch': return `Zoekt online: ${words(i.query, 36)}`;
+    case 'WebFetch': { let h = ''; try { h = new URL(i.url).hostname.replace(/^www\./, ''); } catch { /* geen url */ } return `Leest webpagina ${h}`.trim(); }
+    case 'Agent': case 'Task': return `Zet collega in: ${words(i.description, 34)}`;
+    case 'TodoWrite': {
+      const cur = (i.todos || []).find((t) => t.status === 'in_progress');
+      return cur ? `Werkt aan: ${words(cur.activeForm || cur.content, 40)}` : 'Werkt takenlijst bij';
+    }
+    case 'TaskCreate': return `Plant: ${words(i.subject || i.description, 40)}`;
+    case 'TaskUpdate': return i.status === 'completed' ? `Taak ${i.taskId || ''} afgerond` : `Werkt aan taak ${i.taskId || ''}`.trim();
     case 'AskUserQuestion': return 'Heeft een vraag voor je';
     case 'ExitPlanMode': return 'Plan klaar, wacht op jou';
-    case 'Skill': case 'ToolSearch': return 'Pakt gereedschap';
+    case 'Skill': return `Gebruikt werkwijze ${i.skill || ''}`.trim();
+    case 'ToolSearch': return 'Zoekt gereedschap';
     case 'Bash': {
-      const c = String(i.command || '');
-      if (/\b(test|tests|jest|vitest|pytest|mocha|playwright|spec)\b/i.test(c)) return 'Draait tests';
-      if (/\b(build|tsc|webpack|vite|compile|make|cargo|dotnet|gradle)\b/i.test(c)) return 'Bouwt het project';
-      if (/\b(npm|pnpm|yarn|pip|bun)\s+(i|install|add)\b/i.test(c)) return 'Installeert pakketten';
+      if (i.description) return words(i.description, 48);
+      const c = String(i.command || '').replace(/^\s*cd\s+\S+\s*(&&|;)\s*/, '');
+      if (/\b(test|tests|jest|vitest|pytest|mocha|playwright|spec)\b/i.test(c)) return `Draait tests: ${words(c, 34)}`;
+      if (/\b(build|tsc|webpack|vite|compile|make|cargo|dotnet|gradle)\b/i.test(c)) return `Bouwt: ${words(c, 40)}`;
       if (/\bgit\s+(commit|push)\b/.test(c)) return 'Slaat werk op in git';
-      if (/\bgit\b/.test(c)) return 'Kijkt in git';
-      if (/\b(lint|eslint|prettier|ruff)\b/i.test(c)) return 'Controleert de code';
-      if (/^\s*(ls|dir|cat|head|tail|find|grep|rg|type|Get-ChildItem)\b/i.test(c)) return 'Bekijkt bestanden';
-      return 'Draait een commando';
+      return `Draait: ${words(c, 40)}`;
     }
   }
-  if (tool && tool.startsWith('mcp__')) return `Gebruikt ${tool.split('__')[1].replace(/[_-]/g, ' ')}`;
+  if (tool && tool.startsWith('mcp__')) { const [, srv, ...rest] = tool.split('__'); return `Gebruikt ${srv.replace(/[_-]/g, ' ')}: ${rest.join(' ').replace(/[_-]/g, ' ')}`; }
   return tool ? `Gebruikt ${tool}` : 'Aan het werk';
 }
 function label(a) {
-  if (a.status === 'waiting') return a.label && /vraag|plan/i.test(a.label) ? a.label : 'Wacht op jou';
-  if (a.status === 'idle') return /^Ik ben binnen/.test(a.thought) ? 'Net binnen' : 'Klaar';
+  if (a.status === 'waiting') {
+    if (a.label && /vraag|plan/i.test(a.label)) return a.label;
+    const m = String(a.thought || '').match(/permission to use (\w+)/i);
+    return m ? `Wacht op jou: toestemming voor ${m[1]}` : 'Wacht op jou';
+  }
+  if (a.status === 'idle') {
+    if (/^Ik ben binnen/.test(a.thought)) return 'Net binnen';
+    const done = words(String(a.thought || '').replace(/^Klaar\.\s*/, '').split(/(?<=[.!?])\s/)[0], 46);
+    return done && !/^Ik wacht op de volgende/.test(done) ? `Klaar: ${done}` : 'Klaar';
+  }
   if (a.status === 'gone') return 'Levert in';
+  if ((!a.label || a.label === 'Denkt na') && a.task) return `Denkt na over: ${words(a.task, 36)}`;
   return a.label || 'Denkt na';
 }
 
