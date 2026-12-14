@@ -3,7 +3,8 @@
 // niet kan zien (het hook-event, het einde van het transcript, mapinhoud, je recente projecten) en
 // stuurt die door. Alle logica zit in de server, zodat nieuwe functies via de Docker-image binnenkomen
 // en je Claude Code niet opnieuw hoeft te starten.
-// Schrijft nooit iets naar stdout en faalt altijd stil, zodat een sessie er nooit last van heeft.
+// Faalt altijd stil, zodat een sessie er nooit last van heeft. Alleen als je in het dashboard een bericht
+// voor deze agent hebt geschreven, geeft hij dat via stdout aan Claude door.
 const http = require('http');
 const https = require('https');
 const fs = require('fs');
@@ -109,13 +110,30 @@ function shrink(obj) {
   return out;
 }
 
+// Berichten uit het dashboard aan Claude geven: als extra context, of bij Stop als reden om door te gaan.
+let EVENT = '';
+function deliver(data) {
+  let out;
+  try { out = JSON.parse(data); } catch { return done(); }
+  const text = out && typeof out.context === 'string' && out.context.slice(0, 4000);
+  if (!text) return done();
+  const json = EVENT === 'Stop' || EVENT === 'SubagentStop' ? { decision: 'block', reason: text }
+    : { hookSpecificOutput: { hookEventName: EVENT, additionalContext: text } };
+  process.stdout.write(JSON.stringify(json), done);
+}
+
 function post(pathname, body) {
   let url;
   try { url = new URL(pathname, SERVER); } catch { return done(); }
   const headers = { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) };
   if (TOKEN) headers['X-Studio-Token'] = TOKEN;
   const req = (url.protocol === 'https:' ? https : http).request(url, { method: 'POST', timeout: 800, headers },
-    (res) => { res.resume(); res.on('end', done); });
+    (res) => {
+      let data = '';
+      res.setEncoding('utf8');
+      res.on('data', (d) => { data += d; });
+      res.on('end', () => deliver(data));
+    });
   req.on('error', done);
   req.on('timeout', () => { req.destroy(); done(); });
   req.end(body);
@@ -128,7 +146,8 @@ process.stdin.on('end', () => {
   let input;
   try { input = JSON.parse(raw); } catch { return done(); }
   delete input.tool_response;
-  const body = { v: 2, hook: shrink(input), transcript: transcriptLines(input), dirs: dirs(input) };
+  EVENT = input.hook_event_name || '';
+  const body = { v: 3, hook: shrink(input), transcript: transcriptLines(input), dirs: dirs(input) };
   if (input.hook_event_name === 'SessionStart') body.projects = projects();
   post('/event', JSON.stringify(body));
 });
