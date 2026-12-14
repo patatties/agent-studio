@@ -15,9 +15,14 @@ Het bestaat uit twee delen: een **plugin** die in Claude Code meldt wat er gebeu
 
 ## 1. Plugin installeren
 
-In Claude Code:
+In Claude Code in je terminal (niet in de chat op claude.ai):
 
-    /plugin install agent-studio --marketplace patatties/agent-studio
+    /plugin marketplace add patatties/agent-studio
+    /plugin install agent-studio@agent-studio
+
+Of vanuit je shell: `claude plugin marketplace add patatties/agent-studio` en daarna `claude plugin install agent-studio@agent-studio`.
+In de desktop-app (tabblad Code) kan het ook via **+** → **Add plugins**, nadat je de marketplace hebt toegevoegd.
+De plugin draait `node`, dus Node.js 18 of nieuwer moet op die computer staan.
 
 De hooks gelden daarna voor al je projecten. Zonder draaiend dashboard merken je sessies er niets van.
 
