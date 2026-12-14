@@ -1,0 +1,307 @@
+#!/usr/bin/env node
+// Agent Studio server: verzamelt hook-events en streamt de kantoorstatus naar de browser.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const PORT = Number(process.env.AGENT_STUDIO_PORT || 4711);
+const HOST = process.env.AGENT_STUDIO_HOST || '127.0.0.1';
+const TOKEN = process.env.AGENT_STUDIO_TOKEN || '';
+const agents = new Map();
+const clients = new Set();
+
+// Projecten blijven bewaard, zodat rustige projecten als leeg kamertje zichtbaar blijven.
+const DATA = path.join(process.env.AGENT_STUDIO_DATA || path.join(__dirname, 'data'), 'projects.json');
+const projects = new Map();
+try { for (const p of JSON.parse(fs.readFileSync(DATA, 'utf8'))) projects.set(p.id, p); } catch { /* eerste start */ }
+let saveTimer = null;
+function saveProjects() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      fs.mkdirSync(path.dirname(DATA), { recursive: true });
+      fs.writeFileSync(DATA, JSON.stringify([...projects.values()], null, 2));
+    } catch (e) { console.error('Projecten bewaren mislukt:', e.message); }
+  }, 500);
+}
+function touchProject(cwd) {
+  const id = String(cwd || '').replace(/\\/g, '/').replace(/\/$/, '') || 'onbekend';
+  let p = projects.get(id);
+  if (!p) { p = { id, name: path.basename(id) || id, lastActive: Date.now() }; projects.set(id, p); saveProjects(); }
+  else if (Date.now() - p.lastActive > 60000) { p.lastActive = Date.now(); saveProjects(); }
+  return p;
+}
+
+const NAMES = ['Sanne', 'Daan', 'Lotte', 'Bram', 'Fleur', 'Jesse', 'Noor', 'Thijs', 'Eva', 'Ruben',
+  'Iris', 'Stijn', 'Maud', 'Luuk', 'Femke', 'Niels', 'Anouk', 'Joris', 'Lisa', 'Sem', 'Roos', 'Koen',
+  'Jasmijn', 'Wouter', 'Merel', 'Pim', 'Sophie', 'Hugo', 'Yara', 'Floris', 'Esmee', 'Gijs', 'Nina',
+  'Teun', 'Vera', 'Mees', 'Zoë', 'Casper', 'Isa', 'Olivier'];
+
+const ROLES = {
+  Explore: 'Verkenner', Plan: 'Architect', 'general-purpose': 'Allrounder', claude: 'Allrounder',
+  'claude-code-guide': 'Documentalist', 'web-fetch': 'Researcher', 'statusline-setup': 'Inrichter',
+};
+
+function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function clip(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+function firstLine(s) { return String(s || '').split('\n').map((l) => l.trim()).find(Boolean) || ''; }
+
+function pickName(id) {
+  const used = new Set([...agents.values()].map((a) => a.name));
+  const start = hash(id) % NAMES.length;
+  for (let i = 0; i < NAMES.length; i++) {
+    const n = NAMES[(start + i) % NAMES.length];
+    if (!used.has(n)) return n;
+  }
+  return NAMES[start] + ' ' + (agents.size + 1);
+}
+
+function shortPath(p, cwd) {
+  if (!p) return '';
+  p = String(p).replace(/\\/g, '/');
+  const c = String(cwd || '').replace(/\\/g, '/');
+  if (c && p.startsWith(c + '/')) return p.slice(c.length + 1);
+  const parts = p.split('/').filter(Boolean);
+  return parts.length > 2 ? '…/' + parts.slice(-2).join('/') : p;
+}
+
+// Eén concrete zin in de ik-vorm over wat deze tool-aanroep doet.
+function describe(tool, i, cwd) {
+  i = i || {};
+  const f = shortPath(i.file_path || i.notebook_path || i.path, cwd);
+  switch (tool) {
+    case 'Read': {
+      const range = i.offset ? ` vanaf regel ${i.offset}` + (i.limit ? ` (${i.limit} regels)` : '') : '';
+      return `Ik lees ${f}${range}`;
+    }
+    case 'Edit': case 'MultiEdit': {
+      const o = clip(firstLine(i.old_string), 60), n = clip(firstLine(i.new_string), 60);
+      return o || n ? `Ik pas ${f} aan: “${o}” wordt “${n}”` : `Ik pas ${f} aan`;
+    }
+    case 'Write': {
+      const lines = i._content_lines || String(i.content || '').split('\n').length;
+      return `Ik schrijf ${f} (${lines} regels)`;
+    }
+    case 'NotebookEdit': return `Ik bewerk een cel in notebook ${f}`;
+    case 'Bash': {
+      const cmd = clip(i.command, 110);
+      return i.description ? `${clip(i.description, 110)} — $ ${cmd}` : `Ik draai: $ ${cmd}`;
+    }
+    case 'Grep': return `Ik zoek naar “${clip(i.pattern, 60)}” in ${f || i.glob || 'het hele project'}`;
+    case 'Glob': return `Ik zoek bestanden die lijken op ${i.pattern}${f ? ' in ' + f : ''}`;
+    case 'WebSearch': return `Ik zoek op internet: “${clip(i.query, 90)}”`;
+    case 'WebFetch': return `Ik lees de pagina ${clip(i.url, 90)}`;
+    case 'Agent': case 'Task':
+      return `Ik zet een ${ROLES[i.subagent_type] || i.subagent_type || 'collega'} aan het werk: ${clip(i.description || i.prompt, 110)}`;
+    case 'TodoWrite': {
+      const cur = (i.todos || []).find((t) => t.status === 'in_progress');
+      const left = (i.todos || []).filter((t) => t.status === 'pending').length;
+      return cur ? `Takenlijst bijgewerkt: nu “${clip(cur.activeForm || cur.content, 80)}”, nog ${left} te gaan`
+        : 'Ik werk mijn takenlijst bij';
+    }
+    case 'TaskCreate': return `Nieuwe taak op mijn lijst: “${clip(i.subject || i.description, 90)}”`;
+    case 'TaskUpdate': return `Taak ${i.taskId || ''} zet ik op ${i.status || 'bijgewerkt'}`;
+    case 'AskUserQuestion': {
+      const q = (i.questions || [])[0];
+      return `Ik heb een vraag voor je: “${clip(q && q.question, 120)}”`;
+    }
+    case 'ExitPlanMode': return 'Mijn plan is klaar; ik leg het ter goedkeuring voor';
+    case 'Skill': return `Ik pak de werkwijze “${i.skill}” erbij`;
+    case 'ToolSearch': return `Ik zoek het juiste gereedschap: “${clip(i.query, 80)}”`;
+  }
+  if (tool && tool.startsWith('mcp__')) {
+    const [, server, ...rest] = tool.split('__');
+    const arg = Object.values(i).find((v) => typeof v === 'string' && v.length < 200);
+    return `Ik gebruik ${server.replace(/_/g, ' ')}: ${rest.join(' ').replace(/_/g, ' ')}${arg ? ` (“${clip(arg, 70)}”)` : ''}`;
+  }
+  return `Ik gebruik ${tool}: ${clip(JSON.stringify(i), 100)}`;
+}
+
+function getAgent(h) {
+  const key = h.agent_id ? `${h.session_id}:${h.agent_id}` : h.session_id;
+  let a = agents.get(key);
+  if (!a) {
+    const parent = h.agent_id ? agents.get(h.session_id) : null;
+    const cwd = parent ? parent.cwd : (h.cwd || '');
+    const proj = touchProject(cwd);
+    a = {
+      id: key, session: h.session_id, sub: !!h.agent_id, agentType: h.agent_type || '',
+      parent: h.agent_id ? h.session_id : null, boss: parent ? parent.name : '',
+      name: pickName(key), role: h.agent_id ? (ROLES[h.agent_type] || h.agent_type || 'Collega') : 'Lead developer',
+      cwd, project: proj.id, projectName: proj.name,
+      status: 'thinking', thought: '', action: '', task: '', since: Date.now(), lastSeen: Date.now(),
+      history: [], pending: [],
+    };
+    agents.set(key, a);
+  }
+  touchProject(a.cwd);
+  a.lastSeen = Date.now();
+  return a;
+}
+
+function think(a, status, thought, action) {
+  a.status = status;
+  if (thought === a.thought && action === a.action) return;
+  a.thought = thought; a.action = action; a.changed = Date.now();
+  a.history.push({ t: Date.now(), thought, action, status });
+  if (a.history.length > 40) a.history.shift();
+}
+
+function onEvent(body) {
+  const h = body && body.hook;
+  if (!h || !h.session_id) return;
+  const mind = clip(body.mind, 420);
+  const ev = h.hook_event_name;
+
+  if (ev === 'SessionEnd') {
+    for (const [k, a] of agents) if (a.session === h.session_id) agents.delete(k);
+    return;
+  }
+  const a = getAgent(h);
+
+  switch (ev) {
+    case 'SessionStart':
+      if (!a.thought) think(a, 'idle', 'Ik ben binnen. Even kijken wat er vandaag ligt.', '');
+      break;
+    case 'UserPromptSubmit':
+      a.task = clip(h.prompt, 160);
+      think(a, 'thinking', `Nieuwe opdracht: “${clip(h.prompt, 260)}” Even bedenken hoe ik dit aanpak.`, '');
+      break;
+    case 'PreToolUse': {
+      const action = describe(h.tool_name, h.tool_input, a.cwd);
+      if (h.tool_name === 'Agent' || h.tool_name === 'Task') {
+        const i = h.tool_input || {};
+        a.pending.push({ type: i.subagent_type || '', description: i.description || '', prompt: i.prompt || '' });
+      }
+      const waiting = h.tool_name === 'AskUserQuestion' || h.tool_name === 'ExitPlanMode';
+      think(a, waiting ? 'waiting' : 'working', mind || action, mind ? action : '');
+      break;
+    }
+    case 'PostToolUse':
+      if (a.status !== 'gone') a.status = 'thinking';
+      break;
+    case 'Notification':
+      think(a, 'waiting', `Ik kan niet verder zonder jou: ${clip(h.message, 220)}`, '');
+      break;
+    case 'PreCompact':
+      think(a, 'thinking', 'Mijn hoofd zit vol. Ik vat even samen wat ik tot nu toe weet.', '');
+      break;
+    case 'Stop':
+      think(a, 'idle', `Klaar. ${clip(h.last_assistant_message || mind || 'Ik wacht op de volgende opdracht.', 380)}`, '');
+      break;
+    case 'SubagentStart': {
+      const parent = agents.get(h.session_id);
+      let job = null;
+      if (parent) {
+        const idx = parent.pending.findIndex((p) => !p.type || p.type === h.agent_type);
+        if (idx >= 0) job = parent.pending.splice(idx, 1)[0];
+      }
+      a.task = job ? clip(job.description, 160) : '';
+      think(a, 'thinking', job
+        ? `${a.boss || 'De lead'} haalt me erbij voor: “${clip(job.description, 100)}”. ${clip(job.prompt, 260)}`
+        : 'Ik ben erbij gehaald. Even inlezen wat de bedoeling is.', '');
+      break;
+    }
+    case 'SubagentStop':
+      think(a, 'gone', `Klaar, ik lever in. ${clip(h.last_assistant_message || mind, 300)}`, '');
+      a.goneAt = Date.now();
+      break;
+  }
+}
+
+function snapshot() {
+  return JSON.stringify({
+    now: Date.now(),
+    projects: [...projects.values()],
+    agents: [...agents.values()].map(({ pending, ...rest }) => rest),
+  });
+}
+
+function broadcast() {
+  const data = `data: ${snapshot()}\n\n`;
+  for (const res of clients) res.write(data);
+}
+
+setInterval(() => {
+  const now = Date.now();
+  let dirty = false;
+  for (const [k, a] of agents) {
+    const stale = a.status === 'gone' ? now - a.goneAt > 4000 : now - a.lastSeen > 3 * 3600 * 1000;
+    if (stale) { agents.delete(k); dirty = true; }
+  }
+  if (dirty) broadcast();
+}, 1000);
+
+const server = http.createServer((req, res) => {
+  const url = req.url.split('?')[0];
+  // Alleen de eigen pagina en lokale scripts mogen iets sturen, geen willekeurige websites.
+  const origin = req.headers.origin;
+  if (req.method === 'POST' && origin && origin.replace(/^https?:\/\//, '') !== req.headers.host) {
+    res.writeHead(403).end();
+    return;
+  }
+  // Met een toegangscode: hooks sturen hem als header mee, de browser krijgt hem eenmalig via ?token=... als cookie.
+  if (TOKEN) {
+    const given = new URLSearchParams(req.url.split('?')[1] || '').get('token');
+    if (given === TOKEN) {
+      res.writeHead(302, { 'Set-Cookie': `studio_token=${encodeURIComponent(TOKEN)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000`, Location: '/' }).end();
+      return;
+    }
+    const cookie = (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith('studio_token='));
+    const ok = req.headers['x-studio-token'] === TOKEN || (cookie && decodeURIComponent(cookie.slice(13)) === TOKEN);
+    if (!ok) {
+      res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Toegangscode nodig: open deze pagina met ?token=JOUWCODE erachter.');
+      return;
+    }
+  }
+  if (req.method === 'POST' && (url === '/approve' || url === '/forget')) {
+    let raw = '';
+    req.on('data', (d) => { raw += d; });
+    req.on('end', () => {
+      try {
+        const { id } = JSON.parse(raw);
+        if (url === '/approve') {
+          // Goedgekeurd: de lead en diens helpers verdwijnen. Een nieuw event laat hem vanzelf terugkomen.
+          for (const [k, a] of agents) if (id === '*' ? a.status === 'idle' : (k === id || a.parent === id)) agents.delete(k);
+        } else if (![...agents.values()].some((a) => a.project === id)) {
+          projects.delete(id); saveProjects();
+        }
+        broadcast();
+      } catch { /* negeren */ }
+      res.writeHead(204).end();
+    });
+    return;
+  }
+  if (req.method === 'POST' && url === '/event') {
+    let raw = '';
+    req.on('data', (d) => { raw += d; if (raw.length > 2e6) req.destroy(); });
+    req.on('end', () => {
+      if (process.env.AGENT_STUDIO_LOG) fs.appendFileSync(process.env.AGENT_STUDIO_LOG, raw + '\n');
+      try { onEvent(JSON.parse(raw)); broadcast(); } catch (e) { console.error('Ongeldig event:', e.message); }
+      res.writeHead(204).end();
+    });
+    return;
+  }
+  if (url === '/events') {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    res.write(`data: ${snapshot()}\n\n`);
+    clients.add(res);
+    req.on('close', () => clients.delete(res));
+    return;
+  }
+  if (url === '/state') {
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(snapshot());
+    return;
+  }
+  if (url === '/' || url === '/index.html') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    fs.createReadStream(path.join(__dirname, 'index.html')).pipe(res);
+    return;
+  }
+  res.writeHead(404).end();
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`Agent Studio draait op http://localhost:${PORT}`);
+  if (HOST !== '127.0.0.1' && !TOKEN) console.log('Luistert op alle netwerkadressen zonder toegangscode. Stel AGENT_STUDIO_TOKEN in als de poort buiten deze computer bereikbaar is.');
+});

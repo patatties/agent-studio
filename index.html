@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Studio</title>
+<style>
+  :root { --ink: #1d1730; --paper: #fffdf3; --muted: #6d6885; --wait: #e2503c; --ok: #2f9e6b; --gold: #f7c948;
+    --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #171425; color: var(--paper);
+    font: 12px/1.35 var(--mono); }
+  canvas { position: fixed; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #ui { position: fixed; inset: 0; pointer-events: none; }
+  #ui > * { position: absolute; }
+
+  #bar { position: fixed; left: 0; right: 0; top: 0; height: 36px; display: flex; align-items: center; gap: 14px;
+    padding: 0 12px; background: var(--ink); border-bottom: 3px solid #0e0b1a; z-index: 4; white-space: nowrap; }
+  #bar h1 { font-size: 14px; margin: 0; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+  #summary { flex: 1; overflow: hidden; text-overflow: ellipsis; color: #c9c4e0; }
+  #summary b { color: #ff8a75; }
+  .btn { font: inherit; color: var(--paper); background: #3a3358; border: 0; padding: 5px 9px; cursor: pointer;
+    box-shadow: 0 -2px 0 #4d4573 inset, 0 2px 0 #0e0b1a; pointer-events: auto; }
+  .btn:hover { background: #4d4573; }
+  .btn:active { transform: translateY(2px); box-shadow: none; }
+  .btn.ok { background: var(--ok); box-shadow: 0 -2px 0 #3fbf85 inset, 0 2px 0 #145c3b; color: #fff; }
+  #conn.off { color: #ff8a75; }
+
+  .plate { background: var(--ink); color: var(--gold); font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
+    padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; }
+  .plate.idle { color: #9d97bd; }
+  .plate small { color: #c9c4e0; letter-spacing: 0; text-transform: none; font-size: 10px; }
+  .plate button { font: inherit; background: none; border: 0; color: #ff8a75; cursor: pointer; padding: 0 0 0 5px; display: none; }
+  .plate.idle:hover button { display: inline; }
+
+  .tag { font-size: 10px; color: #fff; background: rgba(29, 23, 48, .82); padding: 1px 5px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; transform: translateX(-50%); text-align: center; }
+  .tag i { font-style: normal; color: #b9b3d6; }
+
+  .bubble { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); padding: 6px 8px;
+    box-shadow: 3px 3px 0 rgba(14, 11, 26, .45); pointer-events: auto; cursor: pointer; transform-origin: 50% 100%;
+    clip-path: polygon(3px 0, calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px, 100% calc(100% + 6px), 0 calc(100% + 6px), 0 3px, 3px 3px);
+    font: 12px/15px system-ui, "Segoe UI", sans-serif; overflow: hidden; }
+  .bubble.pop { animation: pop .28s steps(5); }
+  @keyframes pop { 0% { transform: scale(.7); } 60% { transform: scale(1.06); } 100% { transform: none; } }
+  .bubble p { margin: 0; overflow-wrap: anywhere; }
+  .bubble .thought { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+  .bubble .action { margin-top: 4px; padding-top: 3px; border-top: 2px dotted #c9c2ae; font: 10.5px/13px var(--mono);
+    color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .bubble .action:empty, .bubble.tight .action { display: none; }
+  .bubble[data-status="waiting"] { border-color: var(--wait); animation: nudge .9s steps(2) infinite; }
+  @keyframes nudge { 50% { margin-bottom: 3px; } }
+  .bubble[data-status="idle"] { border-color: var(--ok); }
+  .bubble[data-status="gone"] { border-color: var(--ok); opacity: .85; }
+  .bubble .btn { display: none; margin-top: 5px; font: 11px var(--mono); }
+  .bubble[data-status="idle"] .btn { display: inline-block; }
+
+  #empty { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); text-align: center; color: #b9b3d6;
+    max-width: 520px; font-size: 13px; }
+  #empty b { color: var(--gold); font-size: 15px; }
+  #empty code { background: var(--ink); padding: 1px 6px; }
+
+  aside { position: fixed; top: 36px; right: 0; bottom: 0; width: min(420px, 100vw); background: var(--ink);
+    border-left: 3px solid #0e0b1a; transform: translateX(105%); transition: transform .18s steps(6); z-index: 6;
+    display: flex; flex-direction: column; }
+  aside.open { transform: none; }
+  aside header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 3px solid #0e0b1a; }
+  aside h3 { margin: 0; flex: 1; font-size: 13px; color: var(--gold); }
+  #stream { overflow: auto; padding: 12px 14px 30px; display: flex; flex-direction: column; gap: 12px; }
+  #stream time { font-size: 10px; color: #9d97bd; }
+  #stream p { margin: 2px 0 0; overflow-wrap: anywhere; font: 13px/1.4 system-ui, sans-serif; color: var(--paper); }
+  #stream p.act { font: 11px/1.4 var(--mono); color: #9d97bd; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui"></div>
+<div id="bar">
+  <h1>Agent Studio</h1>
+  <span id="summary"></span>
+  <button class="btn ok" id="approve-all" hidden>Alles goedkeuren</button>
+  <button class="btn" id="sound"></button>
+  <span id="conn">verbinden…</span>
+</div>
+<div id="empty" hidden>
+  <p><b>Het is stil op kantoor</b></p>
+  <p>Start een Claude Code-sessie in een van je projecten, of draai <code>node demo.js</code> om het kantoor tot leven te zien komen.</p>
+</div>
+<aside id="panel"><header><h3 id="panel-title"></h3><button class="btn" id="panel-close">Sluiten</button></header><div id="stream"></div></aside>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const cv = $('#c'), ctx = cv.getContext('2d'), ui = $('#ui');
+
+// ───────────────────────── hulpjes ─────────────────────────
+function hash(s) { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOutBack = (p) => { const c = 2.2; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
+const easeInBack = (p) => { const c = 2.2; return (c + 1) * p * p * p - c * p * p; };
+
+function hexHsl(hex) {
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  let h = 0, s = 0;
+  if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; }
+  return [h, s, l];
+}
+function hslHex(h, s, l) {
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return '#' + [r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+}
+// Toon met kleurverschuiving: schaduw trekt naar paars, licht naar warm geel.
+const toneCache = new Map();
+function tone(hex, k) {
+  if (!k) return hex;
+  const key = hex + k;
+  let v = toneCache.get(key);
+  if (v) return v;
+  let [h, s, l] = hexHsl(hex);
+  const target = k < 0 ? 262 : 46, amt = Math.min(1, Math.abs(k) * (k < 0 ? 0.055 : 0.1));
+  h = (h + ((((target - h) + 540) % 360) - 180) * amt + 360) % 360;
+  l = clamp(l + k * (k < 0 ? 0.085 : 0.07), 0.04, 0.97);
+  s = clamp(s + (k < 0 ? 0.015 : -0.02) * Math.abs(k), 0, 1);
+  v = hslHex(h, s, l);
+  toneCache.set(key, v);
+  return v;
+}
+function mix(a, b, t) {
+  const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
+  const ch = (sh) => Math.round(lerp(x >> sh & 255, y >> sh & 255, t)).toString(16).padStart(2, '0');
+  return '#' + ch(16) + ch(8) + ch(0);
+}
+
+// ───────────────────────── pixelraster ─────────────────────────
+class Pix {
+  constructor(w, h) { this.w = w; this.h = h; this.c = new Array(w * h).fill(null); this.r = new Uint8Array(w * h); }
+  set(x, y, col, reg = 99) { if (x < 0 || y < 0 || x >= this.w || y >= this.h) return; const i = y * this.w + x; this.c[i] = col; this.r[i] = reg; }
+  rect(x, y, w, h, col, reg) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, col, reg); }
+  reg(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? 0 : this.r[y * this.w + x]; }
+  col(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? null : this.c[y * this.w + x]; }
+  // Vormschaduw: licht van linksboven, slagschaduw onder hoofd en pony.
+  shade(cast) {
+    const out = this.c.slice();
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
+      const i = y * this.w + x, R = this.r[i];
+      if (!R || R === 99) continue;
+      const up = this.reg(x, y - 1), le = this.reg(x - 1, y), ri = this.reg(x + 1, y), dn = this.reg(x, y + 1);
+      let k = 0;
+      if (!up || !le) k = 1;
+      if (!dn || !ri) k = k === 1 ? 0 : -1;
+      if (up && up !== R && cast(up, R)) k = -1;
+      out[i] = tone(this.c[i], k);
+    }
+    this.base = this.c; this.c = out;
+  }
+  outline() {
+    const src = this.c.slice(), base = this.base || src;
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
+      if (src[y * this.w + x]) continue;
+      for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= this.w || ny >= this.h) continue;
+        const b = src[ny * this.w + nx];
+        if (b) { this.c[y * this.w + x] = mix(tone(base[ny * this.w + nx] || b, -3), '#1d1730', 0.62); break; }
+      }
+    }
+  }
+  canvas() {
+    const c = document.createElement('canvas'); c.width = this.w; c.height = this.h;
+    const g = c.getContext('2d');
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) { const col = this.c[y * this.w + x]; if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); } }
+    return c;
+  }
+}
+
+// ───────────────────────── developers ─────────────────────────
+const UW = 34, UH = 38, OX = 9, OY = 7;           // sprite-eenheid; (hx,hy)=(0,0) is linksboven van het hoofd
+const SKIN = ['#ffd9b8', '#f6c49c', '#e3a678', '#c4875c', '#9a6240', '#70452f'];
+const HAIRC = ['#2c2438', '#4a2d22', '#8b5430', '#c98b3c', '#ecc96d', '#c4462f', '#a7aec2', '#7350d8', '#2fa59a', '#ea6fa3'];
+const CLOTH = ['#e0564a', '#f08a3c', '#f2c744', '#58b368', '#2fa59a', '#4a8fe0', '#6a5be0', '#b05bd0', '#e86fa0', '#5d6688', '#f1ede4', '#3b3f58'];
+const WOOD = ['#c8935a', '#a9744a', '#d9b77e', '#94705c', '#e4ded2'];
+const R_SKIN = 1, R_HAIR = 2, R_CLOTH = 3, R_CLOTH2 = 4, R_HAT = 5, R_HAND = 6, R_NECK = 7, R_BACK = 8, R_ARM = 9;
+
+const se = (hx, hy, a, b, cx = 6.5, cy = 5.5, n = 2.8) => Math.pow(Math.abs((hx - cx) / a), n) + Math.pow(Math.abs((hy - cy) / b), n) <= 1;
+const inHead = (hx, hy) => se(hx, hy, 7, 6);
+const circ = (hx, hy, cx, cy, r) => (hx - cx) ** 2 + (hy - cy) ** 2 <= r * r;
+
+function traits(id) {
+  const r = rng(hash(id)), pick = (arr) => arr[Math.floor(r() * arr.length)];
+  const t = { skin: pick(SKIN), hair: pick(HAIRC), style: Math.floor(r() * 11), cloth: pick(CLOTH), top: Math.floor(r() * 4),
+    glasses: r() < 0.3, phones: r() < 0.25, beard: r() < 0.16, item: Math.floor(r() * 7), wood: pick(WOOD), blush: r() < 0.7 };
+  t.cloth2 = pick(CLOTH.filter((c) => c !== t.cloth));
+  if (t.style === 7) t.beard = true;
+  if (t.style === 9) { t.beard = false; t.phones = false; }
+  if (t.style === 6 || t.style === 8) t.phones = false;
+  return t;
+}
+
+// Welke pixels zijn haar (2), hoofddeksel (5) of accent-band (4)?
+function hairAt(st, hx, hy) {
+  const cap = se(hx, hy, 8, 7, 6.5, 5), side = hx <= 0 || hx >= 13;
+  switch (st) {
+    case 0: return cap && (hy <= 2 || (hy <= 5 && side) || (hy === 3 && (hx <= 2 || hx >= 11 || hx % 3 !== 1))) ? R_HAIR : 0;
+    case 1: return cap && (hy <= (hx < 4 ? 4 : hx < 8 ? 3 : hx < 11 ? 2 : 3) || (hy <= 6 && side)) ? R_HAIR : 0;
+    case 2: return se(hx, hy, 8.7, 7.6, 6.5, 5.6) && (hy <= 2 || (hy === 3 && (hx <= 3 || hx >= 10)) || side) ? R_HAIR : 0;
+    case 3: return (se(hx, hy, 8.7, 7.6, 6.5, 5.6) && (hy <= 2 || (hy === 3 && (hx <= 4 || hx >= 9)) || side))
+      || (hy > 8 && hy <= 16 && ((hx >= -2 && hx <= 0) || (hx >= 13 && hx <= 15))) ? R_HAIR : 0;
+    case 4: return hairAt(0, hx, hy) || (circ(hx, hy, 6.5, -3.4, 2.7) ? R_HAIR : 0);
+    case 5: return hairAt(1, hx, hy) || (circ(hx, hy, 15.6, 2.6, 2.3) || (hx >= 15 && hx <= 16 && hy >= 4 && hy <= 10) ? R_HAIR : 0);
+    case 6: return se(hx, hy, 9.9, 8.4, 6.5, 4, 2.2) && !se(hx, hy, 6.3, 5.4, 6.5, 7, 2.3) && hy <= 9 && (hash(hx * 31 + hy * 7) % 9 || se(hx, hy, 9, 7.5, 6.5, 4, 2.2)) ? R_HAIR : 0;
+    case 7: return cap && hy <= 1 ? R_HAIR : 0;
+    case 8: if (circ(hx, hy, 6.5, -3.2, 1.7)) return R_CLOTH2;
+      if (se(hx, hy, 8.2, 7.2, 6.5, 5) && hy <= 3) return hy >= 2 ? R_CLOTH2 : R_HAT;
+      return hy >= 4 && hy <= 6 && side && cap ? R_HAIR : 0;
+    case 9: return (se(hx, hy, 8.7, 7.7, 6.5, 5.3) && !se(hx, hy, 5.7, 4.9, 6.5, 6.5, 2.2)) || (hy >= 11 && hy <= 14 && hx >= 1 && hx <= 12) ? R_HAT : 0;
+    case 10: return hairAt(0, hx, hy) || ((hy === -2 || hy === -3) && hx >= 3 && hx <= 10 && (hx % 2 === 0 || hy === -2) && (hy === -2 || hx % 4 === 0) ? R_HAIR : 0);
+  }
+  return 0;
+}
+
+const devCache = new Map();
+function devFrame(id, pose) {
+  const key = id + '|' + pose.blink + pose.hands + pose.mood + pose.wave;
+  let cvs = devCache.get(key);
+  if (cvs) return cvs;
+  const t = traits(id), P = new Pix(UW, UH);
+  const put = (hx, hy, col, reg) => P.set(hx + OX, hy + OY, col, reg);
+  const hatCol = t.style === 9 ? t.cloth2 : t.cloth2;
+
+  // lang haar achter de schouders
+  if (t.style === 3 || t.style === 2) for (let hy = 6; hy <= (t.style === 3 ? 17 : 12); hy++) for (let hx = -2; hx <= 15; hx++) put(hx, hy, t.hair, R_BACK);
+  // romp
+  for (let hy = 12; hy <= 24; hy++) {
+    const x0 = hy === 12 ? 2 : hy === 13 ? 0 : hy === 14 ? -1 : -2;
+    for (let hx = x0; hx <= 13 - x0; hx++) {
+      let col = t.cloth, reg = R_CLOTH;
+      if (t.top === 3 && hx >= 5 && hx <= 8) { col = t.cloth2; reg = R_CLOTH2; }          // open vest
+      if (t.top === 2 && hy <= 13 && (hx === 4 || hx === 9)) { col = tone(t.cloth, 2); }      // kraag
+      put(hx, hy, col, reg);
+    }
+  }
+  // nek
+  for (let hy = 10; hy <= 12; hy++) for (let hx = 5; hx <= 8; hx++) put(hx, hy, t.skin, R_NECK);
+  if (t.top === 1 || t.top === 3) { put(6, 13, t.skin, R_NECK); put(7, 13, t.skin, R_NECK); }
+  if (t.top === 0) for (const hx of [3, 4, 9, 10]) put(hx, 12, tone(t.cloth, -1), R_CLOTH2);           // capuchonrand
+  // hoofd + oren
+  for (let hy = 0; hy <= 11; hy++) for (let hx = 0; hx <= 13; hx++) if (inHead(hx, hy)) put(hx, hy, t.skin, R_SKIN);
+  for (let hy = 5; hy <= 7; hy++) { put(-1, hy, t.skin, R_SKIN); put(14, hy, t.skin, R_SKIN); }
+  // baard
+  if (t.beard) for (let hy = 8; hy <= 11; hy++) for (let hx = 0; hx <= 13; hx++)
+    if (inHead(hx, hy) && (hy >= 10 || hx <= 1 || hx >= 12 || (hy === 9 && (hx <= 3 || hx >= 10)))) put(hx, hy, t.hair, R_HAIR);
+  // haar / hoofddeksel
+  for (let hy = -7; hy <= 17; hy++) for (let hx = -6; hx <= 20; hx++) {
+    const h = hairAt(t.style, hx, hy);
+    if (h === R_HAIR) put(hx, hy, t.hair, R_HAIR);
+    else if (h === R_HAT) put(hx, hy, hatCol, R_HAT);
+    else if (h === R_CLOTH2) put(hx, hy, t.style === 8 ? tone(hatCol, 2) : hatCol, R_HAT);
+  }
+  // armen en handen
+  let lh = 17, rh = 17;
+  if (pose.hands === 1) lh = 16; if (pose.hands === 2) rh = 16;
+  for (let j = 0; j < 2; j++) { put(-1, lh + j, t.skin, R_HAND); put(0, lh + j, t.skin, R_HAND); }
+  if (pose.mood === 'wave') {
+    const s = pose.wave ? 1 : 0;
+    for (let hy = 9; hy <= 15; hy++) { put(15, hy, t.cloth, R_ARM); put(16, hy, t.cloth, R_ARM); }
+    for (let hy = 5; hy <= 8; hy++) for (let hx = 15; hx <= 17; hx++) put(hx + s, hy, t.skin, R_HAND);
+  } else if (pose.mood === 'think') {
+    for (const [hx, hy] of [[13, 16], [13, 15], [12, 15], [12, 14], [11, 14], [11, 13], [12, 13]]) put(hx, hy, t.cloth, R_ARM);
+    for (const [hx, hy] of [[9, 11], [10, 11], [9, 12], [10, 12]]) put(hx, hy, t.skin, R_HAND);
+  } else for (let j = 0; j < 2; j++) { put(13, rh + j, t.skin, R_HAND); put(14, rh + j, t.skin, R_HAND); }
+
+  P.shade((up, R) => ((up === R_SKIN || up === R_HAIR || up === R_HAT) && (R === R_CLOTH || R === R_CLOTH2 || R === R_NECK || R === R_BACK))
+    || ((up === R_HAIR || up === R_HAT) && R === R_SKIN));
+  const feat = (hx, hy, col) => { const i = (hy + OY) * UW + hx + OX; P.c[i] = col; };
+  const regAt = (hx, hy) => P.reg(hx + OX, hy + OY);
+  // glans in het haar en rechterwang in de schaduw
+  for (const [hx, hy] of [[3, 0], [4, 0], [5, 0], [2, 1], [3, 1], [4, -1]]) if (regAt(hx, hy) === R_HAIR) feat(hx, hy, tone(t.hair, 2));
+  for (let hy = 3; hy <= 9; hy++) if (regAt(12, hy) === R_SKIN) feat(12, hy, tone(t.skin, -1));
+  // gezicht
+  const dark = '#2b2238', up = pose.mood === 'think' ? -1 : 0;
+  for (const ex of [3, 9]) {
+    if (pose.mood === 'happy') { feat(ex - 0, 6, dark); feat(ex + 1, 5, dark); feat(ex + 2, 6, dark); }
+    else if (pose.blink) { feat(ex, 7, dark); feat(ex + 1, 7, dark); }
+    else { for (let j = 0; j < 3; j++) { feat(ex, 5 + j + up, dark); feat(ex + 1, 5 + j + up, dark); } feat(ex, 5 + up, '#ffffff'); }
+  }
+  if (t.blush && !t.beard) for (const bx of [1, 2, 11, 12]) if (regAt(bx, 8) === R_SKIN) feat(bx, 8, mix(t.skin, '#ff5d73', 0.38));
+  const lip = mix(tone(t.skin, -3), '#b0303f', 0.45);
+  if (pose.mood === 'happy') { for (let hx = 5; hx <= 8; hx++) feat(hx, 9, dark); feat(6, 10, '#ff8fa0'); feat(7, 10, '#ff8fa0'); }
+  else if (pose.mood === 'think') { feat(6, 9, lip); }
+  else { feat(6, 9, lip); feat(7, 9, lip); if (pose.mood !== 'wave') { feat(5, 8, lip); feat(8, 8, lip); } }
+  if (t.glasses) {                                 // halve rand, zodat de ogen zichtbaar blijven
+    const g = hash(id + 'g') % 3 ? '#2b2238' : tone(t.cloth2, -2), soft = mix(t.skin, g, 0.45);
+    for (let hx = 1; hx <= 12; hx++) feat(hx, 4, g);
+    for (const gx of [2, 5, 8, 11]) for (let j = 5; j <= 7; j++) feat(gx, j, soft);
+    for (const gx of [3, 4, 9, 10]) feat(gx, 8, soft);
+  }
+  if (t.top === 0) { feat(5, 13, '#f1ede4'); feat(8, 13, '#f1ede4'); feat(5, 14, '#f1ede4'); feat(8, 14, '#f1ede4'); }
+  if (t.phones) {
+    for (let hy = -3; hy <= 3; hy++) for (let hx = -3; hx <= 16; hx++)
+      if (se(hx, hy, 8.9, 7.9, 6.5, 5) && !se(hx, hy, 7.9, 6.9, 6.5, 5)) put(hx, hy, '#3a3f5c', 99);
+    for (const cx of [-2, 14]) { P.rect(cx + OX, 4 + OY, 2, 5, t.cloth2, 99); P.set(cx + OX + (cx < 0 ? 0 : 1), 5 + OY, tone(t.cloth2, 2), 99); }
+  }
+  P.outline();
+  cvs = P.canvas();
+  devCache.set(key, cvs);
+  return cvs;
+}
+
+const deskCache = new Map();
+function deskFrame(id, mode) {                   // mode: 'on' | 'dim' | 'empty'
+  const key = id + '|' + mode;
+  let cvs = deskCache.get(key);
+  if (cvs) return cvs;
+  const t = traits(id), P = new Pix(UW, UH), w = t.wood;
+  const R = (hx, hy, ww, hh, col) => P.rect(hx + OX, hy + OY, ww, hh, col);
+  R(-7, 19, 28, 1, tone(w, 1)); R(-7, 20, 28, 2, w);
+  R(-7, 22, 28, 4, tone(w, -1)); R(-7, 26, 28, 1, tone(w, -2));
+  R(-7, 27, 2, 3, tone(w, -2)); R(19, 27, 2, 3, tone(w, -2));
+  const lap = '#3d4260';
+  if (mode === 'empty') { R(2, 19, 10, 1, tone(lap, 2)); R(2, 20, 10, 1, lap); }
+  else {
+    R(2, 14, 10, 6, lap); R(2, 14, 10, 1, tone(lap, 2)); R(11, 15, 1, 5, tone(lap, -1));
+    R(6, 16, 2, 2, mode === 'on' ? '#9ff3ff' : '#6b7196');
+    R(1, 20, 12, 1, '#6b7196');
+  }
+  const acc = t.cloth2;
+  const mug = () => { R(-6, 16, 3, 3, '#f1ede4'); R(-6, 17, 3, 1, acc); R(-3, 17, 1, 1, '#f1ede4'); };
+  const plant = () => { R(15, 17, 3, 2, '#c2623f'); for (const [x, y] of [[16, 13], [15, 14], [16, 14], [17, 14], [14, 15], [15, 15], [16, 15], [17, 15], [18, 15], [15, 16], [16, 16], [17, 16]]) R(x, y, 1, 1, (x + y) % 3 ? '#4fa35a' : '#7fd07a'); };
+  if (mode !== 'empty') {
+    if (t.item === 1 || t.item === 5) mug();
+    if (t.item === 2 || t.item === 5) plant();
+    if (t.item === 3) { R(14, 17, 3, 2, '#f7cf3d'); R(16, 15, 2, 2, '#f7cf3d'); R(18, 16, 1, 1, '#f08a3c'); R(17, 15, 1, 1, '#2b2238'); }
+    if (t.item === 4) { R(-6, 15, 2, 4, '#48c0d8'); R(-6, 15, 2, 1, '#c8d0e0'); R(8, 23, 3, 3, '#f7e26b'); R(12, 23, 2, 2, '#ff9bc0'); }
+    if (t.item === 6) { R(14, 17, 5, 1, '#e0564a'); R(14, 18, 5, 1, '#4a8fe0'); R(15, 16, 4, 1, '#f2c744'); }
+  }
+  P.outline();
+  cvs = P.canvas();
+  deskCache.set(key, cvs);
+  return cvs;
+}
+
+// ───────────────────────── kamers ─────────────────────────
+const THEMES = [
+  { type: 'wood', a: '#c79a68', b: '#b98a5a', c: '#9c7048', wall: '#e9d8b4', trim: '#8d6a4f' },
+  { type: 'check', a: '#8fb4c9', b: '#7da3ba', c: '#6589a3', wall: '#dfe9ee', trim: '#506a86' },
+  { type: 'carpet', a: '#7f6fb8', b: '#8b7cc4', c: '#6b5ca6', wall: '#ead9ee', trim: '#5a4a8c' },
+  { type: 'wood', a: '#a9866a', b: '#9c795f', c: '#7f6050', wall: '#cfe3d2', trim: '#4f7a66' },
+  { type: 'carpet', a: '#5fa093', b: '#6aab9e', c: '#4d8a7f', wall: '#f0e3c4', trim: '#3f6f66' },
+  { type: 'check', a: '#d6a66f', b: '#e3b680', c: '#b98852', wall: '#f3dccb', trim: '#a8603f' },
+  { type: 'carpet', a: '#c2707f', b: '#cd7d8b', c: '#a85c6c', wall: '#f4e2d6', trim: '#8a4456' },
+];
+const patCache = new Map();
+function floorPattern(theme) {
+  let p = patCache.get(theme);
+  if (p) return p;
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const g = c.getContext('2d');
+  g.fillStyle = theme.a; g.fillRect(0, 0, 16, 16);
+  if (theme.type === 'wood') {
+    for (let r = 0; r < 4; r++) {
+      g.fillStyle = r % 2 ? theme.b : theme.a; g.fillRect(0, r * 4, 16, 4);
+      g.fillStyle = theme.c; g.fillRect(0, r * 4 + 3, 16, 1); g.fillRect(r % 2 ? 5 : 13, r * 4, 1, 3);
+      g.fillStyle = tone(theme.a, 1); g.fillRect(r % 2 ? 8 : 2, r * 4 + 1, 3, 1);
+    }
+  } else if (theme.type === 'check') {
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
+      g.fillStyle = (x + y) % 2 ? theme.b : theme.a; g.fillRect(x * 8, y * 8, 8, 8);
+      g.fillStyle = theme.c; g.fillRect(x * 8 + 7, y * 8, 1, 8); g.fillRect(x * 8, y * 8 + 7, 8, 1);
+    }
+  } else {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const h = hash(x * 17 + y * 131) % 11; if (h < 3) { g.fillStyle = h ? theme.b : theme.c; g.fillRect(x, y, 1, 1); } }
+  }
+  p = ctx.createPattern(c, 'repeat');
+  patCache.set(theme, p);
+  return p;
+}
+let voidPattern = null;
+function getVoid() {
+  if (voidPattern) return voidPattern;
+  const c = document.createElement('canvas'); c.width = c.height = 12;
+  const g = c.getContext('2d');
+  g.fillStyle = '#171425'; g.fillRect(0, 0, 12, 12);
+  g.fillStyle = '#211d36'; g.fillRect(0, 0, 12, 1); g.fillRect(0, 0, 1, 12);
+  g.fillStyle = '#2c2748'; g.fillRect(0, 0, 1, 1);
+  return (voidPattern = ctx.createPattern(c, 'repeat'));
+}
+
+function px(x, y, w, h, col) { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); }
+function drawDecor(kind, x, y, lit, seed) {
+  if (kind === 0) {                                // raam
+    px(x, y, 14, 10, '#3a3352'); px(x + 1, y + 1, 12, 8, '#f1ead8');
+    px(x + 2, y + 2, 10, 6, lit ? '#8fd3ff' : '#1c2350');
+    if (lit) { px(x + 3, y + 3, 4, 1, '#ffffff'); px(x + 4, y + 2, 2, 1, '#ffffff'); px(x + 8, y + 5, 3, 1, '#d8f1ff'); }
+    else { px(x + 4, y + 3, 1, 1, '#ffe9a8'); px(x + 9, y + 5, 1, 1, '#ffe9a8'); px(x + 8, y + 3, 2, 2, '#f4f1d0'); }
+    px(x + 6, y + 2, 1, 6, '#f1ead8'); px(x + 2, y + 4, 10, 1, '#f1ead8');
+  } else if (kind === 1) {                         // poster
+    const c = CLOTH[seed % 9];
+    px(x, y, 9, 11, '#3a3352'); px(x + 1, y + 1, 7, 9, c);
+    px(x + 2, y + 2, 5, 3, tone(c, 2)); px(x + 3, y + 6, 3, 1, '#fffdf3'); px(x + 2, y + 8, 5, 1, '#fffdf3');
+  } else if (kind === 2) {                         // whiteboard
+    px(x, y, 20, 11, '#6d6f8a'); px(x + 1, y + 1, 18, 8, '#f6f6f0');
+    px(x + 3, y + 3, 6, 1, '#e0564a'); px(x + 3, y + 5, 9, 1, '#4a8fe0'); px(x + 11, y + 3, 5, 1, '#58b368'); px(x + 13, y + 6, 3, 1, '#2b2238');
+    px(x + 5, y + 10, 8, 1, '#c8cad8');
+  } else if (kind === 3) {                         // boekenplank
+    px(x, y + 8, 16, 2, '#8d6a4f'); px(x, y + 9, 16, 1, '#6b4d3a');
+    let bx = x + 1;
+    for (let i = 0; i < 6; i++) { const h = 4 + (seed >> i) % 3, w = 1 + (seed >> (i + 3)) % 2 + 1; px(bx, y + 8 - h, w, h, CLOTH[(seed + i * 3) % 10]); bx += w; if (bx > x + 13) break; }
+  } else if (kind === 4) {                         // klok
+    px(x + 1, y, 5, 7, '#3a3352'); px(x, y + 1, 7, 5, '#3a3352'); px(x + 1, y + 1, 5, 5, '#fffdf3'); px(x + 3, y + 2, 1, 2, '#2b2238'); px(x + 3, y + 3, 2, 1, '#e0564a');
+  }
+}
+
+function drawRoom(r, t) {
+  const x = Math.round(r.x), y = Math.round(r.y), w = Math.round(r.w), h = Math.round(r.h);
+  if (w < 8 || h < 8) return;
+  const th = r.theme, wallH = h < 64 ? 11 : 16;
+  px(x, y, w, h, '#0e0b1a');                                           // buitenmuur
+  px(x + 1, y + 1, w - 2, h - 2, tone(th.trim, -2));
+  ctx.save(); ctx.translate(x + 2, y + 2 + wallH);
+  ctx.fillStyle = floorPattern(th); ctx.fillRect(0, 0, w - 4, h - 4 - wallH); ctx.restore();
+  px(x + 2, y + 2 + wallH, w - 4, 2, 'rgba(29,23,48,.28)');            // schaduw van de muur op de vloer
+  px(x + 2, y + 2, w - 4, wallH, th.wall);
+  px(x + 2, y + 2, w - 4, 1, tone(th.wall, 2));
+  px(x + 2, y + wallH - 1, w - 4, 3, th.trim); px(x + 2, y + wallH - 1, w - 4, 1, tone(th.trim, 2));
+  const lit = r.lit > 0.5;
+  if (h < 64) { if (w > 22) drawDecor(0, x + Math.round(w / 2) - 7, y + 3 - 2, lit, r.seed); }
+  else for (let i = 0, dx = x + 8; dx + 22 < x + w - 4; i++, dx += 27) {
+    const k = hash(r.seed + i * 7) % 6;
+    if (k < 5) drawDecor(k, dx, y + 4, lit, hash(r.seed + i));
+  }
+}
+function dimRoom(r) {
+  if (r.lit > 0.98) return;
+  const x = Math.round(r.x), y = Math.round(r.y), w = Math.round(r.w), h = Math.round(r.h);
+  px(x + 1, y + 1, w - 2, h - 2, `rgba(20,16,44,${0.55 * (1 - r.lit)})`);
+}
+
+// ───────────────────────── toestand ─────────────────────────
+let S = 3, W = 0, H = 0, TOP = 13;
+let state = { agents: [], projects: [] };
+const rooms = new Map(), workers = new Map();
+let particles = [], couriers = [], rings = [];
+let selected = null, firstSync = true, fighting = false;
+let SLOT_W = 86, SLOT_H = 84;
+
+function resize() {
+  S = innerWidth >= 2300 ? 4 : innerWidth < 900 ? 2 : 3;
+  W = Math.ceil(innerWidth / S); H = Math.ceil(innerHeight / S); TOP = Math.ceil(38 / S);
+  cv.width = W; cv.height = H; cv.style.width = W * S + 'px'; cv.style.height = H * S + 'px';
+  ctx.imageSmoothingEnabled = false;
+  SLOT_W = Math.max(UW + 4, Math.round(262 / S)); SLOT_H = UH + 6 + Math.round(122 / S);
+  patCache.clear(); voidPattern = null;
+}
+addEventListener('resize', resize);
+resize();
+
+// ───────────────────────── geluid ─────────────────────────
+let actx = null, soundOn = localStorage.getItem('studio-sound') !== '0';
+function beep(f0, f1, dur, type = 'square', vol = 0.05, delay = 0) {
+  if (!soundOn || !actx || actx.state !== 'running' || firstSync) return;
+  const t = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+const SFX = {
+  in() { beep(330, 660, 0.09); beep(660, 1040, 0.13, 'square', 0.045, 0.08); },
+  out() { beep(880, 440, 0.08); beep(440, 150, 0.17, 'square', 0.045, 0.07); },
+  grow() { beep(110, 230, 0.17, 'sine', 0.13); },
+  msg() { beep(1300, 1800, 0.05, 'triangle', 0.05); },
+  wait() { beep(520, 520, 0.08); beep(390, 390, 0.15, 'square', 0.045, 0.1); },
+};
+function soundLabel() { $('#sound').textContent = 'Geluid: ' + (soundOn ? 'aan' : 'uit'); }
+$('#sound').onclick = () => { soundOn = !soundOn; localStorage.setItem('studio-sound', soundOn ? '1' : '0'); soundLabel(); };
+soundLabel();
+addEventListener('pointerdown', () => { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); });
+
+// ───────────────────────── effecten ─────────────────────────
+function burst(x, y, n, colors, speed = 38, up = 0) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.8);
+    particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - up, life: 0.35 + Math.random() * 0.4, age: 0, col: colors[i % colors.length], s: Math.random() < 0.3 ? 2 : 1 });
+  }
+}
+function spawnFx(w) { rings.push({ x: w.pos.x, y: w.pos.y - 14, age: 0, col: '#fff7c2' }); burst(w.pos.x, w.pos.y - 16, 14, ['#fff7c2', '#f7c948', '#ffffff', '#9ff3ff']); SFX.in(); }
+function despawnFx(w) { rings.push({ x: w.pos.x, y: w.pos.y - 14, age: 0, col: '#9ff3ff' }); burst(w.pos.x, w.pos.y - 18, 18, ['#ffffff', '#9ff3ff', '#b5ffd9', '#fff7c2'], 30, 26); SFX.out(); }
+function courier(from, to, kind) { couriers.push({ from, to, kind, age: 0, dur: 0.85 }); SFX.msg(); }
+
+// ───────────────────────── synchroniseren met de server ─────────────────────────
+let themeCount = 0;
+function newRoom(p) {
+  const seed = hash(p.id);
+  return { id: p.id, name: p.name, seed, theme: THEMES[themeCount++ % THEMES.length], x: null, y: 0, w: 0, h: 0, vx: 0, vy: 0, vw: 0, vh: 0,
+    pulse: 0, lit: 0, active: false, activeSince: 0, n: 0, plate: null, phase: (seed % 628) / 100 };
+}
+function sync(st) {
+  state = st;
+  const now = performance.now() / 1000;
+  const seen = new Set();
+  for (const p of st.projects) { seen.add(p.id); if (!rooms.has(p.id)) rooms.set(p.id, newRoom(p)); }
+  for (const [id, r] of rooms) if (!seen.has(id)) { if (r.plate) r.plate.remove(); rooms.delete(id); }
+
+  const ids = new Set();
+  for (const a of st.agents) {
+    ids.add(a.id);
+    let w = workers.get(a.id);
+    if (!w) {
+      w = { id: a.id, a, pos: null, vx: 0, vy: 0, born: now, dying: 0, hop: 0, ph: (hash(a.id) % 100) / 10, fresh: true, popAt: now };
+      workers.set(a.id, w);
+    } else {
+      w.dying = 0;
+      const room = rooms.get(a.project);
+      if (a.lastSeen !== w.a.lastSeen && room && a.status === 'working') room.pulse = Math.min(5, room.pulse + 1);
+      if (a.thought !== w.a.thought) w.popAt = now;
+      if (a.status === 'gone' && w.a.status !== 'gone' && workers.has(a.parent)) courier(w, workers.get(a.parent), 'done');
+      if (a.status === 'waiting' && w.a.status !== 'waiting') SFX.wait();
+    }
+    w.a = a;
+  }
+  for (const [id, w] of workers) if (!ids.has(id) && !w.dying) { w.dying = now; if (w.pos) despawnFx(w); }
+
+  const n = st.agents.length, busy = st.agents.filter((a) => a.status === 'working' || a.status === 'thinking').length;
+  const wait = st.agents.filter((a) => a.status === 'waiting').length, done = st.agents.filter((a) => a.status === 'idle' && !a.sub).length;
+  $('#summary').innerHTML = `${st.projects.length} projecten · ${n} aan tafel · ${busy} bezig` + (wait ? ` · <b>${wait} wacht op jou</b>` : '') + (done ? ` · ${done} klaar voor goedkeuring` : '');
+  $('#approve-all').hidden = !done;
+  $('#empty').hidden = n > 0;
+  document.title = (wait ? `(${wait}) ` : '') + 'Agent Studio';
+  renderPanel();
+}
+
+// ───────────────────────── indeling: kamers vechten om ruimte ─────────────────────────
+function splitRects(list, x, y, w, h) {
+  if (list.length === 1) { list[0].tx = x; list[0].ty = y; list[0].tw = w; list[0].th = h; return; }
+  const mid = Math.ceil(list.length / 2), A = list.slice(0, mid), B = list.slice(mid);
+  const wa = A.reduce((s, r) => s + r.weight, 0), wb = B.reduce((s, r) => s + r.weight, 0), f = wa / (wa + wb);
+  if (w / h >= 1.1) { const aw = w * f; splitRects(A, x, y, aw, h); splitRects(B, x + aw, y, w - aw, h); }
+  else { const ah = h * f; splitRects(A, x, y, w, ah); splitRects(B, x, y + ah, w, h - ah); }
+}
+function layout(t) {
+  for (const r of rooms.values()) r.n = 0;
+  for (const w of workers.values()) { const r = rooms.get(w.a.project); if (r) r.n++; }
+  const active = [], idle = [];
+  for (const r of rooms.values()) {
+    const was = r.active; r.active = r.n > 0;
+    if (r.active && !was) r.activeSince = performance.now();
+    if (r.active) { if (r.lastN !== undefined && r.n > r.lastN && !firstSync) SFX.grow(); r.lastN = r.n; active.push(r); } else { r.lastN = 0; idle.push(r); }
+  }
+  active.sort((a, b) => a.activeSince - b.activeSince || a.name.localeCompare(b.name));
+  idle.sort((a, b) => a.name.localeCompare(b.name));
+
+  const stripH = idle.length ? 46 : 0;
+  const main = { x: 3, y: TOP + 3, w: W - 6, h: H - TOP - stripH - 6 };
+  if (idle.length) {
+    const rw = Math.min(46, Math.floor((W - 6) / idle.length)), x0 = Math.round((W - rw * idle.length) / 2);
+    idle.forEach((r, i) => { r.tx = x0 + i * rw + 1; r.ty = H - stripH + 1; r.tw = rw - 2; r.th = stripH - 4; });
+  }
+  if (active.length) {
+    let total = 0, N = 0;
+    for (const r of active) {
+      const tug = fighting ? 0.05 * Math.sin(t * 1.7 + r.phase) : 0;
+      r.weight = (r.n * SLOT_W * SLOT_H + 700) * (1 + 0.11 * r.pulse + tug);
+      total += r.weight; N += r.n;
+    }
+    const cap = main.w * main.h, cols = Math.ceil(Math.sqrt(N * 1.3)), rows = Math.ceil(N / cols);
+    // Geef de kamers zoveel lucht dat elk bureau met tekstballon past, tot de vloer vol is. Daarna wordt het duwen.
+    let fill = 0;
+    for (let f = 1.15, i = 0; i < 9; i++, f *= 1.14) {
+      fill = total * f / cap;
+      const A = Math.min(total * f, cap);
+      const asp = lerp((SLOT_W * cols) / (SLOT_H * rows), main.w / main.h, clamp(fill * fill, 0, 1));
+      let bw = Math.min(main.w, Math.sqrt(A * asp)), bh = Math.min(main.h, A / bw);
+      bw = Math.min(main.w, A / bh);
+      splitRects(active, main.x + (main.w - bw) / 2, main.y + (main.h - bh) / 2, bw, bh);
+      let q = 9;
+      for (const r of active) q = Math.min(q, fitQ(r.n, r.tw - 8, r.th - 14).q);
+      if (q >= 1 || fill >= 1) break;
+    }
+    fighting = fill >= 1;
+    for (const r of active) { r.tx += 1; r.ty += 1; r.tw -= 2; r.th -= 2; }
+  } else fighting = false;
+}
+
+function fitQ(n, aw, ah) {
+  let best = null;
+  for (let c = 1; c <= n; c++) { const rr = Math.ceil(n / c), q = Math.min(aw / c / SLOT_W, ah / rr / SLOT_H); if (!best || q > best.q) best = { c, r: rr, q }; }
+  return best;
+}
+function slotsFor(r) {
+  const list = [...workers.values()].filter((w) => w.a.project === r.id);
+  const leads = list.filter((w) => !w.a.sub).sort((a, b) => a.a.since - b.a.since);
+  const ordered = [];
+  for (const l of leads) { ordered.push(l); for (const s of list) if (s.a.parent === l.id) ordered.push(s); }
+  for (const s of list) if (!ordered.includes(s)) ordered.push(s);
+  const ax = r.x + 3, ay = r.y + 9, aw = r.w - 6, ah = r.h - 12, n = ordered.length;
+  const best = fitQ(n, aw, ah);
+  const sw = Math.min(aw / best.c, SLOT_W * 1.2), sh = Math.min(ah / best.r, SLOT_H * 1.12);
+  const x0 = ax + (aw - sw * best.c) / 2, y0 = ay + (ah - sh * best.r) / 2;
+  ordered.forEach((w, i) => {
+    const row = Math.floor(i / best.c), inRow = row === best.r - 1 ? n - row * best.c : best.c;
+    w.tx = x0 + (best.c - inRow) * sw / 2 + (i % best.c + 0.5) * sw; w.ty = y0 + (row + 1) * sh - 6;
+    w.sw = sw; w.sh = sh;
+  });
+}
+
+function spring(o, key, vkey, target, k, c, dt) { o[vkey] += (k * (target - o[key]) - c * o[vkey]) * dt; o[key] += o[vkey] * dt; }
+
+// ───────────────────────── tekenen ─────────────────────────
+function poseFor(w, t) {
+  const st = w.a.status, blink = ((t * 10 + w.ph * 7) % 37) < 1.3 ? 1 : 0;
+  if (st === 'working') return { blink, hands: 1 + (Math.floor(t * 9 + w.ph) % 2), mood: 'n', wave: 0 };
+  if (st === 'thinking') return { blink, hands: 0, mood: 'think', wave: 0 };
+  if (st === 'waiting') return { blink, hands: 0, mood: 'wave', wave: Math.floor(t * 5) % 2 };
+  return { blink: 0, hands: 0, mood: 'happy', wave: 0 };
+}
+function drawWorker(w, t) {
+  const now = t, x = Math.round(w.pos.x - UW / 2), y = Math.round(w.pos.y - UH);
+  let sc = 1, sy = 1;
+  const age = now - w.born;
+  if (age < 0.45) { const p = age / 0.45; sc = Math.max(0.01, easeOutBack(p)); sy = sc * (1 + 0.18 * Math.sin(p * Math.PI)); }
+  else sy = 1;
+  if (w.dying) { const p = clamp((now - w.dying) / 0.42, 0, 1); sc = Math.max(0, 1 - easeInBack(p)); sy = sc * (1 + 0.5 * p); }
+  const lit = (rooms.get(w.a.project) || {}).lit > 0.5;
+  ctx.save();
+  if (sc !== 1 || sy !== 1) { ctx.translate(Math.round(w.pos.x), Math.round(w.pos.y)); ctx.scale(sc, sy); ctx.translate(-Math.round(w.pos.x), -Math.round(w.pos.y)); }
+  px(x + 3, y + UH - 2, UW - 6, 3, 'rgba(29,23,48,.22)');
+  const st = w.a.status;
+  let bob = st === 'working' ? 0 : Math.floor(t * 1.3 + w.ph) % 2;
+  if (now - w.hop < 0.22) bob = -2;
+  if (st === 'idle' || st === 'gone') bob = Math.floor(t * 4 + w.ph) % 4 === 0 ? -1 : 0;
+  ctx.drawImage(devFrame(w.id, poseFor(w, t)), x, y + bob);
+  ctx.drawImage(deskFrame(w.id, st === 'working' && Math.floor(t * 3 + w.ph) % 5 ? 'on' : lit ? 'on' : 'dim'), x, y);
+  ctx.restore();
+}
+function drawMini(w, t) {                         // als er geen plek is voor een tekstballon
+  const x = Math.round(w.pos.x) - 5, y = Math.round(w.pos.y) - UH - 6, st = w.a.status;
+  const col = st === 'waiting' ? '#e2503c' : st === 'idle' || st === 'gone' ? '#2f9e6b' : '#1d1730';
+  px(x, y, 11, 8, col); px(x + 1, y + 1, 9, 6, '#fffdf3'); px(x + 4, y + 8, 2, 1, col);
+  if (st === 'waiting') { px(x + 5, y + 2, 1, 3, col); px(x + 5, y + 6, 1, 1, col); }
+  else if (st === 'idle' || st === 'gone') { px(x + 3, y + 4, 1, 1, col); px(x + 4, y + 5, 1, 1, col); px(x + 5, y + 4, 1, 1, col); px(x + 6, y + 3, 1, 1, col); px(x + 7, y + 2, 1, 1, col); }
+  else { const k = Math.floor(t * 4) % 4; for (let i = 0; i < 3; i++) px(x + 3 + i * 2, y + (k === i ? 3 : 4), 1, 1, col); }
+}
+function drawLink(a, b, t) {
+  const x0 = a.pos.x, y0 = a.pos.y + 2, x1 = b.pos.x, y1 = b.pos.y + 2, d = Math.hypot(x1 - x0, y1 - y0);
+  const col = tone(traits(a.id).cloth, 2), off = (t * 9) % 5;
+  for (let s = off; s < d; s += 5) { const p = s / d, x = Math.round(lerp(x0, x1, p)), y = Math.round(lerp(y0, y1, p)); px(x, y + 2, 2, 1, 'rgba(29,23,48,.5)'); px(x, y, 2, 2, col); }
+}
+function drawCourier(c) {
+  if (!c.from.pos || !c.to.pos) return;
+  const p = clamp(c.age / c.dur, 0, 1), e = p * p * (3 - 2 * p);
+  const x = Math.round(lerp(c.from.pos.x, c.to.pos.x, e)) - 4, y = Math.round(lerp(c.from.pos.y - 26, c.to.pos.y - 26, e) - 16 * Math.sin(Math.PI * p)) - 3;
+  const edge = '#1d1730';
+  px(x - 1, y - 1, 10, 8, edge); px(x, y, 8, 6, c.kind === 'done' ? '#d9ffe9' : '#fffdf3');
+  if (c.kind === 'done') { for (const [dx, dy] of [[2, 3], [3, 4], [4, 3], [5, 2], [6, 1]]) px(x + dx, y + dy, 1, 1, '#2f9e6b'); }
+  else { for (let i = 0; i < 4; i++) { px(x + i, y + i, 1, 1, edge); px(x + 7 - i, y + i, 1, 1, edge); } }
+  if (Math.random() < 0.6) particles.push({ x: x + 4, y: y + 4, vx: 0, vy: 6, life: 0.3, age: 0, col: c.kind === 'done' ? '#b5ffd9' : '#fff7c2', s: 1 });
+}
+
+let last = performance.now() / 1000;
+function frame() {
+  const t = performance.now() / 1000, dt = Math.min(0.05, t - last);
+  last = t;
+  layout(t);
+
+  // kamers veren naar hun doelmaat: dat is de "bloep"
+  for (const r of rooms.values()) {
+    if (r.tx === undefined) continue;
+    if (r.x === null) { r.x = r.tx + r.tw / 2; r.y = r.ty + r.th / 2; r.w = 0; r.h = 0; }
+    spring(r, 'x', 'vx', r.tx, 130, 13, dt); spring(r, 'y', 'vy', r.ty, 130, 13, dt);
+    spring(r, 'w', 'vw', r.tw, 130, 13, dt); spring(r, 'h', 'vh', r.th, 130, 13, dt);
+    r.w = Math.max(0, r.w); r.h = Math.max(0, r.h);
+    r.lit = clamp(r.lit + (r.active ? 3 : -1.5) * dt, 0, 1);
+    r.pulse *= Math.exp(-dt / 2.6);
+    if (fighting && r.active) {                   // vonken waar muren tegen elkaar duwen
+      const edges = [[Math.abs(r.vx), r.x, r.y, 0, r.h], [Math.abs(r.vx + r.vw), r.x + r.w, r.y, 0, r.h], [Math.abs(r.vy), r.x, r.y, r.w, 0], [Math.abs(r.vy + r.vh), r.x, r.y + r.h, r.w, 0]];
+      for (const [v, ex, ey, ew, eh] of edges) if (v > 9 && Math.random() < Math.min(0.6, v / 40)) {
+        const k = Math.random();
+        particles.push({ x: ex + ew * k, y: ey + eh * k, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 30, life: 0.3, age: 0, col: Math.random() < 0.5 ? '#fff7c2' : '#f7c948', s: 1 });
+      }
+    }
+  }
+  for (const r of rooms.values()) if (r.active && r.x !== null) slotsFor(r);
+  for (const [id, w] of workers) {
+    if (w.dying && t - w.dying > 0.45) { if (w.bubble) w.bubble.remove(); if (w.tag) w.tag.remove(); workers.delete(id); if (selected === id) { selected = null; renderPanel(); } continue; }
+    if (w.tx === undefined) continue;
+    if (!w.pos) { w.pos = { x: w.tx, y: w.ty, vx: 0, vy: 0 }; w.born = t; spawnFx(w); const par = workers.get(w.a.parent); if (par && par.pos && !firstSync) courier(par, w, 'task'); }
+    if (!w.dying) { spring(w.pos, 'x', 'vx', w.tx, 150, 19, dt); spring(w.pos, 'y', 'vy', w.ty, 150, 19, dt); }
+  }
+
+  ctx.fillStyle = getVoid(); ctx.fillRect(0, 0, W, H);
+  const order = [...rooms.values()].filter((r) => r.x !== null).sort((a, b) => a.active - b.active);
+  for (const r of order) {
+    drawRoom(r, t);
+    if (!r.active) { const x = Math.round(r.x + r.w / 2 - UW / 2), y = Math.round(r.y + r.h - 4 - UH); if (r.w > 30) ctx.drawImage(deskFrame(r.id, 'empty'), x, y); }
+  }
+  const ws = [...workers.values()].filter((w) => w.pos).sort((a, b) => a.pos.y - b.pos.y);
+  for (const w of ws) { const p = workers.get(w.a.parent); if (p && p.pos && !w.dying && w.a.status !== 'gone') drawLink(p, w, t); }
+  for (const w of ws) drawWorker(w, t);
+  for (const r of order) dimRoom(r);
+  for (const w of ws) if (w.mini && !w.dying) drawMini(w, t);
+  // gedachtenbolletjes tussen hoofd en ballon
+  for (const w of ws) if (!w.mini && !w.dying) { const x = Math.round(w.pos.x), y = Math.round(w.pos.y) - UH; px(x - 1, y - 1, 3, 3, '#1d1730'); px(x, y, 1, 1, '#fffdf3'); px(x + 2, y - 5, 4, 4, '#1d1730'); px(x + 3, y - 4, 2, 2, '#fffdf3'); }
+
+  couriers = couriers.filter((c) => { c.age += dt; if (c.age >= c.dur) { c.to.hop = t; burst(c.to.pos ? c.to.pos.x : 0, c.to.pos ? c.to.pos.y - 26 : 0, 6, ['#fff7c2', '#ffffff'], 22); return false; } return true; });
+  couriers.forEach(drawCourier);
+  rings = rings.filter((g) => (g.age += dt) < 0.4);
+  for (const g of rings) { const rad = 4 + g.age * 60; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; px(Math.round(g.x + Math.cos(a) * rad), Math.round(g.y + Math.sin(a) * rad * 0.8), g.age < 0.2 ? 2 : 1, g.age < 0.2 ? 2 : 1, g.col); } }
+  particles = particles.filter((p) => (p.age += dt) < p.life);
+  for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 40 * dt; px(Math.round(p.x), Math.round(p.y), p.s, p.s, p.col); }
+
+  placeDom(t);
+  firstSync = false;
+  requestAnimationFrame(frame);
+}
+
+// ───────────────────────── tekst bovenop het canvas ─────────────────────────
+const STATUS = { working: 'aan het werk', thinking: 'denkt na', waiting: 'wacht op jou', idle: 'klaar', gone: 'levert in' };
+function setText(n, v) { if (n.textContent !== v) n.textContent = v; }
+function placeDom(t) {
+  for (const r of rooms.values()) {
+    if (r.x === null) continue;
+    if (!r.plate) {
+      r.plate = document.createElement('div'); r.plate.className = 'plate';
+      r.plate.innerHTML = '<span></span> <small></small><button title="Project vergeten">×</button>';
+      r.plate.querySelector('button').onclick = () => post('/forget', { id: r.id });
+      r.plate.title = r.id;
+      ui.appendChild(r.plate);
+    }
+    r.plate.classList.toggle('idle', !r.active);
+    setText(r.plate.firstChild, r.name);
+    setText(r.plate.querySelector('small'), r.active ? `${r.n}` : '');
+    r.plate.style.left = Math.round(r.x + 2) * S + 'px'; r.plate.style.top = Math.round(r.y + 2) * S + 'px';
+    r.plate.style.maxWidth = Math.max(0, Math.round(r.w - 4) * S) + 'px';
+    r.plate.style.display = r.w > 14 ? '' : 'none';
+  }
+  for (const w of workers.values()) {
+    if (!w.pos) continue;
+    if (!w.bubble) {
+      w.bubble = document.createElement('div'); w.bubble.className = 'bubble';
+      w.bubble.innerHTML = '<p class="thought"></p><p class="action"></p><button class="btn ok">Goedkeuren</button>';
+      w.bubble.onclick = () => { selected = w.id; renderPanel(); };
+      w.bubble.querySelector('button').onclick = (e) => { e.stopPropagation(); post('/approve', { id: w.id }); };
+      w.tag = document.createElement('div'); w.tag.className = 'tag';
+      ui.append(w.bubble, w.tag);
+    }
+    const a = w.a, headTop = w.pos.y - UH - 1, slotTop = w.pos.y + 6 - w.sh;
+    const bw = Math.min(300, Math.round(w.sw * S) - 12), availH = Math.round((headTop - 6 - slotTop) * S) - 4;
+    w.mini = bw < 96 || availH < 40 || !!w.dying;
+    w.bubble.style.display = w.mini || performance.now() / 1000 - w.born < 0.3 ? 'none' : '';
+    if (!w.mini) {
+      const tight = availH < 92;
+      const lines = Math.max(1, Math.floor((availH - 18 - (tight || !a.action ? 0 : 34) - (a.status === 'idle' && !a.sub ? 28 : 0)) / 15));
+      w.bubble.dataset.status = a.sub && a.status === 'idle' ? 'gone' : a.status;
+      w.bubble.classList.toggle('tight', tight);
+      w.bubble.querySelector('button').style.display = a.sub ? 'none' : '';
+      const th = w.bubble.firstChild;
+      setText(th, a.thought || '…'); th.style.webkitLineClamp = lines;
+      setText(th.nextSibling, a.action || '');
+      w.bubble.style.width = bw + 'px';
+      w.bubble.style.left = Math.round(w.pos.x * S - bw / 2) + 'px';
+      w.bubble.style.bottom = Math.round(innerHeight - (headTop - 6) * S) + 'px';
+      if (w.popAt) { w.bubble.classList.remove('pop'); void w.bubble.offsetWidth; w.bubble.classList.add('pop'); w.popAt = 0; }
+    }
+    w.tag.style.display = w.dying ? 'none' : '';
+    w.tag.innerHTML = '';
+    w.tag.append(a.name + ' ');
+    const role = document.createElement('i'); role.textContent = a.role + ' · ' + (STATUS[a.status] || a.status); w.tag.append(role);
+    w.tag.style.left = Math.round(w.pos.x * S) + 'px'; w.tag.style.top = Math.round((w.pos.y + 1) * S) + 'px';
+    w.tag.style.maxWidth = Math.round(w.sw * S) - 4 + 'px';
+  }
+}
+
+function post(url, body) { return fetch(url, { method: 'POST', body: JSON.stringify(body) }); }
+$('#approve-all').onclick = () => post('/approve', { id: '*' });
+
+function renderPanel() {
+  const a = state.agents.find((x) => x.id === selected);
+  $('#panel').classList.toggle('open', !!a);
+  if (!a) return;
+  $('#panel-title').textContent = `Gedachtenstroom van ${a.name}`;
+  const stream = $('#stream'), key = a.id + ':' + a.history.length + ':' + (a.changed || 0);
+  if (stream.dataset.key === key) return;
+  stream.dataset.key = key; stream.textContent = '';
+  for (const h of [...a.history].reverse()) {
+    const row = document.createElement('div'), tm = document.createElement('time'), p = document.createElement('p');
+    tm.textContent = new Date(h.t).toLocaleTimeString('nl-NL'); p.textContent = h.thought; row.append(tm, p);
+    if (h.action) { const act = document.createElement('p'); act.className = 'act'; act.textContent = h.action; row.append(act); }
+    stream.append(row);
+  }
+}
+$('#panel-close').onclick = () => { selected = null; renderPanel(); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { selected = null; renderPanel(); } });
+cv.addEventListener('click', (e) => {
+  const x = e.clientX / S, y = e.clientY / S;
+  for (const w of workers.values()) if (w.pos && Math.abs(x - w.pos.x) < UW / 2 && y < w.pos.y && y > w.pos.y - UH - 8) { selected = w.id; renderPanel(); return; }
+  selected = null; renderPanel();
+});
+
+// ───────────────────────── start ─────────────────────────
+if (location.hash === '#sprites') {               // galerij om de poppetjes te bekijken
+  $('#bar').style.display = 'none';
+  const Z = 4, cols = Math.floor(innerWidth / ((UW + 4) * Z));
+  cv.width = innerWidth; cv.height = innerHeight; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
+  ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#c79a68'; ctx.fillRect(0, 0, cv.width, cv.height);
+  const moods = [{ blink: 0, hands: 1, mood: 'n', wave: 0 }, { blink: 0, hands: 0, mood: 'think', wave: 0 }, { blink: 0, hands: 0, mood: 'wave', wave: 0 }, { blink: 0, hands: 0, mood: 'happy', wave: 0 }];
+  for (let i = 0; i < cols * 4; i++) {
+    const id = 'dev' + i, x = (i % cols) * (UW + 4) * Z + 8, y = Math.floor(i / cols) * (UH + 4) * Z + 8;
+    ctx.drawImage(devFrame(id, moods[i % 4]), x, y, UW * Z, UH * Z); ctx.drawImage(deskFrame(id, 'on'), x, y, UW * Z, UH * Z);
+  }
+} else {
+  const es = new EventSource('/events');
+  es.onmessage = (e) => { sync(JSON.parse(e.data)); $('#conn').textContent = 'live'; $('#conn').className = ''; };
+  es.onerror = () => { $('#conn').textContent = 'geen verbinding'; $('#conn').className = 'off'; };
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "agent-studio",
+  "description": "Laat elke Claude Code-sessie live zien in het Agent Studio-kantoor: wie werkt waaraan, en wat denkt die op dit moment.",
+  "author": {
+    "name": "Agent Studio"
+  },
+  "userConfig": {
+    "server_url": {
+      "type": "string",
+      "title": "Adres van het dashboard",
+      "description": "Waar Agent Studio draait. Laat leeg voor deze computer (http://127.0.0.1:4711).",
+      "default": "http://127.0.0.1:4711"
+    },
+    "token": {
+      "type": "string",
+      "title": "Toegangscode",
+      "description": "Alleen nodig als het dashboard met AGENT_STUDIO_TOKEN is beveiligd.",
+      "sensitive": true
+    }
+  }
+}

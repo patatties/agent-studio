@@ -1,0 +1,13 @@
+{
+  "name": "agent-studio",
+  "owner": {
+    "name": "Agent Studio"
+  },
+  "plugins": [
+    {
+      "name": "agent-studio",
+      "source": "./",
+      "description": "Hooks die je Claude Code-sessies live tonen in het Agent Studio-kantoor."
+    }
+  ]
+}
