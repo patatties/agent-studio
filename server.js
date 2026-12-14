@@ -372,12 +372,27 @@ function label(a) {
 const VERSION = require('crypto').createHash('sha1')
   .update(fs.readFileSync(__filename)).update(fs.readFileSync(path.join(__dirname, 'index.html'))).digest('hex').slice(0, 12);
 
+// Kamers met dezelfde zelfgekozen naam worden één kamer, ook als ze uit verschillende mappen komen.
+const roomKey = (p) => (p && p.alias ? 'naam:' + p.alias.toLowerCase() : p ? p.id : '');
+function rooms() {
+  const out = new Map();
+  for (const p of projects.values()) {
+    const key = roomKey(p), r = out.get(key);
+    if (!r) out.set(key, { id: key, name: p.alias || p.name, lastActive: p.lastActive, folders: [p.id] });
+    else { r.lastActive = Math.max(r.lastActive, p.lastActive); r.folders.push(p.id); }
+  }
+  return [...out.values()];
+}
+function membersOf(key) { return [...projects.values()].filter((p) => roomKey(p) === key); }
+
 function snapshot() {
   return JSON.stringify({
     now: Date.now(), version: VERSION,
-    projects: [...projects.values()],
+    projects: rooms(),
     agents: [...agents.values()].map(({ pending, ...rest }) => ({
       ...rest,
+      project: roomKey(projects.get(rest.project)) || rest.project,
+      projectName: (projects.get(rest.project) || {}).alias || rest.projectName,
       short: label(rest),
       deskLabel: rest.desk || rest.projectName,
     })),
@@ -421,6 +436,20 @@ const server = http.createServer((req, res) => {
       return;
     }
   }
+  if (req.method === 'POST' && url === '/rename') {
+    let raw = '';
+    req.on('data', (d) => { raw += d; if (raw.length > 4000) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const { id, name } = JSON.parse(raw);
+        const alias = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+        for (const p of membersOf(id)) { if (alias && alias.toLowerCase() !== p.name.toLowerCase()) p.alias = alias; else delete p.alias; }
+        saveProjects(); broadcast();
+      } catch { /* negeren */ }
+      res.writeHead(204).end();
+    });
+    return;
+  }
   if (req.method === 'POST' && (url === '/approve' || url === '/forget')) {
     let raw = '';
     req.on('data', (d) => { raw += d; });
@@ -430,8 +459,9 @@ const server = http.createServer((req, res) => {
         if (url === '/approve') {
           // Goedgekeurd: de lead en diens helpers verdwijnen. Een nieuw event laat hem vanzelf terugkomen.
           for (const [k, a] of agents) if (id === '*' ? a.status === 'idle' : (k === id || a.parent === id)) agents.delete(k);
-        } else if (![...agents.values()].some((a) => a.project === id)) {
-          projects.delete(id); saveProjects();
+        } else {
+          for (const p of membersOf(id)) if (![...agents.values()].some((a) => a.project === p.id)) projects.delete(p.id);
+          saveProjects();
         }
         broadcast();
       } catch { /* negeren */ }

@@ -10,6 +10,7 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
 - Schakelt een lead een collega in, dan vliegt er een envelop heen; het resultaat vliegt terug.
 - Is een lead klaar, dan kun je hem met het kruisje van kantoor halen. Dat doet niets met Claude zelf. Helpers verdwijnen vanzelf na het inleveren.
 - Klik op een developer of tekstballon voor de hele gedachtenstroom.
+- Klik op de naam van een kamer om het project een eigen naam te geven. Kamers met dezelfde naam worden één kamer.
 
 Het bestaat uit twee delen: een **plugin** die in Claude Code meldt wat er gebeurt, en een **dashboard** dat het laat zien.
 

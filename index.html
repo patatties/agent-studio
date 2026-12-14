@@ -29,6 +29,8 @@
   .plate { background: var(--ink); color: var(--gold); font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
     padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; }
   .plate.idle { color: #9d97bd; }
+  .plate span { cursor: text; }
+  .plate span:hover { text-decoration: underline dotted; }
   .plate small { color: #c9c4e0; letter-spacing: 0; text-transform: none; font-size: 10px; }
   .plate button { font: inherit; background: none; border: 0; color: #ff8a75; cursor: pointer; padding: 0 0 0 5px; display: none; }
   .plate.idle:hover button { display: inline; }
@@ -506,7 +508,7 @@ function sync(st) {
   state = st;
   const now = performance.now() / 1000;
   const seen = new Set();
-  for (const p of st.projects) { seen.add(p.id); if (!rooms.has(p.id)) rooms.set(p.id, newRoom(p)); }
+  for (const p of st.projects) { seen.add(p.id); if (!rooms.has(p.id)) rooms.set(p.id, newRoom(p)); const r = rooms.get(p.id); r.name = p.name; r.folders = p.folders || [p.id]; }
   for (const [id, r] of rooms) if (!seen.has(id)) { if (r.plate) r.plate.remove(); rooms.delete(id); }
 
   const ids = new Set();
@@ -731,11 +733,15 @@ function placeDom(t) {
       r.plate = document.createElement('div'); r.plate.className = 'plate';
       r.plate.innerHTML = '<span></span> <small></small><button title="Project vergeten">×</button>';
       r.plate.querySelector('button').onclick = () => post('/forget', { id: r.id });
-      r.plate.title = r.id;
+      r.plate.firstChild.onclick = () => {
+        const name = window.prompt('Hoe heet dit project? Kamers met dezelfde naam worden één kamer. Leeg laten = mapnaam.', r.name);
+        if (name !== null) post('/rename', { id: r.id, name });
+      };
       ui.appendChild(r.plate);
     }
     r.plate.classList.toggle('idle', !r.active);
     setText(r.plate.firstChild, r.name);
+    r.plate.title = 'Klik op de naam om het project te hernoemen.\n' + (r.folders || [r.id]).join('\n');
     setText(r.plate.querySelector('small'), r.active ? `${r.n}` : '');
     r.plate.style.left = Math.round(r.x + 2) * S + 'px'; r.plate.style.top = Math.round(r.y + 2) * S + 'px';
     r.plate.style.maxWidth = Math.max(0, Math.round(r.w - 4) * S) + 'px';
