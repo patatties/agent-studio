@@ -60,6 +60,23 @@ function transcriptLines(input) {
   return lines.map((l) => (l.length > 12000 ? '' : l)).filter(Boolean);
 }
 
+// De eerste echte opdracht in het transcript: waarom deze agent bestaat. Voor een subagent is dat zijn klus.
+function firstPrompt(input) {
+  const file = transcriptFile(input);
+  if (!file) return '';
+  try {
+    for (const l of head(file, 256 * 1024).split('\n')) {
+      if (!l.includes('"user"')) continue;
+      let row; try { row = JSON.parse(l); } catch { continue; }
+      if (row.type !== 'user' || !row.message || row.isMeta) continue;
+      const c = row.message.content;
+      const text = typeof c === 'string' ? c : Array.isArray(c) ? c.filter((b) => b.type === 'text').map((b) => b.text).join('\n') : '';
+      if (text.trim() && !/^\s*<(command-|local-command|system-reminder)/.test(text)) return text.slice(0, MAX_FIELD);
+    }
+  } catch { /* niets */ }
+  return '';
+}
+
 // Mapinhoud (alleen namen) van de werkmap en van elke map op weg naar het bestand dat de tool aanraakt.
 function dirs(input) {
   const out = [];
@@ -168,7 +185,7 @@ process.stdin.on('end', () => {
   try { input = JSON.parse(raw); } catch { return done(); }
   delete input.tool_response;
   EVENT = input.hook_event_name || '';
-  const body = { v: 3, hook: shrink(input), transcript: transcriptLines(input), dirs: dirs(input), repo: repoOf(input) };
+  const body = { v: 4, hook: shrink(input), transcript: transcriptLines(input), dirs: dirs(input), repo: repoOf(input), first: firstPrompt(input) };
   if (input.hook_event_name === 'SessionStart') body.projects = projects();
   post('/event', JSON.stringify(body));
 });

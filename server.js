@@ -393,6 +393,31 @@ function mindFrom(lines) {
   return '';
 }
 
+// De laatste echte opdracht (geen tool-resultaat of systeembericht) in de ruwe transcriptregels.
+function promptFrom(lines) {
+  if (!Array.isArray(lines)) return '';
+  for (let i = lines.length - 1; i >= 0; i--) {
+    let row;
+    try { row = JSON.parse(lines[i]); } catch { continue; }
+    const c = row && row.type === 'user' && row.message && row.message.content;
+    const text = typeof c === 'string' ? c : Array.isArray(c) ? c.filter((b) => b.type === 'text').map((b) => b.text).join('\n') : '';
+    if (text.trim() && !isSystemPrompt(text)) return text;
+  }
+  return '';
+}
+
+// Waarom bestaat deze agent? Altijd iets tonen: de opdracht, anders de klus van de lead, anders zijn eerste gedachte.
+function fillGoal(a, body, mind) {
+  if (a.task) return;
+  const first = typeof body.first === 'string' && !isSystemPrompt(body.first) ? body.first : '';
+  const parent = a.sub ? agents.get(a.parent) : null;
+  const t = (first && promptTitle(first))
+    || (parent && parent.lastJob && clip(parent.lastJob, 160))
+    || (body.v >= 2 && promptTitle(promptFrom(body.transcript)))
+    || (mind && words(mind.split(/(?<=[.!?])\s/)[0], 90));
+  if (t) a.task = t;
+}
+
 // In welk project werkt de agent echt? Is de werkmap een git-repository, dan die. Anders kan het een
 // verzamelmap zijn (zoals GamesDev met losse projecten erin): dan telt het dichtstbijzijnde project rond
 // het aangeraakte bestand, herkend aan .git, README, package.json, .sln en dergelijke. Niets gevonden: ''.
@@ -507,6 +532,7 @@ function onEvent(body) {
       if (h.tool_name === 'Agent' || h.tool_name === 'Task') {
         const i = h.tool_input || {};
         a.pending.push({ type: i.subagent_type || '', description: i.description || '', prompt: i.prompt || '' });
+        a.lastJob = i.description || promptTitle(i.prompt) || a.lastJob;
       }
       const waiting = h.tool_name === 'AskUserQuestion' || h.tool_name === 'ExitPlanMode';
       a.label = toolLabel(h.tool_name, h.tool_input, a);
@@ -533,7 +559,7 @@ function onEvent(body) {
         const idx = parent.pending.findIndex((p) => !p.type || p.type === h.agent_type);
         if (idx >= 0) job = parent.pending.splice(idx, 1)[0];
       }
-      a.task = job ? clip(job.description, 160) : '';
+      if (job) a.task = clip(job.description || promptTitle(job.prompt), 160);
       think(a, 'thinking', job
         ? `${a.boss || 'De lead'} haalt me erbij voor: “${clip(tidy(job.description), 100)}”. ${clip(tidy(job.prompt), 260)}`
         : 'Ik ben erbij gehaald. Even inlezen wat de bedoeling is.', '');
@@ -544,6 +570,7 @@ function onEvent(body) {
       a.goneAt = Date.now();
       break;
   }
+  fillGoal(a, body, mind);
   try { taskEvent(a, h, ev); } catch (e) { console.error('Takenbord:', e.message); }
   if (body.v >= 3) {
     const inbox = takeMessages(a, ev);
@@ -582,10 +609,12 @@ function toolLabel(tool, i, a) {
     case 'Bash': {
       if (i.description) return words(i.description, 48);
       const c = String(i.command || '').replace(/^\s*cd\s+\S+\s*(&&|;)\s*/, '');
-      if (/\b(test|tests|jest|vitest|pytest|mocha|playwright|spec)\b/i.test(c)) return `Draait tests: ${words(c, 34)}`;
-      if (/\b(build|tsc|webpack|vite|compile|make|cargo|dotnet|gradle)\b/i.test(c)) return `Bouwt: ${words(c, 40)}`;
+      // Bevat het commando vooral code, dan laat tidy niets over: toon dan de kale opdracht of een nette zin.
+      const cmd = (n) => words(c, n) || clip(c.split('\n')[0], n);
+      if (/\b(test|tests|jest|vitest|pytest|mocha|playwright|spec)\b/i.test(c)) return cmd(34) ? `Draait tests: ${cmd(34)}` : 'Draait tests';
+      if (/\b(build|tsc|webpack|vite|compile|make|cargo|dotnet|gradle)\b/i.test(c)) return cmd(40) ? `Bouwt: ${cmd(40)}` : 'Bouwt';
       if (/\bgit\s+(commit|push)\b/.test(c)) return 'Slaat werk op in git';
-      return `Draait: ${words(c, 40)}`;
+      return cmd(40) ? `Draait: ${cmd(40)}` : 'Draait een commando';
     }
   }
   if (tool && tool.startsWith('mcp__')) { const [, srv, ...rest] = tool.split('__'); return `Gebruikt ${srv.replace(/[_-]/g, ' ')}: ${rest.join(' ').replace(/[_-]/g, ' ')}`; }
