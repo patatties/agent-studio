@@ -7,9 +7,9 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = Number(process.env.AGENT_STUDIO_PORT || 4711);
-// Als plugin komen deze waarden uit de plugin-instellingen, anders uit omgevingsvariabelen.
-const SERVER = process.env.CLAUDE_PLUGIN_OPTION_SERVER_URL || process.env.AGENT_STUDIO_URL || `http://127.0.0.1:${PORT}`;
-const TOKEN = process.env.CLAUDE_PLUGIN_OPTION_TOKEN || process.env.AGENT_STUDIO_TOKEN || '';
+// Omgevingsvariabelen (bijvoorbeeld via "env" in ~/.claude/settings.json) gaan voor; daarna de plugin-instellingen.
+const SERVER = process.env.AGENT_STUDIO_URL || process.env.CLAUDE_PLUGIN_OPTION_SERVER_URL || `http://127.0.0.1:${PORT}`;
+const TOKEN = process.env.AGENT_STUDIO_TOKEN || process.env.CLAUDE_PLUGIN_OPTION_TOKEN || '';
 const MAX_FIELD = 1500;
 
 function done() { process.exit(0); }
