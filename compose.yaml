@@ -1,5 +1,5 @@
 # Starten:    docker compose up -d
-# Bijwerken gaat vanzelf: de dienst "updater" kijkt elk uur of er een nieuwe image is.
+# Bijwerken gaat vanzelf: de dienst "updater" kijkt elke 5 minuten of er een nieuwe image is.
 # Met de hand bijwerken kan ook: docker compose pull && docker compose up -d
 # Zelf bouwen uit deze map in plaats van de kant-en-klare image: docker compose up -d --build
 name: agent-studio
@@ -22,7 +22,7 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-  # Houdt het dashboard automatisch bij: haalt elk uur de nieuwste image op en herstart alleen als er iets nieuws is.
+  # Houdt het dashboard automatisch bij: haalt elke 5 minuten de nieuwste image op en herstart alleen als er iets nieuws is.
   # Uitzetten: haal dit blok weg, of start met "docker compose up -d agent-studio".
   updater:
     image: docker:cli
@@ -32,7 +32,7 @@ services:
       - ./:/work:ro
     working_dir: /work
     environment:
-      EVERY: ${AGENT_STUDIO_UPDATE_EVERY:-3600}
+      EVERY: ${AGENT_STUDIO_UPDATE_EVERY:-300}
     entrypoint:
       - sh
       - -c
