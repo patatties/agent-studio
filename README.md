@@ -108,4 +108,5 @@ De workflow publiceert altijd naar GitHub Container Registry. Docker Hub komt er
 3. Start de workflow opnieuw via Actions → Docker-image → Run workflow, of push naar `main`.
    De image verschijnt als `<gebruikersnaam>/agent-studio` met de tags `latest`, `sha-…` en bij een versietag `1.2.3` en `1.2`.
 
-Een nieuwe versie uitbrengen: `git tag v1.2.0 && git push --tags`.
+Elke merge naar `main` wordt vanzelf een release (de volgende minor-versie, bijvoorbeeld `v1.3.0`), met images `1.3.0` en `1.3`.
+Met de hand kan ook: `git tag v1.2.0 && git push --tags`.
