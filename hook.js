@@ -7,9 +7,9 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = Number(process.env.AGENT_STUDIO_PORT || 4711);
-// Als plugin komen deze waarden uit de plugin-instellingen, anders uit omgevingsvariabelen.
-const SERVER = process.env.CLAUDE_PLUGIN_OPTION_SERVER_URL || process.env.AGENT_STUDIO_URL || `http://127.0.0.1:${PORT}`;
-const TOKEN = process.env.CLAUDE_PLUGIN_OPTION_TOKEN || process.env.AGENT_STUDIO_TOKEN || '';
+// Omgevingsvariabelen (bijvoorbeeld via "env" in ~/.claude/settings.json) gaan voor; daarna de plugin-instellingen.
+const SERVER = process.env.AGENT_STUDIO_URL || process.env.CLAUDE_PLUGIN_OPTION_SERVER_URL || `http://127.0.0.1:${PORT}`;
+const TOKEN = process.env.AGENT_STUDIO_TOKEN || process.env.CLAUDE_PLUGIN_OPTION_TOKEN || '';
 const MAX_FIELD = 1500;
 
 function done() { process.exit(0); }
@@ -100,14 +100,63 @@ process.stdin.on('end', () => {
     mind = readMind(input);
   }
   const body = JSON.stringify({ hook: shrink(input), mind });
+  let pending = 1;
+  const finish = () => { if (--pending <= 0) done(); };
+  if (input.hook_event_name === 'SessionStart') {
+    const list = knownProjects();
+    if (list.length) { pending++; post('/projects', JSON.stringify({ projects: list }), finish); }
+  }
+  post('/event', body, finish);
+});
+
+// Stuurt een JSON-body naar het dashboard; roept cb altijd precies één keer aan.
+function post(pathname, body, cb) {
+  let called = false;
+  const once = () => { if (!called) { called = true; cb(); } };
   let url;
-  try { url = new URL('/event', SERVER); } catch { return done(); }
+  try { url = new URL(pathname, SERVER); } catch { return once(); }
   const headers = { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) };
   if (TOKEN) headers['X-Studio-Token'] = TOKEN;
   const req = (url.protocol === 'https:' ? https : http).request(url, { method: 'POST', timeout: 800, headers,
-  }, (res) => { res.resume(); res.on('end', done); });
-  req.on('error', done);
-  req.on('timeout', () => { req.destroy(); done(); });
+  }, (res) => { res.resume(); res.on('end', once); });
+  req.on('error', once);
+  req.on('timeout', () => { req.destroy(); once(); });
   req.end(body);
-});
+}
+
+// Bij de start van een sessie (hooguit eens per zes uur): alle projecten waar je de afgelopen
+// 30 dagen met Claude Code aan werkte, zodat ze meteen als kamer in het kantoor staan.
+function knownProjects() {
+  try {
+    const home = require('os').homedir();
+    const root = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'projects');
+    const marker = path.join(require('os').tmpdir(), 'agent-studio-projects-sent');
+    try { if (Date.now() - fs.statSync(marker).mtimeMs < 6 * 3600 * 1000) return []; } catch { /* nooit gestuurd */ }
+    fs.writeFileSync(marker, '');
+    const since = Date.now() - 30 * 24 * 3600 * 1000;
+    const found = [];
+    for (const dir of fs.readdirSync(root).slice(0, 500)) {
+      let newest = null;
+      for (const f of fs.readdirSync(path.join(root, dir))) {
+        if (!f.endsWith('.jsonl')) continue;
+        const st = fs.statSync(path.join(root, dir, f));
+        if (st.mtimeMs > since && (!newest || st.mtimeMs > newest.t)) newest = { f, t: st.mtimeMs };
+      }
+      if (!newest) continue;
+      // De map heet naar het pad met streepjes; het echte pad staat als "cwd" in het transcript.
+      const head = readHead(path.join(root, dir, newest.f), 64 * 1024);
+      const m = head.match(/"cwd":"((?:[^"\\]|\\.)*)"/);
+      if (m) found.push({ cwd: JSON.parse(`"${m[1]}"`), lastActive: Math.round(newest.t) });
+    }
+    return found.sort((a, b) => b.lastActive - a.lastActive).slice(0, 40);
+  } catch { return []; }
+}
+
+function readHead(file, bytes) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const buf = Buffer.alloc(bytes);
+    return buf.toString('utf8', 0, fs.readSync(fd, buf, 0, bytes, 0));
+  } finally { fs.closeSync(fd); }
+}
 process.stdin.on('error', done);

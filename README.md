@@ -15,37 +15,61 @@ Het bestaat uit twee delen: een **plugin** die in Claude Code meldt wat er gebeu
 
 ## 1. Plugin installeren
 
-In Claude Code:
+In Claude Code in je terminal (niet in de chat op claude.ai):
 
-    /plugin install agent-studio --marketplace patatties/agent-studio
+    /plugin marketplace add patatties/agent-studio
+    /plugin install agent-studio@agent-studio
+
+Of vanuit je shell: `claude plugin marketplace add patatties/agent-studio` en daarna `claude plugin install agent-studio@agent-studio`.
+In de desktop-app (tabblad Code) kan het ook via **+** → **Add plugins**, nadat je de marketplace hebt toegevoegd.
+De plugin draait `node`, dus Node.js 18 of nieuwer moet op die computer staan.
 
 De hooks gelden daarna voor al je projecten. Zonder draaiend dashboard merken je sessies er niets van.
 
-Bijwerken: `claude plugin marketplace update agent-studio` en daarna `claude plugin update agent-studio@agent-studio`.
-Automatisch bijwerken zet je aan via `/plugin`, tabblad Marketplaces.
+Sessies die al openstonden doen mee zodra je daarin `/reload-plugins` typt; ze verschijnen bij hun volgende actie.
+Bij de eerste sessie na de installatie (en daarna hooguit eens per zes uur) meldt de plugin ook alle projecten
+waar je de afgelopen 30 dagen met Claude Code aan werkte, zodat ze meteen als kamer in het kantoor staan.
+
+Elke gebruiker installeert de plugin in zijn eigen Claude Code, met zijn eigen account; het dashboard ziet alleen wat de hooks melden.
 
 ## 2. Dashboard starten
 
-Met Docker:
+Met Docker hoef je niets te bouwen: download alleen [`compose.yaml`](compose.yaml) (of clone deze repository) en start:
 
-    docker compose up -d --build
+    docker compose up -d
 
-Of zonder Docker (Node.js 18 of nieuwer):
+Open daarna http://localhost:4711. Docker haalt de kant-en-klare image `ghcr.io/patatties/agent-studio:latest` op
+(voor Intel/AMD en ARM, dus ook een Raspberry Pi of Synology). Je projecten blijven bewaard in het volume `studio-data`.
 
-    node server.js
+Liever de image van Docker Hub? Zet in een `.env`-bestand naast `compose.yaml`:
 
-Open daarna http://localhost:4711. Bijwerken met Docker: `git pull && docker compose up -d --build`.
+    AGENT_STUDIO_IMAGE=<docker-hub-gebruiker>/agent-studio:latest
+
+Zelf bouwen uit de broncode kan ook: `docker compose up -d --build`. Of zonder Docker (Node.js 18 of nieuwer): `node server.js`.
 
 Voorbeeld bekijken zonder echte sessies: `node demo.js` (iedereen naar huis: `node demo.js --end`).
+
+## Bijwerken
+
+| Onderdeel | Hoe |
+| --- | --- |
+| Dashboard (Docker) | `docker compose pull && docker compose up -d` |
+| Dashboard (zelf gebouwd) | `git pull && docker compose up -d --build` |
+| Plugin | `claude plugin marketplace update agent-studio` en daarna `claude plugin update agent-studio@agent-studio`, of zet automatisch bijwerken aan via `/plugin`, tabblad Marketplaces |
+
+Je projecten blijven bij het bijwerken bewaard. Een vaste versie gebruiken in plaats van `latest`:
+zet `AGENT_STUDIO_IMAGE=ghcr.io/patatties/agent-studio:1.2` in `.env` (versies verschijnen zodra er een tag `v1.2.0` is gemaakt).
 
 ## Dashboard op een thuisserver
 
 Zo kunnen meerdere computers naar hetzelfde kantoor melden.
 
 1. Zet op de server een toegangscode in een `.env`-bestand naast `compose.yaml`: `AGENT_STUDIO_TOKEN=kies-iets-langs`
-2. Verander in `compose.yaml` de poort naar `"4711:4711"` en start met `docker compose up -d --build`.
-3. Stel op elke computer de plugin in met `/plugin configure agent-studio@agent-studio`:
+2. Verander in `compose.yaml` de poort naar `"4711:4711"` en start met `docker compose up -d`.
+3. Stel op elke computer de plugin in via `/plugin`, tabblad Installed, `agent-studio`, **Configure options**:
    het adres (bijvoorbeeld `http://thuisserver:4711`) en dezelfde toegangscode.
+   Of zet ze in `~/.claude/settings.json`, die gaan voor op de plugin-instellingen:
+   `"env": { "AGENT_STUDIO_URL": "http://thuisserver:4711", "AGENT_STUDIO_TOKEN": "kies-iets-langs" }`
 4. Open het dashboard eenmalig als `http://thuisserver:4711/?token=kies-iets-langs`; daarna onthoudt de browser de code.
 
 De verbinding is niet versleuteld. Gebruik dit alleen binnen je eigen netwerk, of zet er een reverse proxy met HTTPS voor.
@@ -61,7 +85,20 @@ Gebruik dit niet tegelijk met de plugin, anders komt elk event dubbel binnen.
 - `server.js` houdt per agent bij wat die denkt en doet en streamt dat naar de browser. Bekende projecten staan in `data/projects.json`
   (in Docker: het volume `studio-data`). Een rustig project vergeten: beweeg over het naambordje en klik op ×.
 - `index.html` tekent het kantoor. De developers worden per agent gegenereerd; `/#sprites` toont een galerij.
-- `.github/workflows/image.yml` bouwt bij elke push naar `main` een image naar `ghcr.io/patatties/agent-studio`.
+- `.github/workflows/image.yml` bouwt bij elke push naar `main` en elke tag `v*` een image voor amd64 en arm64 en zet die op
+  `ghcr.io/patatties/agent-studio`, en ook op Docker Hub als de secrets hieronder bestaan. Pull requests worden alleen gebouwd, niet gepubliceerd.
 
 Instellingen via omgevingsvariabelen: `AGENT_STUDIO_PORT`, `AGENT_STUDIO_HOST`, `AGENT_STUDIO_TOKEN`, `AGENT_STUDIO_DATA`,
 en voor de hook zonder plugin `AGENT_STUDIO_URL`.
+
+## Images publiceren op Docker Hub (voor de beheerder)
+
+De workflow publiceert altijd naar GitHub Container Registry. Docker Hub komt erbij zodra je twee secrets toevoegt:
+
+1. Maak op Docker Hub een access token aan (Account settings → Personal access tokens, rechten *Read & Write*).
+2. Ga in deze repository naar Settings → Secrets and variables → Actions en voeg toe:
+   `DOCKERHUB_USERNAME` (je Docker Hub-gebruikersnaam) en `DOCKERHUB_TOKEN` (het token).
+3. Start de workflow opnieuw via Actions → Docker-image → Run workflow, of push naar `main`.
+   De image verschijnt als `<gebruikersnaam>/agent-studio` met de tags `latest`, `sha-…` en bij een versietag `1.2.3` en `1.2`.
+
+Een nieuwe versie uitbrengen: `git tag v1.2.0 && git push --tags`.

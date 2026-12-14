@@ -1,16 +1,24 @@
-# Start het dashboard:   docker compose up -d --build
-# Bijwerken:             git pull && docker compose up -d --build
+# Starten:    docker compose up -d
+# Bijwerken:  docker compose pull && docker compose up -d
+# Zelf bouwen uit deze map in plaats van de kant-en-klare image: docker compose up -d --build
 services:
   agent-studio:
+    # Kant-en-klare image. Voor Docker Hub: zet AGENT_STUDIO_IMAGE=<gebruiker>/agent-studio:latest in .env
+    image: ${AGENT_STUDIO_IMAGE:-ghcr.io/patatties/agent-studio:latest}
     build: .
     restart: unless-stopped
     ports:
       # Alleen bereikbaar vanaf deze computer. Voor een thuisserver: maak er "4711:4711" van
-      # en zet hieronder een toegangscode.
+      # en zet een toegangscode in .env (AGENT_STUDIO_TOKEN=...).
       - "127.0.0.1:4711:4711"
     environment:
       AGENT_STUDIO_TOKEN: ${AGENT_STUDIO_TOKEN:-}
     volumes:
       - studio-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4711/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 volumes:
   studio-data:
