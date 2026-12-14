@@ -153,15 +153,12 @@ function post(pathname, body, cb) {
   req.end(body);
 }
 
-// Bij de start van een sessie (hooguit eens per zes uur): alle projecten waar je de afgelopen
+// Bij de start van elke sessie: alle projecten waar je de afgelopen
 // 30 dagen met Claude Code aan werkte, zodat ze meteen als kamer in het kantoor staan.
 function knownProjects() {
   try {
     const home = require('os').homedir();
     const root = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'projects');
-    const marker = path.join(require('os').tmpdir(), 'agent-studio-projects-sent');
-    try { if (Date.now() - fs.statSync(marker).mtimeMs < 6 * 3600 * 1000) return []; } catch { /* nooit gestuurd */ }
-    fs.writeFileSync(marker, '');
     const since = Date.now() - 30 * 24 * 3600 * 1000;
     const found = [];
     for (const dir of fs.readdirSync(root).slice(0, 500)) {

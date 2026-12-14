@@ -27,7 +27,7 @@ De plugin draait `node`, dus Node.js 18 of nieuwer moet op die computer staan.
 De hooks gelden daarna voor al je projecten. Zonder draaiend dashboard merken je sessies er niets van.
 
 Sessies die al openstonden doen mee zodra je daarin `/reload-plugins` typt; ze verschijnen bij hun volgende actie.
-Bij de eerste sessie na de installatie (en daarna hooguit eens per zes uur) meldt de plugin ook alle projecten
+Bij de start van elke sessie meldt de plugin ook alle projecten
 waar je de afgelopen 30 dagen met Claude Code aan werkte, zodat ze meteen als kamer in het kantoor staan.
 
 Elke gebruiker installeert de plugin in zijn eigen Claude Code, met zijn eigen account; het dashboard ziet alleen wat de hooks melden.
@@ -67,7 +67,7 @@ zet `AGENT_STUDIO_IMAGE=ghcr.io/patatties/agent-studio:1.2` in `.env` (versies v
 Zo kunnen meerdere computers naar hetzelfde kantoor melden.
 
 1. Zet op de server een toegangscode in een `.env`-bestand naast `compose.yaml`: `AGENT_STUDIO_TOKEN=kies-iets-langs`
-2. Verander in `compose.yaml` de poort naar `"4711:4711"` en start met `docker compose up -d`.
+2. Zet in hetzelfde `.env`-bestand ook `AGENT_STUDIO_BIND=0.0.0.0` en start met `docker compose up -d`.
 3. Stel op elke computer de plugin in via `/plugin`, tabblad Installed, `agent-studio`, **Configure options**:
    het adres (bijvoorbeeld `http://thuisserver:4711`) en dezelfde toegangscode.
    Of zet ze in `~/.claude/settings.json`, die gaan voor op de plugin-instellingen:
