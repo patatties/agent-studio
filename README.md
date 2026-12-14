@@ -51,11 +51,13 @@ Voorbeeld bekijken zonder echte sessies: `node demo.js` (iedereen naar huis: `no
 
 ## Bijwerken
 
-| Onderdeel | Hoe |
-| --- | --- |
-| Dashboard (Docker) | `docker compose pull && docker compose up -d` |
-| Dashboard (zelf gebouwd) | `git pull && docker compose up -d --build` |
-| Plugin | `claude plugin marketplace update agent-studio` en daarna `claude plugin update agent-studio@agent-studio`, of zet automatisch bijwerken aan via `/plugin`, tabblad Marketplaces |
+Dat gaat vanzelf:
+
+- **Dashboard:** de dienst `updater` in `compose.yaml` kijkt elk uur of er een nieuwe image is, en herstart het dashboard alleen als dat zo is.
+  Een ander interval kies je met `AGENT_STUDIO_UPDATE_EVERY=600` (seconden) in `.env`. Met de hand kan ook: `docker compose pull && docker compose up -d`.
+- **Plugin:** zet automatisch bijwerken eenmalig aan. Dat kan via `/plugin`, tabblad Marketplaces, of door in `~/.claude/settings.json`
+  bij `extraKnownMarketplaces` → `agent-studio` de regel `"autoUpdate": true` toe te voegen. Claude Code haalt dan bij het starten de nieuwste versie op.
+  Met de hand: `claude plugin marketplace update agent-studio` en `claude plugin update agent-studio@agent-studio`.
 
 Je projecten blijven bij het bijwerken bewaard. Een vaste versie gebruiken in plaats van `latest`:
 zet `AGENT_STUDIO_IMAGE=ghcr.io/patatties/agent-studio:1.2` in `.env` (versies verschijnen zodra er een tag `v1.2.0` is gemaakt).
