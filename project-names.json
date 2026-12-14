@@ -1,0 +1,32 @@
+{
+  "_uitleg": "Projectnamen zoals in de Claude-app. Kamers en bordjes gebruiken deze namen als de mapnaam erop lijkt. Onder aliases koppel je een map expliciet aan een naam. Eigen aanvullingen kunnen ook in project-names.json in de datamap van de server.",
+  "names": [
+    "TwoFly",
+    "PKR",
+    "Unreal Tournament 2004 Online",
+    "Rainbow Six Vegas 2 Online",
+    "Portal 2 Online",
+    "Left 4 Dead 2 Online",
+    "Call of Duty 6 Online",
+    "Half Life",
+    "Flatout 2 Online",
+    "SWAT 4 Online",
+    "Call of Duty 4 Online",
+    "Call of Duty 2 Online",
+    "C&C Generals",
+    "Death Rally",
+    "They are Billions Online",
+    "GTA 2 Online",
+    "FIFA 98 Online",
+    "Risk-management",
+    "Aanbesteding gemeente",
+    "Cyberhill",
+    "3D sculpting and printing",
+    "Agentenstudio visualisatie",
+    "IR Gemeente"
+  ],
+  "aliases": {
+    "velvet-table": "PKR",
+    "agent-studio": "Agentenstudio visualisatie"
+  }
+}
