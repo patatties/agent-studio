@@ -10,9 +10,9 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      # Alleen bereikbaar vanaf deze computer. Voor een thuisserver: maak er "4711:4711" van
-      # en zet een toegangscode in .env (AGENT_STUDIO_TOKEN=...).
-      - "127.0.0.1:4711:4711"
+      # Standaard alleen bereikbaar vanaf deze computer. Voor een thuisserver zet je in .env:
+      # AGENT_STUDIO_BIND=0.0.0.0 en een toegangscode (AGENT_STUDIO_TOKEN=...).
+      - "${AGENT_STUDIO_BIND:-127.0.0.1}:4711:4711"
     environment:
       AGENT_STUDIO_TOKEN: ${AGENT_STUDIO_TOKEN:-}
     volumes:
