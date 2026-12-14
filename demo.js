@@ -36,6 +36,15 @@ const steps = [
     'Vastlopen in een muur ruikt naar botsingsafhandeling. Eerst kijken waar vijanden hun positie corrigeren.'],
   [ev(B, 'SessionStart')],
   [ev(B, 'UserPromptSubmit', { prompt: 'Voeg kortingscodes toe aan de checkout.' })],
+  [tool(B, 'TodoWrite', { todos: [
+    { content: 'DiscountCode-tabel toevoegen', status: 'in_progress' },
+    { content: 'Kortingscode toepassen in totaal', status: 'pending' },
+    { content: 'Invoerveld in checkout', status: 'pending' },
+    { content: 'Tests voor verlopen codes', status: 'pending' }] })],
+  [tool(A, 'TodoWrite', { todos: [
+    { content: 'Botsing in hoeken reproduceren', status: 'completed' },
+    { content: 'resolveCollision repareren', status: 'in_progress' },
+    { content: 'Level 3 naspelen', status: 'pending' }] })],
   [tool(A, 'Read', { file_path: A.cwd + '/src/physics/collision.ts', offset: 120, limit: 60 }),
     'resolveCollision staat in collision.ts. Ik wil zien wat er gebeurt als een vijand twee tegels tegelijk raakt.'],
   [tool(B, 'Agent', { subagent_type: 'Explore', description: 'Checkout-flow in kaart brengen', prompt: 'Zoek uit waar het totaalbedrag wordt berekend en welke tests dat afdekken.' }),

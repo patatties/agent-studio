@@ -163,6 +163,84 @@ function getAgent(h, root) {
   return a;
 }
 
+// ── Takenbord: opdrachten, takenlijsten en ingeschakelde collega's als kaarten. ──
+const tasks = new Map();
+function card(id, fields) {
+  let t = tasks.get(id);
+  if (!t) { t = { id, status: 'todo', parent: null, blockedBy: [], blocks: [], comments: [], created: Date.now(), ...fields }; tasks.set(id, t); }
+  else Object.assign(t, fields);
+  t.updated = Date.now();
+  if (tasks.size > 400) { // oudste afgeronde kaarten eerst weg
+    const old = [...tasks.values()].filter((x) => x.status === 'done').sort((x, y) => x.updated - y.updated);
+    for (const x of old.slice(0, tasks.size - 400)) tasks.delete(x.id);
+  }
+  return t;
+}
+function comment(id, text) {
+  const t = id && tasks.get(id);
+  if (!t || !text) return;
+  const last = t.comments[t.comments.length - 1];
+  if (last && last.text === text) return;
+  t.comments.push({ t: Date.now(), text: clip(text, 400) });
+  if (t.comments.length > 30) t.comments.shift();
+}
+const TODO_STATUS = { pending: 'todo', in_progress: 'doing', completed: 'done', deleted: 'done' };
+function whoFields(a) { return { session: a.session, project: a.project, projectName: a.projectName, agent: a.name }; }
+function taskEvent(a, h, ev) {
+  const i = h.tool_input || {};
+  if (!a.sub && !a.mainTask && ev === 'PreToolUse') { // sessie liep al voordat het dashboard meekeek
+    a.taskCount = (a.taskCount || 0) + 1; a.mainTask = `${a.session}:o${a.taskCount}`;
+    card(a.mainTask, { ...whoFields(a), kind: 'opdracht', title: a.task || `Lopend werk in ${a.projectName}`, status: 'doing' });
+  }
+  const main = a.sub ? (agents.get(a.parent) || {}).mainTask : a.mainTask;
+  if (ev === 'UserPromptSubmit' && !a.sub) {
+    if (a.mainTask && tasks.get(a.mainTask) && tasks.get(a.mainTask).status !== 'done') card(a.mainTask, { status: 'done' });
+    a.taskCount = (a.taskCount || 0) + 1;
+    a.mainTask = `${a.session}:o${a.taskCount}`;
+    card(a.mainTask, { ...whoFields(a), kind: 'opdracht', title: clip(tidy(h.prompt), 140) || 'Nieuwe opdracht', status: 'doing' });
+  } else if (ev === 'PreToolUse' && h.tool_name === 'TodoWrite' && main) {
+    (i.todos || []).forEach((td, n) => {
+      const title = clip(td.content || td.activeForm, 140);
+      if (!title) return;
+      const id = `${main}:t:${title.toLowerCase().slice(0, 60)}`;
+      card(id, { ...whoFields(a), kind: 'taak', title, parent: main, status: TODO_STATUS[td.status] || 'todo', order: n });
+    });
+  } else if (ev === 'PostToolUse' && h.tool_name === 'TaskCreate') {
+    const m = JSON.stringify(h.tool_response || '').match(/#?(\d+)/);
+    a.taskSeq = m ? Number(m[1]) : (a.taskSeq || 0) + 1;
+    const id = `${a.session}:k${a.taskSeq}`;
+    card(id, { ...whoFields(a), kind: 'taak', title: clip(i.subject || i.description, 140), parent: main || null, status: 'todo', desc: clip(i.description, 400), num: a.taskSeq });
+  } else if (ev === 'PreToolUse' && h.tool_name === 'TaskUpdate' && i.taskId) {
+    const id = `${a.session}:k${i.taskId}`;
+    const ref = (x) => `${a.session}:k${x}`;
+    const t = card(id, { ...whoFields(a), kind: 'taak', parent: (tasks.get(id) || {}).parent || main || null });
+    if (!t.title) t.title = clip(i.subject, 140) || `Taak ${i.taskId}`;
+    if (i.subject) t.title = clip(i.subject, 140);
+    if (i.status) t.status = TODO_STATUS[i.status] || t.status;
+    for (const b of [].concat(i.addBlockedBy || [])) if (!t.blockedBy.includes(ref(b))) t.blockedBy.push(ref(b));
+    for (const b of [].concat(i.addBlocks || [])) {
+      if (!t.blocks.includes(ref(b))) t.blocks.push(ref(b));
+      const o = tasks.get(ref(b)); if (o && !o.blockedBy.includes(id)) o.blockedBy.push(id);
+    }
+  } else if (ev === 'PreToolUse' && (h.tool_name === 'Agent' || h.tool_name === 'Task') && main) {
+    a.jobCount = (a.jobCount || 0) + 1;
+    card(`${a.session}:c${a.jobCount}`, { ...whoFields(a), kind: 'collega', title: clip(i.description || i.prompt, 140), parent: main, status: 'todo', job: i.description || '' });
+  } else if (ev === 'SubagentStart' && a.sub) {
+    const c = [...tasks.values()].find((t) => t.kind === 'collega' && t.session === a.session && t.status === 'todo' && (!a.task || clip(t.job, 160) === a.task || t.title === a.task));
+    if (c) { a.card = c.id; card(c.id, { status: 'doing', agent: a.name }); }
+  } else if (ev === 'SubagentStop' && a.card) {
+    card(a.card, { status: 'done' });
+  } else if (ev === 'PreToolUse' && !a.sub && a.mainTask && tasks.get(a.mainTask) && tasks.get(a.mainTask).status === 'done') {
+    card(a.mainTask, { status: 'doing' }); // werkt toch weer verder
+  } else if (ev === 'Stop' && !a.sub && a.mainTask) {
+    card(a.mainTask, { status: 'done' });
+  }
+  // Wat de agent denkt, komt als opmerking bij zijn kaart.
+  comment(a.sub ? a.card : a.mainTask, a.thought);
+  const t = tasks.get(a.sub ? a.card : a.mainTask);
+  if (t) t.updated = Date.now();
+}
+
 function think(a, status, thought, action) {
   a.status = status;
   if (thought === a.thought && action === a.action) return;
@@ -339,6 +417,7 @@ function onEvent(body) {
       a.goneAt = Date.now();
       break;
   }
+  try { taskEvent(a, h, ev); } catch (e) { console.error('Takenbord:', e.message); }
 }
 
 // Een paar woorden voor in de ballon: in één oogopslag zien wat een agent doet.
@@ -401,6 +480,7 @@ function snapshot() {
   return JSON.stringify({
     now: Date.now(), version: VERSION,
     projects: rooms(),
+    tasks: [...tasks.values()].sort((x, y) => y.updated - x.updated).slice(0, 300),
     agents: [...agents.values()].map(({ pending, ...rest }) => ({
       ...rest,
       project: roomKey(projects.get(rest.project)) || rest.project,
