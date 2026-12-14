@@ -57,7 +57,7 @@ Zo kunnen meerdere computers naar hetzelfde kantoor melden.
 
 1. Zet op de server een toegangscode in een `.env`-bestand naast `compose.yaml`: `AGENT_STUDIO_TOKEN=kies-iets-langs`
 2. Verander in `compose.yaml` de poort naar `"4711:4711"` en start met `docker compose up -d`.
-3. Stel op elke computer de plugin in met `/plugin configure agent-studio@agent-studio`:
+3. Stel op elke computer de plugin in via `/plugin`, tabblad Installed, `agent-studio`, **Configure options**:
    het adres (bijvoorbeeld `http://thuisserver:4711`) en dezelfde toegangscode.
 4. Open het dashboard eenmalig als `http://thuisserver:4711/?token=kies-iets-langs`; daarna onthoudt de browser de code.
 
