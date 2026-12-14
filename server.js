@@ -277,6 +277,16 @@ function onEvent(body) {
   if (body.v >= 2 && Array.isArray(body.dirs) && body.dirs[0] && !a.sub) a.cwdIsRepo = (body.dirs[0].names || []).includes('.git');
   const desk = deskProject(a, h);
   if (desk) a.desk = desk;
+  // Start je Claude in een verzamelmap (zoals GamesDev), dan hoort de agent bij het project in die map waar hij werkt.
+  if (desk && a.cwdIsRepo === false) {
+    const top = String(a.cwd || '').replace(/\\/g, '/').replace(/\/$/, '');
+    const sub = `${top}/${desk}`;
+    if (a.project === top || a.project === sub) {
+      const holder = projects.get(top);
+      if (holder && !holder.collection) { holder.collection = true; saveProjects(); }
+      if (a.project !== sub) { const proj = touchProject(sub); a.project = proj.id; a.projectName = proj.name; }
+    }
+  }
 
   switch (ev) {
     case 'SessionStart':
@@ -363,7 +373,7 @@ function toolLabel(tool, i) {
 }
 function label(a) {
   if (a.status === 'waiting') return a.label && /vraag|plan/i.test(a.label) ? a.label : 'Wacht op jou';
-  if (a.status === 'idle') return 'Klaar';
+  if (a.status === 'idle') return /^Ik ben binnen/.test(a.thought) ? 'Net binnen' : 'Klaar';
   if (a.status === 'gone') return 'Levert in';
   return a.label || 'Denkt na';
 }
@@ -376,7 +386,9 @@ const VERSION = require('crypto').createHash('sha1')
 const roomKey = (p) => (p && p.alias ? 'naam:' + p.alias.toLowerCase() : p ? p.id : '');
 function rooms() {
   const out = new Map();
+  const busy = new Set([...agents.values()].map((a) => a.project));
   for (const p of projects.values()) {
+    if (p.collection && !busy.has(p.id)) continue; // verzamelmap: alleen tonen zolang er iemand nog niet weet waar hij werkt
     const key = roomKey(p), r = out.get(key);
     if (!r) out.set(key, { id: key, name: p.alias || p.name, lastActive: p.lastActive, folders: [p.id] });
     else { r.lastActive = Math.max(r.lastActive, p.lastActive); r.folders.push(p.id); }
