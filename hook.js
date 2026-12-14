@@ -99,7 +99,7 @@ process.stdin.on('end', () => {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
     mind = readMind(input);
   }
-  const body = JSON.stringify({ hook: shrink(input), mind });
+  const body = JSON.stringify({ hook: shrink(input), mind, root: projectRoot(input) });
   let pending = 1;
   const finish = () => { if (--pending <= 0) done(); };
   if (input.hook_event_name === 'SessionStart') {
@@ -108,6 +108,35 @@ process.stdin.on('end', () => {
   }
   post('/event', body, finish);
 });
+
+// In welk project werkt de agent echt? Is de map zelf een git-repository, dan die. Anders kan het een
+// verzamelmap zijn (zoals GamesDev met losse projecten erin): dan telt het project rond het bestand dat de
+// tool aanraakt, herkend aan .git, README, package.json, .sln en dergelijke. Niets gevonden: de kamer blijft.
+const MARKER = /^(\.git|package\.json|readme(\.md|\.txt)?|claude\.md|cargo\.toml|go\.mod|pyproject\.toml|project\.godot|.*\.(sln|csproj|uproject|xcodeproj))$/i;
+function isProject(dir) {
+  try { return fs.readdirSync(dir).some((n) => MARKER.test(n)); } catch { return false; }
+}
+function projectRoot(input) {
+  try {
+    const cwd = input.cwd && path.resolve(input.cwd);
+    if (!cwd) return '';
+    if (input.hook_event_name === 'SessionStart' || fs.existsSync(path.join(cwd, '.git'))) return cwd;
+    const i = input.tool_input || {};
+    let p = i.file_path || i.notebook_path || i.path;
+    if (!p || typeof p !== 'string') return '';
+    p = path.resolve(cwd, p);
+    const rel = path.relative(cwd, p);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return '';
+    // Verzamelmap: het dichtstbijzijnde project rond het aangeraakte bestand (hooguit 4 niveaus diep).
+    const parts = rel.split(path.sep);
+    let dir = cwd;
+    for (let k = 0; k < parts.length && k < 4; k++) {
+      dir = path.join(dir, parts[k]);
+      if (isProject(dir)) return dir;
+    }
+    return '';
+  } catch { return ''; }
+}
 
 // Stuurt een JSON-body naar het dashboard; roept cb altijd precies één keer aan.
 function post(pathname, body, cb) {
