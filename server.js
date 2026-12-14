@@ -31,6 +31,29 @@ for (const f of [path.join(__dirname, 'project-names.json'), path.join(path.dirn
   try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); PNAMES = { names: [...PNAMES.names, ...(j.names || [])], aliases: { ...PNAMES.aliases, ...(j.aliases || {}) } }; } catch { /* geen bestand */ }
 }
 const squash = (s) => String(s || '').toLowerCase().replace(/\bonline\b/g, '').replace(/[^a-z0-9]/g, '');
+function matchName(folder) {
+  const k = squash(folder);
+  if (!k) return null;
+  for (const [from, to] of Object.entries(PNAMES.aliases)) if (squash(from) === k) return to;
+  return PNAMES.names.find((n) => squash(n) === k) || (k.length >= 5 && PNAMES.names.find((n) => { const m = squash(n); return m.length >= 5 && (m.startsWith(k) || k.startsWith(m)); })) || null;
+}
+// Het project uit een pad: de eerste map van boven die bij een van je projecten hoort.
+// C:/DEV/GamesDev/velvet-table/work/logs -> C:/DEV/GamesDev/velvet-table (PKR).
+function projectFromPaths(list) {
+  for (const raw of list) {
+    if (typeof raw !== 'string' || !raw) continue;
+    const segs = raw.replace(/\\/g, '/').replace(/^\/([a-zA-Z])\//, '$1:/').split('/');
+    for (let n = 1; n < segs.length; n++) if (segs[n] && matchName(segs[n])) return segs.slice(0, n + 1).join('/');
+  }
+  return '';
+}
+function pathsOf(h) {
+  const i = h.tool_input || {};
+  const out = [i.file_path, i.notebook_path, i.path];
+  if (typeof i.command === 'string') for (const m of i.command.matchAll(/(?:^|[\s"'=])((?:[A-Za-z]:[\\/]|\/[a-zA-Z]\/)[^\s"';&|]+)/g)) out.push(m[1]);
+  out.push(h.cwd);
+  return out;
+}
 function displayName(folder) {
   const k = squash(folder);
   if (!k) return folder;
@@ -450,7 +473,10 @@ function onEvent(body) {
     for (const [k, a] of agents) if (a.session === h.session_id) agents.delete(k);
     return;
   }
-  const a = getAgent(h, body.repo || knownRoot(h) || (typeof rawRoot === 'string' ? rawRoot.replace(/\\/g, '/').replace(/\/$/, '') : ''));
+  // Kamer: eerst het project dat in de paden zelf staat (werkt ook met oude plugins), dan de git-repo, dan de rest.
+  const named = projectFromPaths(pathsOf(h).concat(typeof body.root === 'string' ? [body.root] : []));
+  const a = getAgent(h, named || body.repo || knownRoot(h) || (typeof rawRoot === 'string' ? rawRoot.replace(/\\/g, '/').replace(/\/$/, '') : ''));
+  if (!named && a.cwd) { const fromCwd = projectFromPaths([a.cwd]); if (fromCwd && lift(fromCwd) !== a.project) { const proj = touchProject(fromCwd); a.project = proj.id; a.projectName = proj.name; } }
   a.hookV = Number(body.v) || 1;
   if (body.v >= 2 && Array.isArray(body.dirs) && body.dirs[0] && !a.sub) a.cwdIsRepo = (body.dirs[0].names || []).includes('.git');
   const desk = deskProject(a, h);
@@ -594,7 +620,8 @@ function rooms() {
   const out = new Map();
   const busy = new Set([...agents.values()].map((a) => a.project));
   for (const p of projects.values()) {
-    if (p.collection && !busy.has(p.id)) continue; // verzamelmap: alleen tonen zolang er iemand nog niet weet waar hij werkt
+    // Verzamelmap (zoals GamesDev, met projecten erin): alleen tonen zolang er iemand zit.
+    if ((p.collection || [...projects.keys()].some((k) => k.startsWith(p.id + '/'))) && !busy.has(p.id)) continue;
     if (CODE_DIRS.test(path.posix.basename(p.id)) && !busy.has(p.id)) continue; // oude kamer van een codemap
     const key = roomKey(p), r = out.get(key);
     if (!r) out.set(key, { id: key, name: p.alias || displayName(p.name), lastActive: p.lastActive, folders: [p.id] });
@@ -616,7 +643,7 @@ function snapshot() {
       project: roomKey(projects.get(rest.project)) || rest.project,
       projectName: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
       short: label(rest),
-      deskLabel: displayName(rest.desk || rest.projectName),
+      deskLabel: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
     })),
   });
 }
