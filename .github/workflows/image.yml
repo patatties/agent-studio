@@ -41,8 +41,17 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,format=short
+      - id: ver
+        # Versie voor in het dashboard: het PR-nummer uit de commit (squash-merge "(#17)"), de korte sha en de bouwtijd.
+        run: |
+          echo "pr=$(git log -1 --format=%s | grep -o '#[0-9]\+' | tail -1 | tr -d '#')" >> "$GITHUB_OUTPUT"
+          echo "time=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+            GIT_PR=${{ steps.ver.outputs.pr }}
+            BUILD_TIME=${{ steps.ver.outputs.time }}
           context: .
           platforms: linux/amd64,linux/arm64
           push: ${{ env.PUSH == 'true' }}

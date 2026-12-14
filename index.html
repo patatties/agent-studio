@@ -16,6 +16,8 @@
 
   #bar { position: fixed; left: 0; right: 0; top: 0; height: 36px; display: flex; align-items: center; gap: 14px;
     padding: 0 12px; background: var(--ink); border-bottom: 3px solid #0e0b1a; z-index: 4; white-space: nowrap; }
+  #ver { font: 10px var(--mono); color: #9d97bd; white-space: nowrap; }
+  #ver b { color: #ffb347; font-weight: normal; }
   #bar h1 { font-size: 14px; margin: 0; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
   #summary { flex: 1; overflow: hidden; text-overflow: ellipsis; color: #c9c4e0; }
   #summary b { color: #ff8a75; }
@@ -131,6 +133,7 @@
 <div id="bar">
   <h1>Agent Studio</h1>
   <span id="summary"></span>
+  <span id="ver"></span>
   <button class="btn" id="approve-all" hidden title="Haalt alle agents die klaar zijn van kantoor. Dit doet niets met Claude zelf.">Klaar-agents opruimen</button>
   <button class="btn" id="sound"></button>
   <span id="conn">verbinden…</span>
@@ -553,8 +556,19 @@ function newRoom(p) {
   return { id: p.id, name: p.name, seed, theme: THEMES[themeCount++ % THEMES.length], x: null, y: 0, w: 0, h: 0, vx: 0, vy: 0, vw: 0, vh: 0,
     pulse: 0, lit: 0, active: false, activeSince: 0, n: 0, plate: null, phase: (seed % 628) / 100 };
 }
+const HOOK_V = 3; // nieuwste plugin-versie
+function showVersion(st) {
+  const b = st.build || {}, leads = st.agents.filter((a) => !a.sub), old = leads.filter((a) => (a.hookV || 1) < HOOK_V).length;
+  const when = b.time ? new Date(b.time).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  const parts = [b.pr ? `#${b.pr}` : '', b.sha, when].filter(Boolean);
+  let html = parts.length ? `versie ${parts.join(' · ')}` : 'versie: eigen build';
+  html += old ? ` · <b>plugin oud bij ${old} van ${leads.length}</b>` : leads.length ? ' · plugin v' + HOOK_V : '';
+  if ($('#ver').innerHTML !== html) $('#ver').innerHTML = html;
+  $('#ver').title = old ? 'Deze agents gebruiken nog een oude plugin. Die wordt vanzelf bijgewerkt als je de Claude-app opnieuw start.' : '';
+}
 function sync(st) {
   state = st;
+  showVersion(st);
   renderBoard();
   const now = performance.now() / 1000;
   const seen = new Set();
