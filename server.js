@@ -643,6 +643,7 @@ function snapshot() {
       project: roomKey(projects.get(rest.project)) || rest.project,
       projectName: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
       short: label(rest),
+      goal: rest.task ? words(rest.task, 44) : '',
       deskLabel: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
     })),
   });
