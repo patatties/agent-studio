@@ -1013,7 +1013,7 @@ function placeDom(t) {
       const want = a.short || a.thought || '…', nowS = performance.now() / 1000;
       if (want !== w.lbl && (!w.lbl || a.status === 'waiting' || nowS - (w.lblAt || 0) > 2.5)) { w.lbl = want; w.lblAt = nowS; }
       // Bovenaan het doel (blijft staan), daaronder wat hij nu doet.
-      if (a.goal) { setText(th, a.goal); th.style.webkitLineClamp = availH < 56 ? 1 : 2; setText(th.nextSibling, availH < 40 ? '' : w.lbl); }
+      if (a.goal) { setText(th, a.goal); th.style.webkitLineClamp = availH < 56 ? 1 : 2; th.style.fontSize = a.goal.length > 40 ? '12px' : ''; setText(th.nextSibling, availH < 40 ? '' : w.lbl); w.bubble.title = a.goal + (w.lbl ? '\n' + w.lbl : ''); }
       else { setText(th, w.lbl); th.style.webkitLineClamp = a.short ? 1 : Math.min(lines, 3); setText(th.nextSibling, a.short ? '' : a.action || ''); }
       w.bubble.style.width = bw + 'px';
       w.bubble.style.left = Math.round(w.pos.x * S - bw / 2) + 'px';
