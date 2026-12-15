@@ -155,11 +155,27 @@ function countTokens(a, lines) {
     if (!u || !m.id) continue;
     const total = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.output_tokens || 0);
     const before = msgTokens.get(m.id) || 0;
-    if (total > before) { bump(room, 'tokens', total - before); msgTokens.set(m.id, total); }
+    if (total > before) { bump(room, 'tokens', total - before); msgTokens.set(m.id, total); burnAdd(a, room, total - before); }
     if (msgTokens.size > 20000) msgTokens.delete(msgTokens.keys().next().value);
   }
   const d = today(), day = stats[d] || (stats[d] = {}), r = day[room] || (day[room] = {});
   if (!r.tokenBron) { r.tokenBron = 1; saveStats(); }
+}
+// Token-burn: tokens per minuut over de laatste 5 minuten, per agent en per kamer.
+const BURN_WINDOW = 5 * 60 * 1000;
+const roomBurn = new Map();
+function burnAdd(a, room, n) {
+  const now = Date.now();
+  a.tokTotal = (a.tokTotal || 0) + n;
+  (a.tokLog || (a.tokLog = [])).push([now, n]);
+  if (!roomBurn.has(room)) roomBurn.set(room, []);
+  roomBurn.get(room).push([now, n]);
+}
+function burnOf(log) {
+  if (!log || !log.length) return 0;
+  const from = Date.now() - BURN_WINDOW;
+  while (log.length && log[0][0] < from) log.shift();
+  return Math.round(log.reduce((s, [, n]) => s + n, 0) / (BURN_WINDOW / 60000));
 }
 function jobDone(o) { if (o.sub && !o.counted) { o.counted = true; bump(statRoom(o), 'klaar'); } }
 
@@ -812,7 +828,7 @@ function rooms() {
     else { r.lastActive = Math.max(r.lastActive, p.lastActive); r.folders.push(p.id); }
   }
   const day = stats[today()] || {};
-  for (const r of out.values()) r.stats = day[r.id] || {};
+  for (const r of out.values()) { r.stats = day[r.id] || {}; r.burn = burnOf(roomBurn.get(r.id)); }
   return [...out.values()];
 }
 function membersOf(key) { return [...projects.values()].filter((p) => roomKey(p) === key); }
@@ -825,13 +841,14 @@ function snapshot() {
     statsInfo: { day: today(), budget: Number(process.env.AGENT_STUDIO_TOKEN_BUDGET) || 0, samenvatter: ((stats[today()] || {})._samenvatter || {}).tokens || 0 },
     messages: messages.slice(-100),
     tasks: [...tasks.values()].sort((x, y) => y.updated - x.updated).slice(0, 300).map((t) => ({ ...t, projectName: displayName(t.projectName) })),
-    agents: [...agents.values()].map(({ pending, ...rest }) => ({
+    agents: [...agents.values()].map(({ pending, tokLog, ...rest }) => ({
       ...rest,
       project: roomKey(projects.get(rest.project)) || rest.project,
       projectName: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
       short: rest.doing && (rest.status === 'working' || rest.status === 'thinking') && Date.now() - rest.doingAt < 60000 ? rest.doing : label(rest),
       tech: rest.tech || '',
       role: roleFor(rest),
+      burn: burnOf(tokLog), tokSrc: (rest.hookV || 1) >= 2 || (rest.sub && ((agents.get(rest.parent) || {}).hookV || 1) >= 2),
       goal: rest.mission || goalOf(rest),
       deskLabel: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
     })),
@@ -924,6 +941,8 @@ setInterval(() => {
   }
   if (dirty) broadcast();
 }, 1000);
+// De burn zakt ook als er niets gebeurt: ververs elke 15 seconden zolang er recent tokens waren.
+setInterval(() => { for (const log of roomBurn.values()) if (burnOf(log)) return broadcast(); }, 15000).unref();
 
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
