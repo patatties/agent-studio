@@ -696,7 +696,7 @@ function slotsFor(r) {
     for (const b of shelf.blocks) {
       const place = (w, col, row, span) => {
         w.tx = x0 + (b.x + (b.bw - span) / 2 + col + 0.5) * sw; w.ty = y0 + (top + row + 1) * sh - 6; w.sw = sw; w.sh = sh;
-        w.team = w.a.sub ? w.a.parent : w.id; w.row = r.id + ':' + (top + row);
+        w.team = w.a.sub ? w.a.parent : w.id; w.row = r.id + ':' + (top + row); w.subRow = row;
       };
       const [lead, ...subs] = b.t;
       place(lead, 0, 0, 1);
@@ -814,7 +814,7 @@ function frame() {
   }
   const ws = [...workers.values()].filter((w) => w.pos).sort((a, b) => a.pos.y - b.pos.y);
   drawRugs(ws);
-  for (const w of ws) { const p = workers.get(w.a.parent); if (p && p.pos && !w.dying && w.a.status !== 'gone') drawLink(p, w, t); }
+  for (const w of ws) { const p = workers.get(w.a.parent); if (p && p.pos && !w.dying && w.a.status !== 'gone' && (w.subRow || 1) <= 1) drawLink(p, w, t); }
   for (const w of ws) drawWorker(w, t);
   for (const r of order) dimRoom(r);
   for (const w of ws) if (w.mini && !w.dying) drawMini(w, t);
@@ -869,7 +869,7 @@ function placeDom(t) {
     }
     const a = w.a, headTop = w.pos.y - UH - 1, slotTop = w.pos.y + 6 - w.sh;
     const bw = Math.min(300, Math.round(w.sw * S) - 12), availH = Math.round((headTop - 6 - slotTop) * S) - 4;
-    w.mini = bw < 96 || availH < 40 || !!w.dying;
+    w.mini = bw < 72 || availH < 22 || !!w.dying;
     w.bubble.style.display = w.mini || performance.now() / 1000 - w.born < 0.3 ? 'none' : '';
     if (!w.mini) {
       const tight = availH < 92;
@@ -882,7 +882,7 @@ function placeDom(t) {
       const want = a.short || a.thought || '…', nowS = performance.now() / 1000;
       if (want !== w.lbl && (!w.lbl || a.status === 'waiting' || nowS - (w.lblAt || 0) > 2.5)) { w.lbl = want; w.lblAt = nowS; }
       // Bovenaan het doel (blijft staan), daaronder wat hij nu doet.
-      if (a.goal) { setText(th, a.goal); th.style.webkitLineClamp = 2; setText(th.nextSibling, w.lbl); }
+      if (a.goal) { setText(th, a.goal); th.style.webkitLineClamp = availH < 56 ? 1 : 2; setText(th.nextSibling, availH < 40 ? '' : w.lbl); }
       else { setText(th, w.lbl); th.style.webkitLineClamp = a.short ? 1 : Math.min(lines, 3); setText(th.nextSibling, a.short ? '' : a.action || ''); }
       w.bubble.style.width = bw + 'px';
       w.bubble.style.left = Math.round(w.pos.x * S - bw / 2) + 'px';

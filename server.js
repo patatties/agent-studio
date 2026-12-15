@@ -251,6 +251,8 @@ function knownRoot(h) {
 function getAgent(h, root) {
   const key = h.agent_id ? `${h.session_id}:${h.agent_id}` : h.session_id;
   let a = agents.get(key);
+  // Een collega werkt altijd voor een lead: is die (nog) niet bekend, dan komt hij er gewoon bij.
+  if (!a && h.agent_id && !agents.get(h.session_id)) getAgent({ session_id: h.session_id, cwd: h.cwd }, root);
   if (!a) {
     const parent = h.agent_id ? agents.get(h.session_id) : null;
     const cwd = parent ? parent.cwd : (h.cwd || '');
@@ -584,6 +586,8 @@ function onEvent(body) {
       think(a, 'thinking', 'Mijn hoofd zit vol. Ik vat even samen wat ik tot nu toe weet.', '');
       break;
     case 'Stop':
+      // Klaar met de beurt: collega's die al even niets doen, zijn dan ook klaar (oude plugins melden dat niet altijd).
+      if (!a.sub) for (const o of agents.values()) if (o.parent === a.id && o.status !== 'gone' && Date.now() - o.lastSeen > 15000) { o.status = 'gone'; o.goneAt = Date.now(); }
       think(a, 'idle', `Klaar. ${clip(tidy(h.last_assistant_message) || mind || 'Ik wacht op de volgende opdracht.', 380)}`, '');
       break;
     case 'SubagentStart': {
@@ -719,6 +723,8 @@ function rooms() {
     // Verzamelmap (zoals GamesDev, met projecten erin): alleen tonen zolang er iemand zit.
     if ((p.collection || [...projects.keys()].some((k) => k.startsWith(p.id + '/'))) && !busy.has(p.id)) continue;
     if (CODE_DIRS.test(path.posix.basename(p.id)) && !busy.has(p.id)) continue; // oude kamer van een codemap
+    // Lege kamers alleen voor je echte projecten (uit project-names.json), niet voor losse mappen als logs, mod of scratch.
+    if (!busy.has(p.id) && (JUNK.test(path.posix.basename(p.id)) || (PNAMES.names.length && !p.alias && !matchName(path.posix.basename(p.id)) && !matchName(p.name)))) continue;
     const key = roomKey(p), r = out.get(key);
     if (!r) out.set(key, { id: key, name: p.alias || displayName(p.name), lastActive: p.lastActive, folders: [p.id] });
     else { r.lastActive = Math.max(r.lastActive, p.lastActive); r.folders.push(p.id); }
@@ -823,7 +829,7 @@ setInterval(() => {
   const now = Date.now();
   let dirty = false;
   for (const [k, a] of agents) {
-    const stale = a.status === 'gone' ? now - a.goneAt > 4000 : now - a.lastSeen > 3 * 3600 * 1000;
+    const stale = a.status === 'gone' ? now - a.goneAt > 4000 : now - a.lastSeen > (a.sub ? 10 * 60 * 1000 : 3 * 3600 * 1000);
     if (stale) { agents.delete(k); dirty = true; }
   }
   if (dirty) broadcast();
