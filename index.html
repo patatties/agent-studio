@@ -912,9 +912,14 @@ function renderPanel() {
   $('#panel').classList.toggle('open', !!a);
   if (!a) return;
   $('#panel-title').textContent = `Gedachtenstroom van ${a.name}`;
-  const stream = $('#stream'), key = a.id + ':' + a.history.length + ':' + (a.changed || 0) + ':' + (state.messages || []).filter((x) => x.target === a.id).map((x) => x.id + x.status).join();
+  const stream = $('#stream'), key = a.id + ':' + a.history.length + ':' + (a.changed || 0) + ':' + (state.messages || []).filter((x) => x.target === a.id).map((x) => x.id + x.status).join() + a.goal + a.short + a.tech;
   if (stream.dataset.key === key) return;
   stream.dataset.key = key; stream.textContent = '';
+  // Bovenaan: de opdracht en het actuele werk, met daaronder de technische stap voor wie wil verdiepen.
+  const brief = el('div', 'msg');
+  brief.append(el('b', '', `Opdracht: ${a.goal || '…'}`), document.createElement('br'), document.createTextNode(`Nu: ${a.short || '…'}`));
+  if (a.tech) brief.append(el('small', '', `Technisch: ${a.tech}`));
+  stream.append(brief);
   for (const m of (state.messages || []).filter((x) => x.target === a.id).reverse()) {
     const d = el('div', 'msg', m.text);
     d.append(el('small', '', m.status === 'afgeleverd' ? `✓ gelezen door ${m.deliveredTo || a.name} om ${new Date(m.deliveredAt).toLocaleTimeString('nl-NL')}` : '⏳ wacht tot de agent een volgende stap zet'));
