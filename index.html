@@ -661,50 +661,62 @@ function fitQ(n, aw, ah) {
   return best;
 }
 // Een lead en zijn collega's vormen een team: ze zitten in dezelfde rij, naast elkaar, op een eigen kleed.
-function packTeams(teams, c) {
-  const rows = []; let cur = [];
-  for (const team of teams) for (let k = 0; k < team.length; k += c) {
-    const piece = team.slice(k, k + c);
-    if (cur.length && cur.length + piece.length > c) { rows.push(cur); cur = []; }
-    cur.push(...piece);
+// Piramide: elke lead staat bovenaan zijn eigen blok, met zijn collega's in rijen eronder.
+// Blokken staan naast elkaar op planken; we kiezen de breedte waarbij alles het grootst past.
+function pyramid(teams, C) {
+  const blocks = teams.map((t) => {
+    const subs = t.length - 1, bw = Math.max(1, Math.min(subs, C));
+    return { t, bw, bh: subs ? 1 + Math.ceil(subs / bw) : 1 };
+  });
+  const shelves = []; let cur = null;
+  for (const b of blocks) {
+    if (!cur || cur.w + b.bw > C) { cur = { w: 0, h: 0, blocks: [] }; shelves.push(cur); }
+    b.x = cur.w; cur.w += b.bw; cur.h = Math.max(cur.h, b.bh); cur.blocks.push(b);
   }
-  if (cur.length) rows.push(cur);
-  return rows;
+  return { shelves, rows: shelves.reduce((n, sh) => n + sh.h, 0), cols: Math.max(1, ...shelves.map((sh) => sh.w)) };
 }
 function slotsFor(r) {
   const list = [...workers.values()].filter((w) => w.a.project === r.id);
   const leads = list.filter((w) => !w.a.sub).sort((a, b) => a.a.since - b.a.since);
-  const teams = leads.map((l) => [l, ...list.filter((s) => s.a.parent === l.id)]);
+  const teams = leads.map((l) => [l, ...list.filter((s) => s.a.parent === l.id).sort((a, b) => a.a.since - b.a.since)]);
   for (const s of list) if (!teams.some((t) => t.includes(s))) teams.push([s]);
   const ax = r.x + 3, ay = r.y + 9, aw = r.w - 6, ah = r.h - 12, n = list.length;
   let best = null;
-  for (let c = 1; c <= Math.max(1, n); c++) {
-    const rows = packTeams(teams, c), splits = teams.filter((t) => t.length > c).length;
-    const q = Math.min(aw / c / SLOT_W, ah / rows.length / SLOT_H) * Math.pow(0.55, splits); // een team liever niet over rijen verdelen
-    if (!best || q > best.q + 0.02) best = { c, rows, q };
+  for (let C = 1; C <= Math.max(1, n); C++) {
+    const p = pyramid(teams, C);
+    const q = Math.min(aw / p.cols / SLOT_W, ah / p.rows / SLOT_H);
+    if (!best || q > best.q + 0.02) best = { ...p, q };
   }
   if (!best) return;
-  const R = best.rows.length;
-  const sw = Math.min(aw / best.c, SLOT_W * 1.2), sh = Math.min(ah / R, SLOT_H * 1.12);
-  const y0 = ay + (ah - sh * R) / 2;
-  best.rows.forEach((row, ri) => {
-    const x0 = ax + (aw - sw * row.length) / 2;
-    row.forEach((w, i) => {
-      w.tx = x0 + (i + 0.5) * sw; w.ty = y0 + (ri + 1) * sh - 6; w.sw = sw; w.sh = sh;
-      w.team = w.a.sub ? w.a.parent : w.id; w.row = r.id + ':' + ri;
-    });
-  });
+  const sw = Math.min(aw / best.cols, SLOT_W * 1.2), sh = Math.min(ah / best.rows, SLOT_H * 1.12);
+  const y0 = ay + (ah - sh * best.rows) / 2;
+  let top = 0;
+  for (const shelf of best.shelves) {
+    const x0 = ax + (aw - sw * shelf.w) / 2;
+    for (const b of shelf.blocks) {
+      const place = (w, col, row, span) => {
+        w.tx = x0 + (b.x + (b.bw - span) / 2 + col + 0.5) * sw; w.ty = y0 + (top + row + 1) * sh - 6; w.sw = sw; w.sh = sh;
+        w.team = w.a.sub ? w.a.parent : w.id; w.row = r.id + ':' + (top + row);
+      };
+      const [lead, ...subs] = b.t;
+      place(lead, 0, 0, 1);
+      subs.forEach((w, i) => { const ri = Math.floor(i / b.bw), inRow = Math.min(b.bw, subs.length - ri * b.bw); place(w, i % b.bw, 1 + ri, inRow); });
+    }
+    top += shelf.h;
+  }
 }
+// Een kleed onder elk team, zodat je ziet wie bij wie hoort.
 function drawRugs(ws) {
   const groups = new Map();
-  for (const w of ws) { if (!w.pos || w.dying) continue; const k = w.row + '|' + w.team; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); }
+  for (const w of ws) { if (!w.pos || w.dying) continue; const k = w.a.project + '|' + w.team; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); }
   for (const g of groups.values()) {
     if (g.length < 2) continue;
-    const xs = g.map((w) => w.pos.x), y = Math.round(Math.max(...g.map((w) => w.pos.y)));
+    const xs = g.map((w) => w.pos.x), ys = g.map((w) => w.pos.y);
     const x0 = Math.round(Math.min(...xs) - UW / 2 - 4), x1 = Math.round(Math.max(...xs) + UW / 2 + 4);
+    const y0 = Math.round(Math.min(...ys) - UH + 8), y1 = Math.round(Math.max(...ys) + 3);
     const col = tone(traits(g[0].team).cloth, 1);
-    px(x0, y - UH + 8, x1 - x0, UH - 4, col + '40');
-    px(x0, y - UH + 8, x1 - x0, 1, col + '90'); px(x0, y + 3, x1 - x0, 1, col + '90');
+    px(x0, y0, x1 - x0, y1 - y0, col + '40');
+    px(x0, y0, x1 - x0, 1, col + '90'); px(x0, y1, x1 - x0, 1, col + '90');
   }
 }
 
