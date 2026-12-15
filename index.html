@@ -32,10 +32,11 @@
     padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; }
   .plate.idle { color: #9d97bd; }
   /* Scorebord aan de achtermuur: cijfers van vandaag voor deze kamer. */
-  .wallstats { position: absolute; display: flex; gap: 6px; pointer-events: auto; transform: translateX(-50%); }
-  .wallstats div { background: #2b2238; border: 2px solid #6d6f8a; box-shadow: 0 2px 0 #14101f; color: #f6f6f0; padding: 1px 7px 2px; text-align: center; min-width: 54px; }
-  .wallstats b { display: block; font-size: 15px; line-height: 17px; color: var(--gold); font-variant-numeric: tabular-nums; }
-  .wallstats small { display: block; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; color: #c9c4e0; }
+  /* Alleen de tekst; het bord zelf (lijst, vakken) tekent het canvas, zodat het echt aan de muur hangt. */
+  .wallstats { position: absolute; display: flex; pointer-events: auto; }
+  .wallstats div { display: flex; flex-direction: column; justify-content: center; align-items: center; overflow: hidden; color: #f6f6f0; }
+  .wallstats b { display: block; color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .wallstats small { display: block; letter-spacing: .04em; text-transform: uppercase; color: #c9c4e0; white-space: nowrap; }
   .wallstats div.flash b { animation: statflash .9s steps(3) 1; }
   @keyframes statflash { 0%, 66% { color: #ffffff; text-shadow: 0 0 6px #fff7c2; } 100% { color: var(--gold); } }
   .plate span { cursor: text; }
@@ -481,6 +482,29 @@ function drawDecor(kind, x, y, lit, seed) {
   }
 }
 
+// Waar het scorebord aan de muur hangt (in canvas-pixels), of null als het niet past.
+const CELL_W = 24;
+function statBoard(r) {
+  const h = Math.round(r.h), w = Math.round(r.w);
+  if (!r.active || h < 64 || w < 60) return null;
+  const wallH = 16, plateW = r.plate && r.plate.offsetWidth ? Math.ceil(r.plate.offsetWidth / S) : 30;
+  const left = Math.round(r.x) + 2 + plateW + 4, right = Math.round(r.x) + w - 6;
+  const n = Math.max(0, Math.min(6, Math.floor((right - left - 4) / CELL_W)));
+  if (!n) return null;
+  const bw = n * CELL_W + 4, bh = wallH - 4;
+  let bx = Math.round(r.x + w / 2 - bw / 2);
+  bx = Math.max(left, Math.min(bx, right - bw));
+  return { x: bx, y: Math.round(r.y) + 3, w: bw, h: bh, n };
+}
+function drawBoard(b) {
+  px(b.x, b.y + b.h, b.w, 1, 'rgba(14,11,26,.35)');                   // schaduw op de muur
+  px(b.x, b.y, b.w, b.h, '#5a3e2b'); px(b.x, b.y, b.w, 1, '#8d6a4f');   // houten lijst
+  px(b.x + 1, b.y + 1, b.w - 2, b.h - 2, '#3a2a1f');
+  px(b.x + 2, b.y + 2, b.w - 4, b.h - 4, '#24203a');                    // bord
+  for (let i = 1; i < b.n; i++) px(b.x + 2 + i * CELL_W, b.y + 3, 1, b.h - 6, '#3d3758');
+  px(b.x + Math.round(b.w / 2) - 1, b.y - 1, 2, 1, '#6d6f8a');          // spijkertje
+}
+
 function drawRoom(r, t) {
   const x = Math.round(r.x), y = Math.round(r.y), w = Math.round(r.w), h = Math.round(r.h);
   if (w < 8 || h < 8) return;
@@ -495,9 +519,14 @@ function drawRoom(r, t) {
   px(x + 2, y + wallH - 1, w - 4, 3, th.trim); px(x + 2, y + wallH - 1, w - 4, 1, tone(th.trim, 2));
   const lit = r.lit > 0.5;
   if (h < 64) { if (w > 22) drawDecor(0, x + Math.round(w / 2) - 7, y + 3 - 2, lit, r.seed); }
-  else for (let i = 0, dx = x + 8; dx + 22 < x + w - 4; i++, dx += 27) {
-    const k = hash(r.seed + i * 7) % 6;
-    if (k < 5) drawDecor(k, dx, y + 4, lit, hash(r.seed + i));
+  else {
+    const b = statBoard(r);
+    for (let i = 0, dx = x + 8; dx + 22 < x + w - 4; i++, dx += 27) {
+      if (b && dx + 22 > b.x - 3 && dx < b.x + b.w + 3) continue;       // geen poster achter het scorebord
+      const k = hash(r.seed + i * 7) % 6;
+      if (k < 5) drawDecor(k, dx, y + 4, lit, hash(r.seed + i));
+    }
+    if (b) drawBoard(b);
   }
 }
 function dimRoom(r) {
@@ -859,12 +888,14 @@ function statItems(r) {
   ];
 }
 function placeStats(r) {
-  const show = r.active && r.h >= 64 && r.w > 60;
-  if (!show) { if (r.stats_el) r.stats_el.style.display = 'none'; return; }
+  const b = statBoard(r);
+  if (!b) { if (r.stats_el) r.stats_el.style.display = 'none'; return; }
   if (!r.stats_el) { r.stats_el = document.createElement('div'); r.stats_el.className = 'wallstats'; ui.appendChild(r.stats_el); r.statVals = {}; }
-  const el = r.stats_el, plateW = r.plate ? r.plate.offsetWidth : 0;
-  const room = Math.round(r.w - 4) * S - plateW * 2 - 24, fit = Math.max(0, Math.min(6, Math.floor(room / 72)));
-  const items = statItems(r).slice(0, fit);
+  const el = r.stats_el;
+  const items = statItems(r).slice(0, b.n);
+  el.style.left = (b.x + 2) * S + 'px'; el.style.top = (b.y + 2) * S + 'px'; el.style.height = (b.h - 4) * S + 'px';
+  el.style.setProperty('--cw', CELL_W * S + 'px');
+  el.style.fontSize = Math.max(9, Math.round(4.6 * S)) + 'px';
   el.style.display = items.length ? '' : 'none';
   if (el.children.length !== items.length) { el.textContent = ''; for (let i = 0; i < items.length; i++) { const d = document.createElement('div'); d.append(document.createElement('b'), document.createElement('small')); el.append(d); } }
   items.forEach(([key, val, lbl, tip], i) => {
@@ -872,8 +903,10 @@ function placeStats(r) {
     if (r.statVals[key] !== undefined && r.statVals[key] !== val) { d.classList.remove('flash'); void d.offsetWidth; d.classList.add('flash'); }
     r.statVals[key] = val;
     setText(d.firstChild, val); setText(d.lastChild, lbl); d.title = tip;
+    d.style.width = CELL_W * S + 'px';
+    d.firstChild.style.fontSize = Math.max(9, Math.round(4.4 * S)) + 'px'; d.firstChild.style.lineHeight = '1';
+    d.lastChild.style.fontSize = Math.max(6, Math.round(2.4 * S)) + 'px'; d.lastChild.style.marginTop = Math.round(S * 0.7) + 'px';
   });
-  el.style.left = Math.round((r.x + r.w / 2) * S) + 'px'; el.style.top = Math.round(r.y + 3) * S + 'px';
 }
 function placeDom(t) {
   for (const r of rooms.values()) {
