@@ -21,6 +21,11 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
 - **Logboek** (`L`) toont wat er gebeurde, **Week** (`S`) de cijfers van de afgelopen 14 dagen per project.
   Met ⤢ op een naambordje (of `F`) zet je één kamer groot in beeld.
 - De ramen volgen de echte klok, en de kamerplant groeit mee met het aantal wijzigingen van vandaag.
+- Links staat **Jouw beurt**: alles waar een agent op jou wacht, het belangrijkste bovenaan. Toestemming, een vraag of een plan
+  beantwoord je daar met één klik (zie hieronder). Klare leads tonen wat ze hebben opgeleverd (bestanden, testrondes, PR's),
+  en een fout bij Claude zelf (zoals een rate limit) zie je direct, met een rood uitroepteken op het bureau.
+- Is een lead klaar, dan blijft hij luisteren. Een bericht in zijn paneel maakt hem meteen wakker en hij gaat ermee aan de slag.
+- Het paneel van een agent toont ook hoe vol zijn geheugen (context) is, mislukte stappen en de bestanden van de laatste opdracht.
 
 Het bestaat uit twee delen: een **plugin** die in Claude Code meldt wat er gebeurt, en een **dashboard** dat het laat zien.
 
@@ -74,6 +79,18 @@ Dat gaat vanzelf:
 Je projecten blijven bij het bijwerken bewaard. Een vaste versie gebruiken in plaats van `latest`:
 zet `AGENT_STUDIO_IMAGE=ghcr.io/patatties/agent-studio:1.2` in `.env` (versies verschijnen zodra er een tag `v1.2.0` is gemaakt).
 
+## Jouw beurt: goedkeuren vanuit het kantoor
+
+Vraagt Claude toestemming, stelt hij een vraag of legt hij een plan voor, dan verschijnt dat links onder **Jouw beurt**.
+Standaard is dat alleen ter info en beantwoord je het gewoon in Claude Code. Zet je rechts onder de quotumring
+**Goedkeuren via kantoor** aan, dan kun je ook in het kantoor antwoorden: toestaan, altijd toestaan, weigeren met een reden,
+een keuze maken of een plan terugsturen. Wat het eerst antwoordt (kantoor of Claude Code) telt.
+
+- Dit werkt alleen als er een browser met het kantoor open is; anders vraagt Claude het gewoon zelf.
+- Antwoord je niet binnen 5 minuten, dan vraagt Claude het alsnog zelf. Een andere wachttijd: `AGENT_STUDIO_APPROVE_WAIT=120` (seconden).
+- Iedereen die het kantoor kan openen, kan dan ook toestemming geven. Zet het op een thuisserver alleen aan met een toegangscode.
+- Het wekken van een klare agent en het goedkeuren hebben plugin-versie 6 nodig: werk de plugin bij via `/plugin` en start Claude Code opnieuw.
+
 ## Quotumring (Pro, Max en Ultra)
 
 Rechtsboven staat een ring met je plan-quotum: het weekverbruik, het 5-uursvenster, wanneer ze resetten en de token-burn van het laatste uur.
@@ -115,7 +132,7 @@ komen binnen via de image en de updater, zonder dat je Claude Code opnieuw hoeft
 `/health` geeft de status van het dashboard als JSON (zonder toegangscode; Docker gebruikt het als healthcheck),
 `/stats` de cijfers van de afgelopen 14 dagen. Tests draaien met `npm test` (Node 18 of nieuwer), ook bij elke pull request.
 
-Instellingen via omgevingsvariabelen: `AGENT_STUDIO_PORT`, `AGENT_STUDIO_HOST`, `AGENT_STUDIO_TOKEN`, `AGENT_STUDIO_DATA`,
+Instellingen via omgevingsvariabelen: `AGENT_STUDIO_PORT`, `AGENT_STUDIO_HOST`, `AGENT_STUDIO_TOKEN`, `AGENT_STUDIO_DATA`, `AGENT_STUDIO_APPROVE_WAIT`,
 en voor de hook zonder plugin `AGENT_STUDIO_URL`.
 
 ## Images publiceren op Docker Hub (voor de beheerder)

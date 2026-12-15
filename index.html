@@ -214,6 +214,37 @@
     .bubble.pop, .bubble[data-status="waiting"], .wallstats div.flash b, .toast { animation: none !important; }
     aside, #log { transition: none; }
   }
+  /* ── Jouw beurt: wachtrij met alles wat jou nodig heeft ── */
+  #turns { position: fixed; top: 46px; left: 10px; width: 330px; max-height: calc(100vh - 110px); overflow: auto; z-index: 3; display: none;
+    flex-direction: column; gap: 8px; pointer-events: auto; }
+  #turns.has { display: flex; }
+  #turns h4 { margin: 0; font: 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); display: flex; justify-content: space-between; }
+  .tcard { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-left-width: 8px; padding: 7px 9px; font: 12px/1.4 system-ui, sans-serif;
+    box-shadow: 3px 3px 0 rgba(14, 11, 26, .45); }
+  .tcard[data-k="akkoord"], .tcard[data-k="vraag"], .tcard[data-k="plan"], .tcard[data-k="wacht"] { border-left-color: var(--wait); }
+  .tcard[data-k="fout"] { border-left-color: #b03a2e; background: #fff1ee; }
+  .tcard[data-k="klaar"] { border-left-color: var(--ok); }
+  .tcard[data-k="stil"] { border-left-color: #9d97bd; }
+  .tcard .who { display: flex; justify-content: space-between; gap: 6px; font: 10px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .tcard .who b { color: var(--ink); cursor: pointer; }
+  .tcard .who time { white-space: nowrap; }
+  .tcard .who time.long { color: var(--wait); font-weight: bold; }
+  .tcard p { margin: 4px 0 0; overflow-wrap: anywhere; }
+  .tcard p.q { font-weight: 600; }
+  .tcard code, .tcard pre { display: block; margin: 5px 0 0; background: #1d1730; color: #f6f6f0; padding: 4px 6px; font: 11px/1.4 var(--mono); white-space: pre-wrap;
+    overflow-wrap: anywhere; max-height: 9.5em; overflow: auto; }
+  .tcard .row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; align-items: center; }
+  .tcard .btn { font: 11px var(--mono); padding: 3px 8px; }
+  .tcard .btn.no { background: #8a2b22; box-shadow: 0 -2px 0 #b03a2e inset, 0 2px 0 #4a1410; color: #fff; }
+  .tcard .opt { text-align: left; white-space: normal; max-width: 100%; }
+  .tcard .opt small { display: block; color: #c9c4e0; font: 10px system-ui; }
+  .tcard input[type=text] { flex: 1; min-width: 120px; font: 12px system-ui; border: 2px solid var(--ink); padding: 3px 5px; }
+  .tcard .meta { font: 10.5px var(--mono); color: var(--muted); margin-top: 3px; }
+  .tcard a { color: #2f4a7a; }
+  #approve-box { margin-top: 8px; padding-top: 7px; border-top: 1px solid #2a2445; font-size: 10.5px; color: #c9c4e0; }
+  #approve-box .btn { width: 100%; margin-top: 4px; font: 11px var(--mono); padding: 4px 6px; }
+  .ctxbar { display: inline-block; width: 60px; height: 6px; background: #2a2445; vertical-align: middle; margin-right: 6px; }
+  .ctxbar i { display: block; height: 100%; }
 </style>
 </head>
 <body>
@@ -233,6 +264,7 @@
 </div>
 <div id="board"></div>
 <div id="quota"></div>
+<div id="turns"></div>
 <div class="modal" id="card-modal"><div class="box"><header><h3 id="card-title"></h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="card-body"></div></div></div>
 <div class="modal" id="help-modal"><div class="box"><header><h3>Wat zie ik hier?</h3><button class="btn" data-close>Begrepen</button></header><div class="body" id="help-body"></div></div></div>
 <div class="modal" id="week-modal"><div class="box"><header><h3>Afgelopen 14 dagen</h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="week-body"></div></div></div>
@@ -692,7 +724,7 @@ function newRoom(p) {
   return { id: p.id, name: p.name, seed, theme: THEMES[themeCount++ % THEMES.length], x: null, y: 0, w: 0, h: 0, vx: 0, vy: 0, vw: 0, vh: 0,
     pulse: 0, lit: 0, active: false, activeSince: 0, n: 0, plate: null, phase: (seed % 628) / 100 };
 }
-const HOOK_V = 5; // nieuwste plugin-versie
+const HOOK_V = 6; // nieuwste plugin-versie
 function showVersion(st) {
   const b = st.build || {}, leads = st.agents.filter((a) => !a.sub), old = leads.filter((a) => (a.hookV || 1) < HOOK_V).length;
   const when = b.time ? new Date(b.time).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
@@ -731,6 +763,7 @@ function showQuota(q) {
   html += `<div class="row"><span>Burn nu</span><span>${q.burn ? short(q.burn) + '/min' : '–'}</span></div>`;
   if (!week && !five) html += '<div class="hint">Ring vullen: typ <code>/agent-studio:quota</code> in Claude Code.</div>';
   if (stale) html += `<div class="hint">Bijgewerkt ${new Date(q.at).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</div>`;
+  html += approveHtml();
   const el = $('#quota');
   el.classList.toggle('old', !!stale);
   el.title = week || five ? 'Uit de statusregel van Claude Code. Burn telt alleen sessies met plugin v2 of nieuwer.' : 'Claude Code geeft het plan-quotum alleen aan de statusregel. /agent-studio:quota zet die aan.';
@@ -801,7 +834,8 @@ function layout(t) {
 
   const stripH = idle.length ? 46 : 0;
   const qw = Math.ceil(QUOTA_W / S);
-  const main = { x: 3, y: TOP + 3, w: W - 6 - qw, h: H - TOP - stripH - 6 };
+  const lw = turnsWidth ? Math.ceil(turnsWidth / S) : 0;   // links ruimte voor de wachtrij "Jouw beurt"
+  const main = { x: 3 + lw, y: TOP + 3, w: W - 6 - qw - lw, h: H - TOP - stripH - 6 };
   if (idle.length) {
     const rw = Math.min(46, Math.floor((W - 6) / idle.length)), x0 = Math.round((W - rw * idle.length) / 2);
     idle.forEach((r, i) => { r.tx = x0 + i * rw + 1; r.ty = H - stripH + 1; r.tw = rw - 2; r.th = stripH - 4; });
@@ -1139,7 +1173,8 @@ function renderPanel() {
   $('#panel').classList.toggle('open', !!a);
   if (!a) return;
   $('#panel-title').textContent = `Gedachtenstroom van ${a.name}`;
-  const stream = $('#stream'), key = a.id + ':' + a.history.length + ':' + (a.changed || 0) + ':' + (state.messages || []).filter((x) => x.target === a.id).map((x) => x.id + x.status).join() + a.goal + a.short + a.tech;
+  const stream = $('#stream'), key = a.id + ':' + a.history.length + ':' + (a.changed || 0) + ':' + (state.messages || []).filter((x) => x.target === a.id).map((x) => x.id + x.status).join() + a.goal + a.short + a.tech + a.resultText + a.ctxPct + a.errors + a.listening + a.status;
+  $('#say textarea').placeholder = a.listening ? `${a.name} is klaar en luistert: je bericht maakt hem meteen wakker.` : a.status === 'idle' && !a.sub ? `${a.name} is klaar. Met plugin v6 pakt hij je bericht meteen op; anders bij zijn volgende opdracht.` : 'Schrijf iets naar deze agent… (hij leest het bij zijn volgende stap)';
   if (stream.dataset.key === key) return;
   stream.dataset.key = key; stream.textContent = '';
   // Bovenaan: de opdracht en het actuele werk, met daaronder de technische stap voor wie wil verdiepen.
@@ -1147,6 +1182,7 @@ function renderPanel() {
   brief.append(el('b', '', `Opdracht: ${a.goal || '…'}`), document.createElement('br'), document.createTextNode(`Nu: ${a.short || '…'}`));
   if (a.tech) brief.append(el('small', '', `Technisch: ${a.tech}`));
   stream.append(brief);
+  panelExtras(a, stream);
   for (const m of (state.messages || []).filter((x) => x.target === a.id).reverse()) {
     const d = el('div', 'msg', m.text);
     d.append(el('small', '', m.status === 'afgeleverd' ? `✓ gelezen door ${m.deliveredTo || a.name} om ${new Date(m.deliveredAt).toLocaleTimeString('nl-NL')}` : '⏳ wacht tot de agent een volgende stap zet'));
@@ -1329,7 +1365,9 @@ function drawRoomPlant(x, y, n, t) {
 // Statuslampje op het bureau, en koffie met stoom voor wie klaar is.
 const LAMP = { waiting: '#ff5a43', working: '#f7c948', thinking: '#5aa2ff', idle: '#3fd18b', gone: '#3fd18b' };
 function drawDeskExtras(w, t, x, y) {
-  const st = w.a.status, col = LAMP[st] || '#9d97bd';
+  const st = w.a.status, col = w.a.apiError && st === 'idle' ? '#b03a2e' : LAMP[st] || '#9d97bd';
+  if (w.a.apiError && st === 'idle') { px(x + 27, y + 10, 7, 7, '#0e0b1a'); px(x + 28, y + 11, 5, 5, '#e2503c'); px(x + 30, y + 12, 1, 2, '#fff'); px(x + 30, y + 15, 1, 1, '#fff'); }
+  else if (w.a.lastError && serverNow() - w.a.lastError.t < 45000 && Math.floor(t * 2) % 2) { px(x + 28, y + 11, 5, 5, '#0e0b1a'); px(x + 29, y + 12, 3, 3, '#f7c948'); px(x + 30, y + 12, 1, 2, '#1d1730'); }
   const blinkOff = st === 'waiting' && !reduceMotion.matches && Math.floor(t * 3) % 2;
   // een bureaulampje rechts op het blad: voetje, steeltje en een gekleurde kap
   px(x + 28, y + 25, 5, 2, '#0e0b1a'); px(x + 29, y + 25, 3, 1, '#4a4466');
@@ -1492,6 +1530,10 @@ function showHover(w, cx, cy) {
   rows.push(['Aan tafel', mins(serverNow() - (a.since || serverNow()))]);
   rows.push(['Laatste teken', quietFor(a) < 60000 ? 'zojuist' : `${mins(quietFor(a))} geleden`]);
   if (a.tokTotal) rows.push(['Tokens', short(a.tokTotal) + (a.burn ? ` · ${short(a.burn)}/min` : '')]);
+  if (a.ctxPct != null) rows.push(['Geheugen', `${a.ctxPct}% vol`]);
+  if (a.errors) rows.push(['Mislukt', `${a.errors} stap${a.errors === 1 ? '' : 'pen'}`]);
+  if (a.listening) rows.push(['Luistert', 'ja, een bericht wekt hem']);
+  if (a.resultText) rows.push(['Resultaat', a.resultText]);
   const html = `<h4></h4><dl>${rows.map(() => '<dt></dt><dd></dd>').join('')}</dl><div class="hint"></div>`;
   if (box.dataset.rows !== String(rows.length)) { box.innerHTML = html; box.dataset.rows = rows.length; }
   setText(box.querySelector('h4'), a.name);
@@ -1508,7 +1550,7 @@ cv.addEventListener('mousemove', (e) => { lastMouse = [e.clientX, e.clientY]; sh
 cv.addEventListener('mouseleave', () => { lastMouse = null; showHover(null); });
 
 // Logboek.
-const LOGICON = { opdracht: '📝', collega: '📨', ingeleverd: '📬', wacht: '✋', klaar: '🎉' };
+const LOGICON = { opdracht: '📝', collega: '📨', ingeleverd: '📬', wacht: '✋', klaar: '🎉', vraag: '❓', antwoord: '✅', gewekt: '⏰', mislukt: '⚠️', fout: '🛑' };
 function setLog(on) { logOpen = on; $('#log').classList.toggle('open', on); $('#log-btn').classList.toggle('on', on); $('#log-list').dataset.key = ''; renderLog(); }
 $('#log-btn').onclick = () => setLog(!logOpen);
 $('#log-close').onclick = () => setLog(false);
@@ -1579,6 +1621,9 @@ function openHelp(first) {
     ['📋', 'Het scorebord aan de muur', 'Cijfers van vandaag voor dat project: opdrachten, afgeronde jobs, wijzigingen, testrondes en tokens. Beweeg erover voor uitleg. De <b>Week</b>-knop toont de afgelopen 14 dagen.'],
     ['🪴', 'De kamerplant', 'Groeit mee met het aantal wijzigingen van vandaag. Bij 150 bloeit hij.'],
     ['🟦', 'De quotumring rechtsboven', 'Hoeveel van je weekquotum en 5-uursvenster op is, en hoe snel tokens nu gaan.'],
+    ['🙋', 'Jouw beurt (links)', 'Alles wat jou nodig heeft op één stapel: toestemming, vragen van Claude, plannen, agents die klaar zijn of vastzitten. Zet rechts <b>Goedkeuren via kantoor</b> aan, dan geef je toestemming en beantwoord je vragen hier met één klik (plugin v6). Antwoord je niet, dan vraagt Claude het gewoon zelf.'],
+    ['⏰', 'Een klare agent wekken', 'Is een lead klaar, dan blijft hij luisteren. Een bericht in zijn paneel maakt hem meteen wakker, en hij gaat ermee aan de slag (plugin v6).'],
+    ['⚠️', 'Fouten', 'Een geel uitroepteken: er mislukte net een stap. Een rood bord: Claude stopte door een fout, zoals een bereikte limiet.'],
     ['🔔', 'Niets missen', 'Bovenin staat hoeveel agents op je wachten: klik erop om ze één voor één te openen. Zet met het belletje 🔕 <b>meldingen</b> aan voor een seintje van je browser, en open het <b>Logboek</b> voor alles wat er gebeurde.'],
   ];
   const body = $('#help-body');
@@ -1613,7 +1658,180 @@ function afterSync(st, wait) {
   favicon(wait);
   milestones(st);
   renderLog();
+  renderTurns();
   if (hoverId && lastMouse) showHover(workers.get(hoverId), ...lastMouse);
+}
+
+// ───────────────────────── jouw beurt: wachtrij, goedkeuren, vragen beantwoorden ─────────────────────────
+let turnsWidth = 0;
+const seenDone = new Set(JSON.parse(localStorage.getItem('studio-seen') || '[]'));
+function markSeen(id) { seenDone.add(id); localStorage.setItem('studio-seen', JSON.stringify([...seenDone].slice(-200))); renderTurns(); }
+const agentById = (id) => state.agents.find((a) => a.id === id);
+function waited(t) { const m = Math.floor((serverNow() - t) / 60000); return m < 1 ? 'net' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} u ${m % 60} min`; }
+
+function approveHtml() {
+  const st = state.settings || {};
+  return `<div id="approve-box">${st.remoteApprove
+    ? `Goedkeuren via kantoor staat <b style="color:#58d68d">aan</b>. Toestemming, vragen en plannen verschijnen links; antwoord je niet binnen ${Math.round((st.approveWait || 300) / 60)} min, dan vraagt Claude het zelf.`
+    : 'Toestemming geven en vragen beantwoorden kan ook hier, links in <b>Jouw beurt</b>.'}<button class="btn${st.remoteApprove ? '' : ' ok'}" data-approve="${st.remoteApprove ? 0 : 1}">${st.remoteApprove ? 'Goedkeuren via kantoor uitzetten' : 'Goedkeuren via kantoor aanzetten'}</button></div>`;
+}
+$('#quota').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-approve]');
+  if (!b) return;
+  const on = b.dataset.approve === '1';
+  if (on && !confirm('Goedkeuren via kantoor aanzetten?\n\nIedereen die dit dashboard kan openen, kan dan namens jou toestemming geven aan je Claude-sessies. Zet het alleen aan op je eigen computer of met een toegangscode.')) return;
+  await post('/settings', { remoteApprove: on });
+  toast(on ? '✅ Je kunt nu vanuit het kantoor toestemming geven' : 'Goedkeuren via kantoor staat uit');
+});
+
+function turnItems() {
+  const items = [], asked = new Set();
+  for (const q of state.asks || []) if (q.status === 'open') { asked.add(q.agent); items.push({ id: 'q' + q.id, k: q.kind, t: q.t, q, a: agentById(q.agent) }); }
+  for (const a of state.agents) {
+    if (asked.has(a.id)) continue;
+    if (a.status === 'waiting') items.push({ id: 'w' + a.id + ':' + (a.changed || 0), k: 'wacht', t: a.changed || a.lastSeen, a });
+    else if (a.apiError && a.status === 'idle') items.push({ id: 'e' + a.id + ':' + a.apiError.t, k: 'fout', t: a.apiError.t, a });
+    else if (!a.sub && a.status === 'idle' && a.result && !seenDone.has(a.id + ':' + a.result.end)) items.push({ id: 'k' + a.id + ':' + a.result.end, k: 'klaar', t: a.result.end, a });
+    else if (isSleepy(a)) items.push({ id: 's' + a.id, k: 'stil', t: a.lastSeen, a });
+  }
+  const rank = { akkoord: 0, vraag: 0, plan: 0, wacht: 1, fout: 2, stil: 3, klaar: 4 };
+  return items.sort((x, y) => rank[x.k] - rank[y.k] || (x.k === 'klaar' ? y.t - x.t : x.t - y.t));
+}
+async function answer(q, body, card) {
+  for (const b of card.querySelectorAll('button')) b.disabled = true;
+  const r = await post('/answer', { id: q.id, ...body });
+  if (r.status === 409) { toast('Die vraag is al beantwoord of verlopen'); for (const b of card.querySelectorAll('button')) b.disabled = false; }
+  else SFX.ding();
+}
+function denyRow(card, q, label) {
+  const row = el('div', 'row'), inp = el('input'); inp.type = 'text'; inp.placeholder = 'Waarom niet? (optioneel, Claude leest het)';
+  const go = el('button', 'btn no', label || 'Weigeren');
+  go.onclick = () => answer(q, { behavior: 'deny', message: inp.value.trim() }, card);
+  inp.onkeydown = (e) => { if (e.key === 'Enter') go.click(); };
+  row.append(inp, go);
+  return row;
+}
+function openAgent(a) { if (!a) return; if (outOfFocus(a.project)) setFocus(null); selected = a.id; renderPanel(); }
+function turnCard(it) {
+  const a = it.a || {}, card = el('div', 'tcard'); card.dataset.k = it.k; card.dataset.id = it.id;
+  const who = el('div', 'who'), name = el('b', '', `${a.name || it.q && it.q.name || '?'} · ${a.projectName || ''}`);
+  name.title = 'Open de gedachtenstroom'; name.onclick = () => openAgent(a);
+  const tm = el('time'); tm.dataset.t = it.t; who.append(name, tm); card.append(who);
+  const q = it.q;
+  if (it.k === 'akkoord') {
+    card.append(el('p', 'q', 'Mag ik dit doen?'));
+    if (q.command) card.append(el('code', '', q.command)); else card.append(el('p', '', q.what));
+    const row = el('div', 'row'), ok = el('button', 'btn ok', 'Toestaan');
+    ok.onclick = () => answer(q, { behavior: 'allow' }, card);
+    row.append(ok);
+    if (q.always && q.always.length) {
+      const rule = q.always.flatMap((x) => x.rules || []).map((r) => r.ruleContent ? `${r.toolName}(${r.ruleContent})` : r.toolName).join(', ');
+      const al = el('button', 'btn', 'Altijd toestaan'); al.title = `Voegt deze regel toe: ${rule}`;
+      al.onclick = () => answer(q, { behavior: 'allow', always: true }, card); row.append(al);
+    }
+    const no = el('button', 'btn no', 'Weigeren…');
+    no.onclick = () => { row.replaceWith(denyRow(card, q)); card.querySelector('input').focus(); };
+    row.append(no); card.append(row);
+  } else if (it.k === 'vraag') {
+    const answers = {}, total = q.questions.length;
+    const send = el('button', 'btn ok', 'Versturen'); send.disabled = true;
+    const check = () => { send.disabled = Object.keys(answers).length < total; };
+    for (const x of q.questions) {
+      card.append(el('p', 'q', x.question));
+      const row = el('div', 'row'), picked = new Set();
+      for (const o of x.options) {
+        const b = el('button', 'btn opt'); b.append(o.label); if (o.description) b.append(el('small', '', o.description));
+        b.onclick = () => {
+          if (x.multiSelect) { picked.has(o.label) ? picked.delete(o.label) : picked.add(o.label); b.classList.toggle('ok', picked.has(o.label)); }
+          else { picked.clear(); picked.add(o.label); for (const s of row.querySelectorAll('.opt')) s.classList.toggle('ok', s === b); }
+          if (picked.size) answers[x.question] = [...picked].join(', '); else delete answers[x.question];
+          if (total === 1 && !x.multiSelect) answer(q, { behavior: 'allow', answers }, card); else check();
+        };
+        row.append(b);
+      }
+      const own = el('input'); own.type = 'text'; own.placeholder = 'Of typ zelf een antwoord…';
+      own.oninput = () => { if (own.value.trim()) { answers[x.question] = own.value.trim(); for (const s of row.querySelectorAll('.opt')) s.classList.remove('ok'); picked.clear(); } else delete answers[x.question]; check(); };
+      own.onkeydown = (e) => { if (e.key === 'Enter' && !send.disabled) send.click(); };
+      row.append(own); card.append(row);
+    }
+    if (total > 1 || q.questions.some((x) => x.multiSelect) || true) {
+      const row = el('div', 'row'); send.onclick = () => answer(q, { behavior: 'allow', answers }, card);
+      row.append(send); card.append(row);
+    }
+  } else if (it.k === 'plan') {
+    card.append(el('p', 'q', 'Keur je mijn plan goed?'));
+    if (q.plan) card.append(el('pre', '', q.plan));
+    const row = el('div', 'row'), ok = el('button', 'btn ok', 'Goedkeuren');
+    ok.onclick = () => answer(q, { behavior: 'allow' }, card);
+    const no = el('button', 'btn no', 'Aanpassen…');
+    no.onclick = () => { const r = denyRow(card, q, 'Terugsturen'); r.querySelector('input').placeholder = 'Wat moet er anders?'; row.replaceWith(r); r.querySelector('input').focus(); };
+    row.append(ok, no); card.append(row);
+  } else if (it.k === 'wacht') {
+    card.append(el('p', 'q', a.short || 'Wacht op jou'), el('p', '', String(a.thought || '').slice(0, 220)));
+    const row = el('div', 'row'), open = el('button', 'btn', 'Bekijken'); open.onclick = () => openAgent(a); row.append(open);
+    card.append(row);
+    card.append(el('div', 'meta', (a.hookV || 1) < HOOK_V ? 'Antwoorden kan in Claude zelf. Met plugin v6 kan het ook hier.'
+      : !(state.settings || {}).remoteApprove ? 'Antwoord in Claude zelf, of zet rechts "Goedkeuren via kantoor" aan om het hier te doen.' : 'Antwoord in Claude zelf.'));
+  } else if (it.k === 'fout') {
+    card.append(el('p', 'q', 'Gestopt door een fout bij Claude'), el('p', '', a.apiError.text || a.apiError.kind));
+    const row = el('div', 'row'), open = el('button', 'btn', 'Bericht sturen'); open.onclick = () => { openAgent(a); $('#say textarea').focus(); }; row.append(open); card.append(row);
+  } else if (it.k === 'klaar') {
+    card.append(el('p', 'q', `Klaar: ${a.goal || 'opdracht afgerond'}`));
+    if (a.resultText) card.append(el('div', 'meta', a.resultText));
+    for (const u of (a.result.prs || [])) { const l = el('a', '', u.replace('https://github.com/', '')); l.href = u; l.target = '_blank'; l.rel = 'noopener'; const d = el('div', 'meta'); d.append(l); card.append(d); }
+    const row = el('div', 'row'), next = el('button', 'btn ok', 'Vervolgopdracht'), seen = el('button', 'btn', 'Gezien');
+    next.onclick = () => { openAgent(a); $('#say textarea').focus(); };
+    seen.onclick = () => markSeen(a.id + ':' + a.result.end);
+    row.append(next, seen); card.append(row);
+  } else if (it.k === 'stil') {
+    card.append(el('p', 'q', `Al ${waited(a.lastSeen)} niets gehoord`), el('p', '', 'Misschien vastgelopen, of bezig met een lang commando.'));
+    const row = el('div', 'row'), open = el('button', 'btn', 'Bekijken'); open.onclick = () => openAgent(a); row.append(open); card.append(row);
+  }
+  return card;
+}
+const reminded = new Map();
+function renderTurns() {
+  const box = $('#turns'), items = turnItems();
+  box.classList.toggle('has', items.length > 0);
+  turnsWidth = items.length && innerWidth >= 1000 ? 350 : 0;
+  if (!box.firstChild) box.append(el('h4'));
+  const need = items.filter((x) => x.k !== 'klaar' && x.k !== 'stil').length;
+  setText(box.firstChild, need ? `Jouw beurt · ${need}` : 'Jouw beurt');
+  const have = new Map([...box.querySelectorAll('.tcard')].map((c) => [c.dataset.id, c]));
+  const want = new Set(items.map((x) => x.id));
+  for (const [id, c] of have) if (!want.has(id)) c.remove();
+  let prev = box.firstChild;
+  for (const it of items) {
+    let c = have.get(it.id);
+    if (!c) { c = turnCard(it); if (!firstSync && /^(akkoord|vraag|plan)$/.test(it.k)) SFX.wait(); }
+    if (prev.nextSibling !== c) prev.after(c);
+    prev = c;
+    const tm = c.querySelector('.who time'); setText(tm, `wacht ${waited(it.t)}`.replace('wacht net', 'zojuist'));
+    if (it.k === 'klaar') setText(tm, `${waited(it.t)} geleden`.replace('net geleden', 'zojuist'));
+    tm.classList.toggle('long', it.k !== 'klaar' && serverNow() - it.t > 10 * 60000);
+    // Herinnering: wacht iets langer dan 10 minuten, dan hooguit één melding per uur.
+    if (it.k !== 'klaar' && it.k !== 'stil' && notifyOn && document.hidden && serverNow() - it.t > 10 * 60000 && Date.now() - (reminded.get(it.id) || 0) > 36e5) {
+      reminded.set(it.id, Date.now());
+      try { new Notification(`${(it.a || {}).name || 'Een agent'} wacht al ${waited(it.t)}`, { body: (it.a || {}).projectName || '', tag: 'herinnering-' + it.id }); } catch { /* geen meldingen */ }
+    }
+  }
+}
+setInterval(() => { if (state.agents) renderTurns(); }, 15000);
+
+// Extra's in het paneel: resultaat, contextmeter, fouten en of hij luistert.
+function panelExtras(a, stream) {
+  const box = el('div', 'msg'); box.style.background = '#2a2445';
+  const line = (label, value) => { const d = el('div'); d.append(el('b', '', label + ' '), typeof value === 'string' ? document.createTextNode(value) : value); box.append(d); };
+  if (a.ctxPct != null) {
+    const bar = el('span', 'ctxbar'), fill = el('i'); fill.style.width = a.ctxPct + '%'; fill.style.background = a.ctxPct >= 90 ? '#ff5a43' : a.ctxPct >= 70 ? '#f7c948' : '#58d68d';
+    bar.append(fill); const v = el('span'); v.append(bar, `${a.ctxPct}% vol${a.ctxPct >= 70 ? ' · binnenkort samenvatten' : ''}`); line('Geheugen', v);
+  }
+  if (a.listening) line('Luistert', 'klaar, en je bericht maakt hem meteen wakker');
+  if (a.errors) line('Mislukte stappen', `${a.errors}${a.lastError ? ` · laatst: ${a.lastError.tool}: ${a.lastError.text}` : ''}`);
+  if (a.apiError) line('Gestopt', `${a.apiError.kind}: ${a.apiError.text}`);
+  if (a.resultText) line('Laatste resultaat', a.resultText);
+  if (a.result && a.result.files && a.result.files.length) line('Bestanden', a.result.files.join(', '));
+  if (box.childNodes.length) stream.append(box);
 }
 
 // ───────────────────────── start ─────────────────────────

@@ -11,8 +11,10 @@ const file = path.join(dir, 'settings.json');
 const hookPath = path.join(__dirname, 'hook.js');
 const command = `node "${hookPath}"`;
 const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Notification',
-  'Stop', 'SubagentStart', 'SubagentStop', 'PreCompact', 'SessionEnd'];
-const WITH_MATCHER = new Set(['PreToolUse', 'PostToolUse']);
+  'Stop', 'SubagentStart', 'SubagentStop', 'PreCompact', 'SessionEnd', 'PermissionRequest', 'PostToolUseFailure', 'StopFailure'];
+const WITH_MATCHER = new Set(['PreToolUse', 'PostToolUse', 'PermissionRequest', 'PostToolUseFailure']);
+// Een toestemmingsvraag mag wachten op je antwoord in het kantoor (alleen als je dat aanzet).
+const TIMEOUT = { PermissionRequest: 600 };
 const uninstall = process.argv.includes('--uninstall');
 
 let settings = {};
@@ -35,8 +37,10 @@ for (const ev of Object.keys(settings.hooks)) {
 }
 if (!uninstall) {
   for (const ev of EVENTS) {
-    const group = { hooks: [{ type: 'command', command, timeout: 5 }] };
+    const group = { hooks: [{ type: 'command', command, timeout: TIMEOUT[ev] || 5 }] };
     if (WITH_MATCHER.has(ev)) group.matcher = '*';
+    // Na Stop blijft een tweede hook luisteren: een bericht uit het kantoor maakt Claude dan meteen wakker.
+    if (ev === 'Stop') group.hooks.push({ type: 'command', command: command + ' --listen', asyncRewake: true, timeout: 3600 });
     (settings.hooks[ev] = settings.hooks[ev] || []).push(group);
   }
 }

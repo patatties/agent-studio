@@ -20,6 +20,8 @@ services:
       AGENT_STUDIO_MODEL: ${AGENT_STUDIO_MODEL:-claude-opus-5-5}
       # Optioneel: een dagbudget in tokens; het scorebord toont dan ook het percentage.
       AGENT_STUDIO_TOKEN_BUDGET: ${AGENT_STUDIO_TOKEN_BUDGET:-}
+      # Optioneel: hoe lang (seconden) een toestemmingsvraag op je antwoord in het kantoor wacht.
+      AGENT_STUDIO_APPROVE_WAIT: ${AGENT_STUDIO_APPROVE_WAIT:-300}
     volumes:
       - studio-data:/data
     healthcheck:
