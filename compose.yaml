@@ -15,6 +15,9 @@ services:
       - "${AGENT_STUDIO_BIND:-127.0.0.1}:4711:4711"
     environment:
       AGENT_STUDIO_TOKEN: ${AGENT_STUDIO_TOKEN:-}
+      # Optioneel: met een Anthropic API-sleutel vat Claude per agent de opdracht en het actuele werk samen in projecttaal.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AGENT_STUDIO_MODEL: ${AGENT_STUDIO_MODEL:-claude-opus-5-5}
     volumes:
       - studio-data:/data
     healthcheck:

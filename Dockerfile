@@ -1,5 +1,7 @@
 FROM node:22-alpine
 WORKDIR /app
+COPY package.json ./
+RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY server.js index.html project-names.json ./
 ENV AGENT_STUDIO_HOST=0.0.0.0 AGENT_STUDIO_DATA=/data
 ARG GIT_SHA="" GIT_PR="" BUILD_TIME=""

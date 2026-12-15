@@ -444,7 +444,7 @@ function fillGoal(a, body, mind) {
   const t = (first && promptTitle(first))
     || (parent && parent.lastJob && clip(parent.lastJob, 160))
     || (body.v >= 2 && promptTitle(promptFrom(body.transcript)));
-  if (t) { a.task = t; a.taskSrc = 'afgeleid'; }
+  if (t) { a.task = t; a.taskSrc = 'afgeleid'; a.prompt = first ? clip(tidy(first), 800) : (parent && parent.lastJobPrompt) || ''; }
 }
 
 // In welk project werkt de agent echt? Is de werkmap een git-repository, dan die. Anders kan het een
@@ -552,7 +552,7 @@ function onEvent(body) {
       if (!a.thought) think(a, 'idle', 'Ik ben binnen. Even kijken wat er vandaag ligt.', '');
       break;
     case 'UserPromptSubmit':
-      if (!isSystemPrompt(h.prompt)) { a.task = promptTitle(h.prompt); a.taskSrc = 'prompt'; }
+      if (!isSystemPrompt(h.prompt)) { a.task = promptTitle(h.prompt); a.taskSrc = 'prompt'; a.prompt = clip(tidy(h.prompt), 800); a.mission = ''; wantSummary(a); }
       a.label = 'Denkt na';
       think(a, 'thinking', `Nieuwe opdracht: “${clip(tidy(h.prompt), 260)}” Even bedenken hoe ik dit aanpak.`, '');
       break;
@@ -562,9 +562,14 @@ function onEvent(body) {
         const i = h.tool_input || {};
         a.pending.push({ type: i.subagent_type || '', description: i.description || '', prompt: i.prompt || '' });
         a.lastJob = i.description || promptTitle(i.prompt) || a.lastJob;
+        a.lastJobPrompt = clip(tidy(`${i.description || ''}. ${i.prompt || ''}`), 800);
       }
       const waiting = h.tool_name === 'AskUserQuestion' || h.tool_name === 'ExitPlanMode';
-      a.label = toolLabel(h.tool_name, h.tool_input, a);
+      a.tech = toolLabel(h.tool_name, h.tool_input, a);
+      a.label = workLabel(h.tool_name, h.tool_input, a);
+      a.recent = (a.recent || []).concat(a.tech).slice(-8);
+      if (mind) a.lastMind = clip(mind, 300);
+      wantSummary(a);
       think(a, waiting ? 'waiting' : 'working', mind || action, mind ? action : '');
       break;
     }
@@ -588,7 +593,7 @@ function onEvent(body) {
         const idx = parent.pending.findIndex((p) => !p.type || p.type === h.agent_type);
         if (idx >= 0) job = parent.pending.splice(idx, 1)[0];
       }
-      if (job) { a.task = clip(job.description || promptTitle(job.prompt), 160); a.taskSrc = 'klus'; }
+      if (job) { a.task = clip(job.description || promptTitle(job.prompt), 160); a.taskSrc = 'klus'; a.prompt = clip(tidy(`${job.description}. ${job.prompt}`), 800); a.mission = ''; wantSummary(a); }
       think(a, 'thinking', job
         ? `${a.boss || 'De lead'} haalt me erbij voor: “${clip(tidy(job.description), 100)}”. ${clip(tidy(job.prompt), 260)}`
         : 'Ik ben erbij gehaald. Even inlezen wat de bedoeling is.', '');
@@ -611,6 +616,44 @@ function onEvent(body) {
 function base(p) { return String(p || '').split(/[\\/]/).filter(Boolean).pop() || ''; }
 // Kort maar specifiek: wat en waaraan, zodat je in één oogopslag ziet wat iemand doet.
 function words(t, n) { t = tidy(String(t || '')).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; }
+// Wat iemand doet in de taal van een projectleider: geen bestandsnamen, paden of commando's.
+// De technische versie (toolLabel) staat in het detailpaneel.
+function workLabel(tool, i, a) {
+  i = i || {};
+  const f = String(i.file_path || i.notebook_path || '');
+  const img = /\.(png|jpe?g|gif|webp|bmp|tga|dds)$/i.test(f);
+  const doc = /\.(md|txt|pdf|docx?|rst)$/i.test(f);
+  const test = /(^|[\\/._-])(test|tests|spec|__tests__)([\\/._-]|$)/i.test(f);
+  switch (tool) {
+    case 'Read': case 'NotebookRead': return img ? 'Bekijkt beeldmateriaal' : doc ? 'Leest documentatie' : test ? 'Bestudeert de tests' : 'Bestudeert de code';
+    case 'Grep': case 'Glob': case 'LS': return 'Zoekt uit hoe het nu werkt';
+    case 'Edit': case 'MultiEdit': case 'NotebookEdit': return doc ? 'Werkt documentatie bij' : test ? 'Past de tests aan' : 'Voert wijzigingen door';
+    case 'Write': return doc ? 'Schrijft documentatie' : test ? 'Schrijft nieuwe tests' : 'Bouwt een nieuw onderdeel';
+    case 'WebSearch': case 'WebFetch': return 'Zoekt informatie op';
+    case 'Agent': case 'Task': return i.description ? `Delegeert: ${words(i.description, 36)}` : 'Delegeert werk aan een collega';
+    case 'TodoWrite': {
+      const cur = (i.todos || []).find((t) => t.status === 'in_progress');
+      return cur ? words(cur.activeForm || cur.content, 44) : 'Plant de volgende stappen';
+    }
+    case 'TaskCreate': case 'TaskUpdate': return 'Plant de volgende stappen';
+    case 'AskUserQuestion': return 'Heeft een vraag voor je';
+    case 'ExitPlanMode': return 'Plan klaar, wacht op jou';
+    case 'Skill': case 'ToolSearch': return 'Bereidt de aanpak voor';
+    case 'Bash': {
+      const c = String(i.command || '');
+      if (/\b(test|tests|jest|vitest|pytest|mocha|playwright|spec)\b/i.test(c)) return 'Test de wijzigingen';
+      if (/\b(build|tsc|webpack|vite|compile|make|cargo|dotnet|gradle|msbuild)\b/i.test(c)) return 'Bouwt het project';
+      if (/\bgit\s+(commit|push)\b/.test(c)) return 'Legt het werk vast';
+      if (/\bgh\s+(pr|api\b.*pulls)/.test(c)) return 'Regelt de oplevering';
+      if (/\b(git\s+(log|diff|status|show)|grep|rg|find|ls|cat|head|tail)\b/.test(c)) return 'Zoekt uit hoe het nu werkt';
+      if (/\b(npm|pip|yarn|pnpm)\s+(i|install|add)\b/.test(c)) return 'Installeert benodigdheden';
+      if (/\b(docker|compose|kubectl|ssh|scp)\b/.test(c)) return 'Werkt aan de server';
+      return 'Voert een controle uit';
+    }
+  }
+  if (tool && tool.startsWith('mcp__')) return 'Raadpleegt een gekoppelde dienst';
+  return 'Aan het werk';
+}
 function toolLabel(tool, i, a) {
   i = i || {};
   const f = base(i.file_path || i.notebook_path);
@@ -653,15 +696,11 @@ function label(a) {
   if (a.status === 'waiting') {
     if (a.label && /vraag|plan/i.test(a.label)) return a.label;
     const m = String(a.thought || '').match(/permission to use (\w+)/i);
-    return m ? `Wacht op jou: toestemming voor ${m[1]}` : 'Wacht op jou';
+    return m ? 'Wacht op jouw akkoord' : 'Wacht op jou';
   }
-  if (a.status === 'idle') {
-    if (/^Ik ben binnen/.test(a.thought)) return 'Net binnen';
-    const done = words(String(a.thought || '').replace(/^Klaar\.\s*/, '').split(/(?<=[.!?])\s/)[0], 46);
-    return done && !/^Ik wacht op de volgende/.test(done) ? `Klaar: ${done}` : 'Klaar';
-  }
-  if (a.status === 'gone') return 'Levert in';
-  return a.label || 'Denkt na';
+  if (a.status === 'idle') return /^Ik ben binnen/.test(a.thought) ? 'Net binnen' : 'Klaar, wacht op een nieuwe opdracht';
+  if (a.status === 'gone') return 'Levert het resultaat op';
+  return a.label || 'Denkt na over de aanpak';
 }
 
 // Versie van deze server: verandert bij elke nieuwe image, zodat open browsers zichzelf verversen.
@@ -699,12 +738,81 @@ function snapshot() {
       ...rest,
       project: roomKey(projects.get(rest.project)) || rest.project,
       projectName: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
-      short: label(rest),
-      goal: goalOf(rest),
+      short: rest.doing && (rest.status === 'working' || rest.status === 'thinking') && Date.now() - rest.doingAt < 60000 ? rest.doing : label(rest),
+      tech: rest.tech || '',
+      goal: rest.mission || goalOf(rest),
       deskLabel: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
     })),
   });
 }
+
+// ── Samenvatten met Claude: opdracht en actuele werkzaamheden in projecttaal. ──
+// Alleen als er een API-sleutel is (ANTHROPIC_API_KEY in .env); anders blijven de vaste omschrijvingen staan.
+let claude = null;
+try {
+  if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) {
+    const Anthropic = require('@anthropic-ai/sdk').default || require('@anthropic-ai/sdk');
+    claude = new Anthropic();
+  }
+} catch (e) { console.error('Samenvatten staat uit:', e.message); }
+const MODEL = process.env.AGENT_STUDIO_MODEL || 'claude-opus-5-5';
+const SUMMARY_EVERY = 20 * 1000; // per agent hooguit elke 20 seconden een nieuwe omschrijving
+const wanted = new Set();
+function wantSummary(a) { if (claude) wanted.add(a.id); }
+const SUMMARY_PROMPT = `Je beschrijft voor een opdrachtgever wat AI-agents in een softwareproject doen, vanuit het perspectief van een projectmanager.
+Geef per agent twee korte Nederlandse omschrijvingen:
+- "opdracht": waarvoor de agent is ingezet en welk resultaat hij moet opleveren. Een functionele zin van 2 tot 6 woorden die begint met een werkwoord in de derde persoon, zoals "Ontwikkelt de pokerlogica" of "Onderzoekt visuele problemen". Deze blijft stabiel: staat er al een vorige opdracht en is de opdrachtcontext niet wezenlijk veranderd, geef dan exact die terug.
+- "nu": waar de agent op dit moment mee bezig is om dat doel te bereiken, 2 tot 6 woorden, zoals "Implementeert de inzetregels" of "Test uitzonderingen bij all-ins".
+Regels: noem nooit bestandsnamen, paden, commando's, functienamen of tools. Vertaal technische handelingen naar hun functionele betekenis. Baseer je alleen op de gegeven context en verzin geen verantwoordelijkheden; is de context mager, kies dan een voorzichtige maar inhoudelijke omschrijving op basis van wat er wel staat. Maak de omschrijvingen van collega's in hetzelfde team onderscheidend.`;
+const SUMMARY_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['agents'],
+  properties: { agents: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'opdracht', 'nu'],
+    properties: { id: { type: 'string' }, opdracht: { type: 'string' }, nu: { type: 'string' } } } } },
+};
+let summarizing = false;
+async function summarize() {
+  if (!claude || summarizing || !wanted.size) return;
+  const now = Date.now();
+  const due = [...wanted].map((id) => agents.get(id)).filter((a) => a && a.status !== 'gone' && now - (a.summaryAt || 0) > SUMMARY_EVERY).slice(0, 12);
+  if (!due.length) return;
+  for (const a of due) { wanted.delete(a.id); a.summaryAt = now; }
+  const ctx = due.map((a) => {
+    const lead = a.sub ? agents.get(a.parent) : null;
+    return {
+      id: a.id, rol: a.role, project: displayName(a.projectName),
+      vorige_opdracht: a.mission || undefined,
+      opdrachtcontext: a.prompt || a.task || undefined,
+      lead: lead ? { naam: lead.name, opdracht: lead.mission || lead.task || undefined } : undefined,
+      teamgenoten: lead ? [...agents.values()].filter((o) => o.parent === lead.id && o.id !== a.id).map((o) => o.mission || o.task).filter(Boolean) : undefined,
+      recente_handelingen: a.recent || [],
+      laatste_gedachte: a.lastMind || undefined,
+    };
+  });
+  summarizing = true;
+  try {
+    const res = await claude.beta.messages.create({
+      model: MODEL, max_tokens: 4000,
+      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: SUMMARY_SCHEMA } },
+      system: SUMMARY_PROMPT,
+      messages: [{ role: 'user', content: JSON.stringify(ctx) }],
+    });
+    if (res.stop_reason === 'refusal') return;
+    const text = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+    const out = JSON.parse(text);
+    for (const r of out.agents || []) {
+      const a = agents.get(r.id);
+      if (!a) continue;
+      if (r.opdracht) a.mission = clip(r.opdracht, 60);
+      if (r.nu) { a.doing = clip(r.nu, 60); a.doingAt = Date.now(); }
+    }
+    broadcast();
+  } catch (e) {
+    if (e instanceof SyntaxError) console.error('Samenvatten: onleesbaar antwoord');
+    else console.error('Samenvatten mislukt:', e.status || '', e.message);
+  } finally { summarizing = false; }
+}
+if (claude) setInterval(summarize, 5000).unref();
 
 function broadcast() {
   const data = `data: ${snapshot()}\n\n`;

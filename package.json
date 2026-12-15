@@ -1,0 +1,9 @@
+{
+  "name": "agent-studio",
+  "private": true,
+  "description": "Pixel-art kantoor dat je Claude Code-agents laat zien",
+  "main": "server.js",
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.21.0"
+  }
+}
