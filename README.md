@@ -59,9 +59,17 @@ Dat gaat vanzelf:
 - **Plugin:** zet automatisch bijwerken eenmalig aan. Dat kan via `/plugin`, tabblad Marketplaces, of door in `~/.claude/settings.json`
   bij `extraKnownMarketplaces` → `agent-studio` de regel `"autoUpdate": true` toe te voegen. Claude Code haalt dan bij het starten de nieuwste versie op.
   Met de hand: `claude plugin marketplace update agent-studio` en `claude plugin update agent-studio@agent-studio`.
+  Sessies die al draaien houden de oude plugin tot je daar `/reload-plugins` typt of een nieuwe sessie start.
 
 Je projecten blijven bij het bijwerken bewaard. Een vaste versie gebruiken in plaats van `latest`:
 zet `AGENT_STUDIO_IMAGE=ghcr.io/patatties/agent-studio:1.2` in `.env` (versies verschijnen zodra er een tag `v1.2.0` is gemaakt).
+
+## Quotumring (Pro, Max en Ultra)
+
+Rechtsboven staat een ring met je plan-quotum: het weekverbruik, het 5-uursvenster, wanneer ze resetten en de token-burn van het laatste uur.
+Claude Code geeft dat quotum alleen aan de statusregel door, niet aan hooks. Typ daarom één keer `/agent-studio:quota` in Claude Code:
+Claude zet dan de Agent Studio-statusregel aan in `~/.claude/settings.json`. Had je al een statusregel, dan draait die gewoon mee.
+Daarna verschijnt onderin Claude Code `Agent Studio · week 74% · 5u 23%` en vult de ring zich na het eerstvolgende antwoord.
 
 ## Dashboard op een thuisserver
 

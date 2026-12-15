@@ -175,6 +175,28 @@ function burnAdd(a, room, n) {
   (a.tokLog || (a.tokLog = [])).push([now, n]);
   if (!roomBurn.has(room)) roomBurn.set(room, []);
   roomBurn.get(room).push([now, n]);
+  hourLog.push([now, n]);
+}
+// Alle tokens van het afgelopen uur, voor de quotumring.
+const hourLog = [];
+function hourTokens() {
+  const from = Date.now() - 3600000;
+  while (hourLog.length && hourLog[0][0] < from) hourLog.shift();
+  return hourLog.reduce((s, [, n]) => s + n, 0);
+}
+// Plan-quotum (Pro/Max/Ultra): komt van de statusregel van Claude Code, want hooks krijgen het niet.
+const QUOTA_FILE = path.join(path.dirname(DATA), 'quota.json');
+let quota = null;
+try { quota = JSON.parse(fs.readFileSync(QUOTA_FILE, 'utf8')); } catch { /* nog niets */ }
+function onQuota(body) {
+  const rl = body && body.rate_limits;
+  if (!rl || typeof rl !== 'object') return;
+  const win = (w) => w && Number.isFinite(Number(w.used_percentage))
+    ? { used: Math.max(0, Math.min(100, Number(w.used_percentage))), resets: Number(w.resets_at) || null } : null;
+  const next = { five: win(rl.five_hour), week: win(rl.seven_day), at: Date.now() };
+  if (!next.five && !next.week) return;
+  quota = { five: next.five || (quota && quota.five) || null, week: next.week || (quota && quota.week) || null, at: next.at };
+  try { fs.writeFileSync(QUOTA_FILE, JSON.stringify(quota)); } catch { /* niets */ }
 }
 function burnOf(log) {
   if (!log || !log.length) return 0;
@@ -848,6 +870,7 @@ function snapshot() {
     now: Date.now(), version: VERSION,
     build: { sha: (process.env.AGENT_STUDIO_SHA || '').slice(0, 7), pr: process.env.AGENT_STUDIO_PR || '', time: process.env.AGENT_STUDIO_BUILT || '' },
     projects: rooms(),
+    quota: { ...(quota || {}), hour: hourTokens(), burn: [...roomBurn.values()].reduce((s, l) => s + burnOf(l), 0) },
     statsInfo: { day: today(), budget: Number(process.env.AGENT_STUDIO_TOKEN_BUDGET) || 0, samenvatter: ((stats[today()] || {})._samenvatter || {}).tokens || 0 },
     messages: messages.slice(-100),
     tasks: [...tasks.values()].sort((x, y) => y.updated - x.updated).slice(0, 300).map((t) => ({ ...t, projectName: displayName(t.projectName) })),
@@ -1026,6 +1049,15 @@ const server = http.createServer((req, res) => {
     req.on('data', (d) => { raw += d; if (raw.length > 2e5) req.destroy(); });
     req.on('end', () => {
       try { mergeProjects(JSON.parse(raw).projects); broadcast(); } catch (e) { console.error('Ongeldige projectlijst:', e.message); }
+      res.writeHead(204).end();
+    });
+    return;
+  }
+  if (req.method === 'POST' && url === '/quota') {
+    let raw = '';
+    req.on('data', (d) => { raw += d; if (raw.length > 2e5) req.destroy(); });
+    req.on('end', () => {
+      try { onQuota(JSON.parse(raw)); broadcast(); } catch (e) { console.error('Ongeldig quotum:', e.message); }
       res.writeHead(204).end();
     });
     return;

@@ -177,6 +177,24 @@ function post(pathname, body) {
   req.end(body);
 }
 
+// Zet de statusregel en zijn instellingen in de vaste datamap van de plugin. Het pad van de plugin zelf
+// verandert bij elke update; dit pad niet, dus /agent-studio:quota hoeft maar één keer.
+function installStatusline() {
+  const dir = process.env.CLAUDE_PLUGIN_DATA;
+  if (!dir) return;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.copyFileSync(path.join(__dirname, 'statusline.js'), path.join(dir, 'statusline.js'));
+    const file = path.join(dir, 'config.json');
+    let cfg = {};
+    try { cfg = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* nieuw */ }
+    if (cfg.server !== SERVER || cfg.token !== TOKEN) {
+      cfg.server = SERVER; cfg.token = TOKEN;
+      fs.writeFileSync(file, JSON.stringify(cfg, null, 2), { mode: 0o600 });
+    }
+  } catch { /* niets */ }
+}
+
 let raw = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (d) => { raw += d; });
@@ -185,7 +203,8 @@ process.stdin.on('end', () => {
   try { input = JSON.parse(raw); } catch { return done(); }
   delete input.tool_response;
   EVENT = input.hook_event_name || '';
-  const body = { v: 4, hook: shrink(input), transcript: transcriptLines(input), dirs: dirs(input), repo: repoOf(input), first: firstPrompt(input) };
+  if (EVENT === 'SessionStart') installStatusline();
+  const body = { v: 5, hook: shrink(input), transcript: transcriptLines(input), dirs: dirs(input), repo: repoOf(input), first: firstPrompt(input) };
   if (input.hook_event_name === 'SessionStart') body.projects = projects();
   post('/event', JSON.stringify(body));
 });
