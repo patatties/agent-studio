@@ -136,6 +136,24 @@
   .trow small { font: 10px var(--mono); color: #9d97bd; white-space: nowrap; }
   .subs { margin-left: 24px; }
   .subs .trow { font-size: 12px; }
+
+  /* ── Quotumring rechtsboven, naar het voorbeeld van "Plan usage limits" in de Claude-app ── */
+  #quota { position: fixed; top: 46px; right: 10px; width: 150px; z-index: 3; background: var(--ink); border: 3px solid #0e0b1a;
+    box-shadow: 3px 3px 0 rgba(14, 11, 26, .45); padding: 8px 10px 9px; font: 11px/1.35 system-ui, "Segoe UI", sans-serif;
+    color: #c9c4e0; pointer-events: auto; }
+  #quota h4 { margin: 0 0 4px; font: 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #9d97bd; text-align: center; }
+  #quota .ring { position: relative; width: 108px; height: 108px; margin: 0 auto 6px; }
+  #quota svg { display: block; transform: rotate(-90deg); }
+  #quota .mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #quota .mid b { font: 600 24px/1 system-ui, "Segoe UI", sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+  #quota .mid small { font-size: 10px; color: #9d97bd; margin-top: 3px; }
+  #quota .row { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
+  #quota .row span:last-child { color: #fff; font-variant-numeric: tabular-nums; }
+  #quota .bar { height: 5px; background: #2a2445; border-radius: 3px; margin: 2px 0 6px; overflow: hidden; }
+  #quota .bar i { display: block; height: 100%; background: #4b8df8; border-radius: 3px; }
+  #quota .hint { margin-top: 5px; font-size: 10px; color: #9d97bd; }
+  #quota .hint code { font: 10px var(--mono); color: var(--gold); }
+  #quota.old .ring, #quota.old .bar { opacity: .5; }
 </style>
 </head>
 <body>
@@ -150,6 +168,7 @@
   <span id="conn">verbinden…</span>
 </div>
 <div id="board"></div>
+<div id="quota"></div>
 <div class="modal" id="card-modal"><div class="box"><header><h3 id="card-title"></h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="card-body"></div></div></div>
 <div class="modal" id="all-modal"><div class="box"><header><h3>Alle taken</h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="all-body"></div></div></div>
 <div id="empty" hidden>
@@ -595,7 +614,7 @@ function newRoom(p) {
   return { id: p.id, name: p.name, seed, theme: THEMES[themeCount++ % THEMES.length], x: null, y: 0, w: 0, h: 0, vx: 0, vy: 0, vw: 0, vh: 0,
     pulse: 0, lit: 0, active: false, activeSince: 0, n: 0, plate: null, phase: (seed % 628) / 100 };
 }
-const HOOK_V = 4; // nieuwste plugin-versie
+const HOOK_V = 5; // nieuwste plugin-versie
 function showVersion(st) {
   const b = st.build || {}, leads = st.agents.filter((a) => !a.sub), old = leads.filter((a) => (a.hookV || 1) < HOOK_V).length;
   const when = b.time ? new Date(b.time).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
@@ -605,9 +624,44 @@ function showVersion(st) {
   if ($('#ver').innerHTML !== html) $('#ver').innerHTML = html;
   $('#ver').title = old ? 'Deze agents gebruiken nog een oude plugin. Die wordt vanzelf bijgewerkt als je de Claude-app opnieuw start.' : '';
 }
+// ───────────────────────── quotumring ─────────────────────────
+// Week-quotum als ring (zoals de balk in de Claude-app), daaronder het 5-uursvenster en de burn van het laatste uur.
+const QUOTA_W = 162; // breedte in schermpixels, incl. marge; de kamers blijven hier vandaan
+function quotaColor(p) { return p >= 90 ? '#e2503c' : p >= 75 ? '#f0a04b' : '#4b8df8'; }
+function resetText(sec) {
+  if (!sec) return '';
+  const d = new Date(sec * 1000), left = d - Date.now();
+  if (left <= 0) return 'net gereset';
+  if (left < 864e5) { const mins = Math.ceil(left / 6e4), h = Math.floor(mins / 60), m = mins % 60; return 'reset over ' + (h ? h + 'u ' : '') + m + 'm'; }
+  return 'reset ' + d.toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+}
+function showQuota(q) {
+  q = q || {};
+  const week = q.week, five = q.five, R = 46, C = 2 * Math.PI * R;
+  const p = week ? week.used : 0, col = quotaColor(p);
+  const stale = q.at && Date.now() - q.at > 6 * 36e5;
+  let html = '<h4>Plan-quotum</h4><div class="ring"><svg width="108" height="108" viewBox="0 0 108 108">'
+    + `<circle cx="54" cy="54" r="${R}" fill="none" stroke="#2a2445" stroke-width="10"/>`
+    + (week ? `<circle cx="54" cy="54" r="${R}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(C * p / 100).toFixed(1)} ${C.toFixed(1)}"/>` : '')
+    + '</svg><div class="mid">'
+    + (week ? `<b>${Math.round(p)}%</b><small>week gebruikt</small><small>${Math.round(100 - p)}% over</small>` : `<b>${short(q.hour || 0)}</b><small>tokens dit uur</small>`)
+    + '</div></div>';
+  if (week) html += `<div class="row"><span>${resetText(week.resets)}</span></div>`;
+  if (five) html += `<div class="row" style="margin-top:4px"><span>5 uur</span><span>${Math.round(five.used)}%</span></div><div class="bar"><i style="width:${five.used}%;background:${quotaColor(five.used)}"></i></div>`
+    + `<div class="row"><span>${resetText(five.resets)}</span></div>`;
+  if (week) html += `<div class="row" style="margin-top:4px"><span>Laatste uur</span><span>${short(q.hour || 0)}</span></div>`;
+  html += `<div class="row"><span>Burn nu</span><span>${q.burn ? short(q.burn) + '/min' : '–'}</span></div>`;
+  if (!week && !five) html += '<div class="hint">Ring vullen: typ <code>/agent-studio:quota</code> in Claude Code.</div>';
+  if (stale) html += `<div class="hint">Bijgewerkt ${new Date(q.at).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</div>`;
+  const el = $('#quota');
+  el.classList.toggle('old', !!stale);
+  el.title = week || five ? 'Uit de statusregel van Claude Code. Burn telt alleen sessies met plugin v2 of nieuwer.' : 'Claude Code geeft het plan-quotum alleen aan de statusregel. /agent-studio:quota zet die aan.';
+  if (el.innerHTML !== html) el.innerHTML = html;
+}
 function sync(st) {
   state = st;
   showVersion(st);
+  showQuota(st.quota);
   const now = performance.now() / 1000;
   const seen = new Set();
   for (const p of st.projects) { seen.add(p.id); if (!rooms.has(p.id)) rooms.set(p.id, newRoom(p)); const r = rooms.get(p.id); r.name = p.name; r.folders = p.folders || [p.id]; r.stats = p.stats || {}; r.burn = p.burn || 0; }
@@ -662,7 +716,8 @@ function layout(t) {
   idle.sort((a, b) => a.name.localeCompare(b.name));
 
   const stripH = idle.length ? 46 : 0;
-  const main = { x: 3, y: TOP + 3, w: W - 6, h: H - TOP - stripH - 6 };
+  const qw = Math.ceil(QUOTA_W / S);
+  const main = { x: 3, y: TOP + 3, w: W - 6 - qw, h: H - TOP - stripH - 6 };
   if (idle.length) {
     const rw = Math.min(46, Math.floor((W - 6) / idle.length)), x0 = Math.round((W - rw * idle.length) / 2);
     idle.forEach((r, i) => { r.tx = x0 + i * rw + 1; r.ty = H - stripH + 1; r.tw = rw - 2; r.th = stripH - 4; });
