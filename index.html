@@ -158,6 +158,7 @@
   #summary b.jump { cursor: pointer; pointer-events: auto; text-decoration: underline dotted; }
   #summary b.jump:hover { color: #fff; }
   #bar .btn.icon { padding: 5px 8px; }
+  @media (max-width: 1450px) { #ver { display: none; } }
   #bar .btn.on { background: #4d4573; color: var(--gold); }
   kbd { font: 10px var(--mono); background: #3a3358; color: var(--paper); padding: 0 4px; border-bottom: 2px solid #0e0b1a; }
   .help-grid { display: grid; grid-template-columns: 34px 1fr; gap: 10px 12px; align-items: start; margin: 0 0 12px; }
@@ -189,9 +190,9 @@
   .wk-days { display: grid; grid-template-columns: 140px 1fr 70px; gap: 10px; font: 10px var(--mono); color: #9d97bd; margin-top: 4px; }
   .wk-days div:nth-child(2) { display: flex; justify-content: space-between; }
   #hover { position: fixed; z-index: 8; pointer-events: none; background: var(--ink); color: var(--paper); border: 3px solid #0e0b1a;
-    box-shadow: 3px 3px 0 rgba(14, 11, 26, .45); padding: 8px 10px; width: 250px; font: 12px/1.4 system-ui, sans-serif; display: none; }
+    box-shadow: 3px 3px 0 rgba(14, 11, 26, .45); padding: 8px 10px; width: 270px; font: 12px/1.4 system-ui, sans-serif; display: none; }
   #hover h4 { margin: 0 0 4px; font: 600 13px system-ui; color: var(--gold); }
-  #hover dl { display: grid; grid-template-columns: 78px 1fr; gap: 2px 8px; margin: 0; }
+  #hover dl { display: grid; grid-template-columns: 96px 1fr; gap: 2px 8px; margin: 0; }
   #hover dt { color: #9d97bd; font: 10px/16px var(--mono); text-transform: uppercase; }
   #hover dd { margin: 0; overflow-wrap: anywhere; }
   #hover .hint { margin-top: 6px; font-size: 11px; color: #9d97bd; }
@@ -203,7 +204,7 @@
     padding: 6px 14px; font: 600 13px system-ui, sans-serif; display: none; box-shadow: 3px 3px 0 rgba(14, 11, 26, .45); }
   body.offline #offline { display: block; }
   body.offline canvas, body.offline #ui { filter: grayscale(1) brightness(.7); }
-  #focusbar { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 5; background: var(--ink); color: var(--paper);
+  #focusbar { position: fixed; left: 10px; bottom: 10px; z-index: 5; background: var(--ink); color: var(--paper);
     border: 3px solid #0e0b1a; padding: 5px 12px; font: 12px var(--mono); display: none; pointer-events: auto; }
   #focusbar b { color: var(--gold); }
   body.focus #focusbar { display: block; }
@@ -224,7 +225,7 @@
   <span id="ver"></span>
   <button class="btn" id="log-btn" title="Logboek: wat er vandaag gebeurde (toets L)">Logboek</button>
   <button class="btn" id="week-btn" title="Cijfers van de afgelopen 14 dagen (toets S)">Week</button>
-  <button class="btn" id="notify" title="Een melding van je browser als een agent op je wacht (toets M)"></button>
+  <button class="btn icon" id="notify"></button>
   <button class="btn" id="approve-all" hidden title="Haalt alle agents die klaar zijn van kantoor. Dit doet niets met Claude zelf.">Klaar-agents opruimen</button>
   <button class="btn" id="sound"></button>
   <span id="conn">verbinden…</span>
@@ -615,12 +616,15 @@ function drawRoom(r, t) {
   if (h < 64) { if (w > 22) drawDecor(0, x + Math.round(w / 2) - 7, y + 3 - 2, lit, r.seed); }
   else {
     const b = statBoard(r);
-    for (let i = 0, dx = x + 8; dx + 22 < x + w - 4; i++, dx += 27) {
+    // Rechts altijd een raam, zodat je dag en nacht ziet.
+    const wx = x + w - 20, win = w > 60 && (!b || wx > b.x + b.w + 2);
+    for (let i = 0, dx = x + 8; dx + 22 < (win ? wx - 3 : x + w - 4); i++, dx += 27) {
       if (b && dx + 22 > b.x - 3 && dx < b.x + b.w + 3) continue;       // geen poster achter het scorebord
       const k = hash(r.seed + i * 7) % 6;
       if (k < 5) drawDecor(k, dx, y + 4, lit, hash(r.seed + i));
     }
     if (b) drawBoard(b);
+    if (win) drawDecor(0, wx, y + 4, lit, r.seed);
     if (r.active && w > 70) drawRoomPlant(x + w - 13, y + h - 4, (r.stats || {}).wijzigingen || 0, t);
   }
 }
@@ -763,7 +767,7 @@ function sync(st) {
 
   const n = st.agents.length, busy = st.agents.filter((a) => a.status === 'working' || a.status === 'thinking').length;
   const wait = st.agents.filter((a) => a.status === 'waiting').length, done = st.agents.filter((a) => a.status === 'idle' && !a.sub).length;
-  $('#summary').innerHTML = `${st.projects.length} projecten · ${n} aan tafel · ${busy} bezig` + (wait ? ` · <b class="jump" title="Klik om te zien wie er wacht (toets W)">${wait} wacht op jou</b>` : '') + (done ? ` · ${done} klaar` : '');
+  $('#summary').innerHTML = (wait ? `<b class="jump" title="Klik om te zien wie er wacht (toets W)">${wait} wacht op jou</b> · ` : '') + `${n} aan tafel · ${busy} bezig` + (done ? ` · ${done} klaar` : '') + ` · ${st.projects.length} projecten`;
   $('#approve-all').hidden = !done;
   $('#empty').hidden = n > 0;
   document.title = (wait ? `(${wait}) ` : '') + 'Agent Studio';
@@ -824,6 +828,7 @@ function layout(t) {
       if (q >= 1 || fill >= 1) break;
     }
     fighting = fill >= 1;
+    if (focusRoom && active.length === 1) { const r = active[0]; r.tx = main.x; r.ty = main.y; r.tw = main.w; r.th = main.h; fighting = false; }
     for (const r of active) { r.tx += 1; r.ty += 1; r.tw -= 2; r.th -= 2; }
   } else fighting = false;
 }
@@ -1326,8 +1331,11 @@ const LAMP = { waiting: '#ff5a43', working: '#f7c948', thinking: '#5aa2ff', idle
 function drawDeskExtras(w, t, x, y) {
   const st = w.a.status, col = LAMP[st] || '#9d97bd';
   const blinkOff = st === 'waiting' && !reduceMotion.matches && Math.floor(t * 3) % 2;
-  px(x + 23, y + 29, 4, 4, '#0e0b1a'); px(x + 24, y + 30, 2, 2, blinkOff ? '#5a2a2a' : col);
-  if (!blinkOff) px(x + 24, y + 30, 1, 1, '#ffffff');
+  // een bureaulampje rechts op het blad: voetje, steeltje en een gekleurde kap
+  px(x + 28, y + 25, 5, 2, '#0e0b1a'); px(x + 29, y + 25, 3, 1, '#4a4466');
+  px(x + 30, y + 21, 1, 4, '#0e0b1a');
+  px(x + 28, y + 17, 5, 5, '#0e0b1a'); px(x + 29, y + 18, 3, 3, blinkOff ? '#5a2a2a' : col);
+  if (!blinkOff) { px(x + 29, y + 18, 1, 1, '#ffffff'); if (st === 'waiting' || st === 'working') px(x + 27, y + 19, 1, 1, col); }
   if (st === 'idle' || st === 'gone') {
     px(x + 2, y + 22, 5, 5, '#1d1730'); px(x + 3, y + 23, 3, 3, '#f1ede4'); px(x + 3, y + 24, 3, 1, '#a0522d'); px(x + 6, y + 24, 1, 1, '#f1ede4');
     if (!reduceMotion.matches) for (let i = 0; i < 3; i++) {
@@ -1427,7 +1435,7 @@ function favicon(n) {
 }
 
 // Browsermelding als iemand op je wacht, alleen als het tabblad niet in beeld is.
-function notifyLabel() { $('#notify').textContent = 'Meldingen: ' + (notifyOn ? 'aan' : 'uit'); $('#notify').classList.toggle('on', notifyOn); }
+function notifyLabel() { $('#notify').textContent = notifyOn ? '🔔' : '🔕'; $('#notify').classList.toggle('on', notifyOn); $('#notify').title = `Meldingen staan ${notifyOn ? 'aan' : 'uit'}: een seintje van je browser als een agent op je wacht (toets M)`; }
 notifyOn = localStorage.getItem('studio-notify') === '1' && 'Notification' in window && Notification.permission === 'granted';
 notifyLabel();
 async function toggleNotify() {
@@ -1571,7 +1579,7 @@ function openHelp(first) {
     ['📋', 'Het scorebord aan de muur', 'Cijfers van vandaag voor dat project: opdrachten, afgeronde jobs, wijzigingen, testrondes en tokens. Beweeg erover voor uitleg. De <b>Week</b>-knop toont de afgelopen 14 dagen.'],
     ['🪴', 'De kamerplant', 'Groeit mee met het aantal wijzigingen van vandaag. Bij 150 bloeit hij.'],
     ['🟦', 'De quotumring rechtsboven', 'Hoeveel van je weekquotum en 5-uursvenster op is, en hoe snel tokens nu gaan.'],
-    ['🔔', 'Niets missen', 'Bovenin staat hoeveel agents op je wachten: klik erop om ze één voor één te openen. Zet <b>Meldingen</b> aan voor een seintje van je browser, en open het <b>Logboek</b> voor alles wat er gebeurde.'],
+    ['🔔', 'Niets missen', 'Bovenin staat hoeveel agents op je wachten: klik erop om ze één voor één te openen. Zet met het belletje 🔕 <b>meldingen</b> aan voor een seintje van je browser, en open het <b>Logboek</b> voor alles wat er gebeurde.'],
   ];
   const body = $('#help-body');
   body.innerHTML = '<div class="help-grid">' + items.map(([ic, t, d]) => `<div class="ic">${ic}</div><div><b>${t}</b><p>${d}</p></div>`).join('') + '</div>'
