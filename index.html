@@ -31,6 +31,13 @@
   .plate { background: var(--ink); color: var(--gold); font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
     padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; }
   .plate.idle { color: #9d97bd; }
+  /* Scorebord aan de achtermuur: cijfers van vandaag voor deze kamer. */
+  .wallstats { position: absolute; display: flex; gap: 6px; pointer-events: auto; transform: translateX(-50%); }
+  .wallstats div { background: #2b2238; border: 2px solid #6d6f8a; box-shadow: 0 2px 0 #14101f; color: #f6f6f0; padding: 1px 7px 2px; text-align: center; min-width: 54px; }
+  .wallstats b { display: block; font-size: 15px; line-height: 17px; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .wallstats small { display: block; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; color: #c9c4e0; }
+  .wallstats div.flash b { animation: statflash .9s steps(3) 1; }
+  @keyframes statflash { 0%, 66% { color: #ffffff; text-shadow: 0 0 6px #fff7c2; } 100% { color: var(--gold); } }
   .plate span { cursor: text; }
   .plate span:hover { text-decoration: underline dotted; }
   .plate small { color: #c9c4e0; letter-spacing: 0; text-transform: none; font-size: 10px; }
@@ -572,8 +579,8 @@ function sync(st) {
   showVersion(st);
   const now = performance.now() / 1000;
   const seen = new Set();
-  for (const p of st.projects) { seen.add(p.id); if (!rooms.has(p.id)) rooms.set(p.id, newRoom(p)); const r = rooms.get(p.id); r.name = p.name; r.folders = p.folders || [p.id]; }
-  for (const [id, r] of rooms) if (!seen.has(id)) { if (r.plate) r.plate.remove(); rooms.delete(id); }
+  for (const p of st.projects) { seen.add(p.id); if (!rooms.has(p.id)) rooms.set(p.id, newRoom(p)); const r = rooms.get(p.id); r.name = p.name; r.folders = p.folders || [p.id]; r.stats = p.stats || {}; }
+  for (const [id, r] of rooms) if (!seen.has(id)) { if (r.plate) r.plate.remove(); if (r.stats_el) r.stats_el.remove(); rooms.delete(id); }
 
   const ids = new Set();
   for (const a of st.agents) {
@@ -836,6 +843,38 @@ function frame() {
 // ───────────────────────── tekst bovenop het canvas ─────────────────────────
 const STATUS = { working: 'aan het werk', thinking: 'denkt na', waiting: 'wacht op jou', idle: 'klaar', gone: 'levert in' };
 function setText(n, v) { if (n.textContent !== v) n.textContent = v; }
+// Getallen kort: 1234 → 1,2k; 1234567 → 1,2M.
+function short(n) { return n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : n >= 1e3 ? (n / 1e3).toFixed(1).replace('.', ',') + 'k' : String(n); }
+function statItems(r) {
+  const s = r.stats || {}, info = state.statsInfo || {};
+  const bezig = state.agents.filter((a) => a.project === r.id && (a.status === 'working' || a.status === 'thinking')).length;
+  const tok = s.tokenBron ? short(s.tokens || 0) + (info.budget ? ` · ${Math.round(100 * (s.tokens || 0) / info.budget)}%` : '') : '–';
+  return [
+    ['opdrachten', String(s.opdrachten || 0), 'Opdrachten', 'Nieuwe opdrachten die je vandaag in dit project gaf.'],
+    ['jobs', `${s.klaar || 0}/${s.jobs || 0}`, 'Jobs klaar', 'Collega\'s die vandaag klaar zijn, van het aantal dat een lead inzette.'],
+    ['bezig', String(bezig), 'Nu bezig', 'Agents die op dit moment werken of nadenken.'],
+    ['wijzigingen', String(s.wijzigingen || 0), 'Wijzigingen', 'Keren dat vandaag code of documentatie is aangepast of geschreven.'],
+    ['tests', String(s.tests || 0), 'Tests', 'Testrondes die vandaag zijn gedraaid.'],
+    ['tokens', tok, 'Tokens', s.tokenBron ? `Tokens die de agents hier vandaag gebruikten (invoer + uitvoer, zonder cache-lezen).${info.budget ? ` Percentage van je dagbudget van ${short(info.budget)}.` : ''}` : 'Nog onbekend: tokens komen pas binnen met de nieuwste plugin (/plugin → Marketplaces → agent-studio → Update).'],
+  ];
+}
+function placeStats(r) {
+  const show = r.active && r.h >= 64 && r.w > 60;
+  if (!show) { if (r.stats_el) r.stats_el.style.display = 'none'; return; }
+  if (!r.stats_el) { r.stats_el = document.createElement('div'); r.stats_el.className = 'wallstats'; ui.appendChild(r.stats_el); r.statVals = {}; }
+  const el = r.stats_el, plateW = r.plate ? r.plate.offsetWidth : 0;
+  const room = Math.round(r.w - 4) * S - plateW * 2 - 24, fit = Math.max(0, Math.min(6, Math.floor(room / 72)));
+  const items = statItems(r).slice(0, fit);
+  el.style.display = items.length ? '' : 'none';
+  if (el.children.length !== items.length) { el.textContent = ''; for (let i = 0; i < items.length; i++) { const d = document.createElement('div'); d.append(document.createElement('b'), document.createElement('small')); el.append(d); } }
+  items.forEach(([key, val, lbl, tip], i) => {
+    const d = el.children[i];
+    if (r.statVals[key] !== undefined && r.statVals[key] !== val) { d.classList.remove('flash'); void d.offsetWidth; d.classList.add('flash'); }
+    r.statVals[key] = val;
+    setText(d.firstChild, val); setText(d.lastChild, lbl); d.title = tip;
+  });
+  el.style.left = Math.round((r.x + r.w / 2) * S) + 'px'; el.style.top = Math.round(r.y + 3) * S + 'px';
+}
 function placeDom(t) {
   for (const r of rooms.values()) {
     if (r.x === null) continue;
@@ -856,6 +895,7 @@ function placeDom(t) {
     r.plate.style.left = Math.round(r.x + 2) * S + 'px'; r.plate.style.top = Math.round(r.y + 2) * S + 'px';
     r.plate.style.maxWidth = Math.max(0, Math.round(r.w - 4) * S) + 'px';
     r.plate.style.display = r.w > 14 ? '' : 'none';
+    placeStats(r);
   }
   for (const w of workers.values()) {
     if (!w.pos) continue;
