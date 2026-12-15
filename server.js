@@ -89,6 +89,36 @@ const ROLES = {
   'claude-code-guide': 'Documentalist', 'web-fetch': 'Researcher', 'statusline-setup': 'Inrichter',
 };
 
+// Een collega van het standaardtype heet geen 'Allrounder' als zijn klus laat zien wat hij is.
+// Volgorde telt: de eerste rol waarvan een trefwoord in de opdracht staat, wint.
+const ROLE_RULES = [
+  ['Tester', /\b(test(s|en|er|ing)?|qa|regressie|e2e|playwright|jest|vitest|pytest|verifi(eer|y|catie)|valideer|validate)\b/i],
+  ['Reviewer', /\b(review(en|t)?|beoordeel|nakijken|audit|code ?check|kijk .* na)\b/i],
+  ['Bugfixer', /\b(bug(s)?|crash(es|t)?|fix(en|t)?|repareer|herstel|debug(gen)?|fout(en|melding)?|error(s)?|kapot|broken)\b/i],
+  ['Onderzoeker', /\b(onderzo(ek|eken|ekt)|research|uitzoeken|zoek uit|investigat\w*|analy[sz]\w*|verken\w*|explore|diagnos\w*|find out|waarom)\b/i],
+  ['UI-bouwer', /\b(ui|ux|css|layout|scherm(en)?|knop(pen)?|button(s)?|interface|frontend|weergave|menu|hud|lobby|dashboard|styling|pagina)\b/i],
+  ['Artiest', /\b(textures?|sprites?|modell?(en)?|animati\w*|afbeelding\w*|art|audio|geluid(en)?|voices?|stemmen|metahuman|shader\w*|graphics)\b/i],
+  ['Schrijver', /\b(docs?|documentatie|readme|rapport|handleiding|vertaal\w*|translat\w*|changelog|copy|teksten)\b/i],
+  ['Bouwmeester', /\b(build|bouwproces|docker|deploy\w*|release|ci|pipeline|installer|packag\w*|repack|compose)\b/i],
+  ['Datakenner', /\b(data|database|sql|query|csv|schema|migrati\w*|excel)\b/i],
+  ['Architect', /\b(plan(nen)?|ontwerp|architect\w*|spec(ificatie)?|structuur|refactor\w*)\b/i],
+  ['Ontwikkelaar', /\b(implementeer|bouw|maak|schrijf|voeg .* toe|add|implement|create|build out|feature|logica|logic|netcode|multiplayer)\b/i],
+];
+function roleFor(a) {
+  if (!a.sub) return 'Lead developer';
+  if (a.roleAi) return a.roleAi;
+  const fixed = ROLES[a.agentType];
+  if (fixed && fixed !== 'Allrounder') return fixed;
+  if (a.agentType && !fixed && !/^(general-purpose|claude|fork)$/.test(a.agentType)) return a.agentType; // eigen agenttype: zijn eigen naam
+  const text = [a.task, a.prompt].filter(Boolean).join(' ');
+  for (const [role, re] of ROLE_RULES) if (re.test(text)) return role;
+  const done = (a.recent || []).join(' ');
+  if (/Draait tests/.test(done)) return 'Tester';
+  if (/Bewerkt|Schrijft/.test(done)) return 'Ontwikkelaar';
+  if (/Leest|Zoekt/.test(done)) return 'Onderzoeker';
+  return 'Allrounder';
+}
+
 // ── Statistieken per kamer per dag, voor het scorebord aan de muur. Alleen wat het dashboard echt ziet. ──
 const STATS_FILE = path.join(path.dirname(DATA), 'stats.json');
 let stats = {};
@@ -801,6 +831,7 @@ function snapshot() {
       projectName: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
       short: rest.doing && (rest.status === 'working' || rest.status === 'thinking') && Date.now() - rest.doingAt < 60000 ? rest.doing : label(rest),
       tech: rest.tech || '',
+      role: roleFor(rest),
       goal: rest.mission || goalOf(rest),
       deskLabel: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
     })),
@@ -824,11 +855,13 @@ const SUMMARY_PROMPT = `Je beschrijft voor een opdrachtgever wat AI-agents in ee
 Geef per agent twee korte Nederlandse omschrijvingen:
 - "opdracht": waarvoor de agent is ingezet en welk resultaat hij moet opleveren. Een functionele zin van 2 tot 6 woorden die begint met een werkwoord in de derde persoon, zoals "Ontwikkelt de pokerlogica" of "Onderzoekt visuele problemen". Deze blijft stabiel: staat er al een vorige opdracht en is de opdrachtcontext niet wezenlijk veranderd, geef dan exact die terug.
 - "nu": waar de agent op dit moment mee bezig is om dat doel te bereiken, 2 tot 6 woorden, zoals "Implementeert de inzetregels" of "Test uitzonderingen bij all-ins".
+- "rol": één woord uit deze lijst dat het best past bij wat de agent doet: Tester, Reviewer, Bugfixer, Onderzoeker, UI-bouwer, Artiest, Schrijver, Bouwmeester, Datakenner, Architect, Ontwikkelaar, Allrounder. Voor een lead: "Lead developer".
 Regels: noem nooit bestandsnamen, paden, commando's, functienamen of tools. Vertaal technische handelingen naar hun functionele betekenis. Baseer je alleen op de gegeven context en verzin geen verantwoordelijkheden; is de context mager, kies dan een voorzichtige maar inhoudelijke omschrijving op basis van wat er wel staat. Maak de omschrijvingen van collega's in hetzelfde team onderscheidend.`;
 const SUMMARY_SCHEMA = {
   type: 'object', additionalProperties: false, required: ['agents'],
-  properties: { agents: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'opdracht', 'nu'],
-    properties: { id: { type: 'string' }, opdracht: { type: 'string' }, nu: { type: 'string' } } } } },
+  properties: { agents: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'opdracht', 'nu', 'rol'],
+    properties: { id: { type: 'string' }, opdracht: { type: 'string' }, nu: { type: 'string' },
+      rol: { type: 'string', enum: ['Lead developer', 'Tester', 'Reviewer', 'Bugfixer', 'Onderzoeker', 'UI-bouwer', 'Artiest', 'Schrijver', 'Bouwmeester', 'Datakenner', 'Architect', 'Ontwikkelaar', 'Allrounder'] } } } } },
 };
 let summarizing = false;
 async function summarize() {
@@ -867,6 +900,7 @@ async function summarize() {
       if (!a) continue;
       if (r.opdracht) a.mission = clip(r.opdracht, 60);
       if (r.nu) { a.doing = clip(r.nu, 60); a.doingAt = Date.now(); }
+      if (a.sub && r.rol && r.rol !== 'Allrounder' && r.rol !== 'Lead developer') a.roleAi = r.rol;
     }
     broadcast();
   } catch (e) {
