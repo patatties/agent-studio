@@ -89,6 +89,50 @@ const ROLES = {
   'claude-code-guide': 'Documentalist', 'web-fetch': 'Researcher', 'statusline-setup': 'Inrichter',
 };
 
+// ── Statistieken per kamer per dag, voor het scorebord aan de muur. Alleen wat het dashboard echt ziet. ──
+const STATS_FILE = path.join(path.dirname(DATA), 'stats.json');
+let stats = {};
+try { stats = JSON.parse(fs.readFileSync(STATS_FILE, 'utf8')) || {}; } catch { /* eerste start */ }
+const TZ = process.env.AGENT_STUDIO_TZ || process.env.TZ || 'Europe/Amsterdam';
+function today() {
+  try { return new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(new Date()); } catch { return new Date().toISOString().slice(0, 10); }
+}
+let statsTimer = null;
+function saveStats() {
+  clearTimeout(statsTimer);
+  statsTimer = setTimeout(() => {
+    const keep = Object.keys(stats).sort().slice(-14);
+    for (const d of Object.keys(stats)) if (!keep.includes(d)) delete stats[d];
+    try { fs.mkdirSync(path.dirname(STATS_FILE), { recursive: true }); fs.writeFileSync(STATS_FILE, JSON.stringify(stats)); } catch (e) { console.error('Stats opslaan:', e.message); }
+  }, 2000);
+}
+function statRoom(a) { return roomKey(projects.get(a.project)) || a.project; }
+function bump(room, key, n = 1) {
+  if (!room || !n) return;
+  const d = today(), day = stats[d] || (stats[d] = {}), r = day[room] || (day[room] = {});
+  r[key] = (r[key] || 0) + n;
+  saveStats();
+}
+// Tokens uit de meegestuurde transcriptregels, per bericht-id; een bericht dat groeit telt alleen het verschil.
+const msgTokens = new Map();
+function countTokens(a, lines) {
+  if (!Array.isArray(lines)) return;
+  const room = statRoom(a);
+  for (const l of lines) {
+    if (!l.includes('"usage"')) continue;
+    let row; try { row = JSON.parse(l); } catch { continue; }
+    const m = row && row.type === 'assistant' && row.message, u = m && m.usage;
+    if (!u || !m.id) continue;
+    const total = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.output_tokens || 0);
+    const before = msgTokens.get(m.id) || 0;
+    if (total > before) { bump(room, 'tokens', total - before); msgTokens.set(m.id, total); }
+    if (msgTokens.size > 20000) msgTokens.delete(msgTokens.keys().next().value);
+  }
+  const d = today(), day = stats[d] || (stats[d] = {}), r = day[room] || (day[room] = {});
+  if (!r.tokenBron) { r.tokenBron = 1; saveStats(); }
+}
+function jobDone(o) { if (o.sub && !o.counted) { o.counted = true; bump(statRoom(o), 'klaar'); } }
+
 function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 function clip(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
 // Maakt van ruwe prompt- of modeltekst een korte, leesbare zin: geen XML-omhulsels, codeblokken of opmaak.
@@ -534,6 +578,7 @@ function onEvent(body) {
   const a = getAgent(h, named || body.repo || knownRoot(h) || (typeof rawRoot === 'string' ? rawRoot.replace(/\\/g, '/').replace(/\/$/, '') : ''));
   if (!named && a.cwd) { const fromCwd = projectFromPaths([a.cwd]); if (fromCwd && lift(fromCwd) !== a.project) { const proj = touchProject(fromCwd); a.project = proj.id; a.projectName = proj.name; } }
   a.hookV = Number(body.v) || 1;
+  if (body.v >= 2) countTokens(a, body.transcript);
   if (body.v >= 2 && Array.isArray(body.dirs) && body.dirs[0] && !a.sub) a.cwdIsRepo = (body.dirs[0].names || []).includes('.git');
   const desk = deskProject(a, h);
   if (desk) a.desk = desk;
@@ -554,7 +599,7 @@ function onEvent(body) {
       if (!a.thought) think(a, 'idle', 'Ik ben binnen. Even kijken wat er vandaag ligt.', '');
       break;
     case 'UserPromptSubmit':
-      if (!isSystemPrompt(h.prompt)) { a.task = promptTitle(h.prompt); a.taskSrc = 'prompt'; a.prompt = clip(tidy(h.prompt), 800); a.mission = ''; wantSummary(a); }
+      if (!isSystemPrompt(h.prompt)) { bump(statRoom(a), 'opdrachten'); a.task = promptTitle(h.prompt); a.taskSrc = 'prompt'; a.prompt = clip(tidy(h.prompt), 800); a.mission = ''; wantSummary(a); }
       a.label = 'Denkt na';
       think(a, 'thinking', `Nieuwe opdracht: “${clip(tidy(h.prompt), 260)}” Even bedenken hoe ik dit aanpak.`, '');
       break;
@@ -568,6 +613,12 @@ function onEvent(body) {
       }
       const waiting = h.tool_name === 'AskUserQuestion' || h.tool_name === 'ExitPlanMode';
       a.tech = toolLabel(h.tool_name, h.tool_input, a);
+      {
+        const tn = h.tool_name, room = statRoom(a);
+        if (tn === 'Agent' || tn === 'Task') bump(room, 'jobs');
+        if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tn)) bump(room, 'wijzigingen');
+        if (tn === 'Bash' && /\b(test|tests|jest|vitest|pytest|mocha|playwright|spec)\b/i.test(String((h.tool_input || {}).command || ''))) bump(room, 'tests');
+      }
       a.label = workLabel(h.tool_name, h.tool_input, a);
       a.recent = (a.recent || []).concat(a.tech).slice(-8);
       if (mind) a.lastMind = clip(mind, 300);
@@ -587,7 +638,7 @@ function onEvent(body) {
       break;
     case 'Stop':
       // Klaar met de beurt: collega's die al even niets doen, zijn dan ook klaar (oude plugins melden dat niet altijd).
-      if (!a.sub) for (const o of agents.values()) if (o.parent === a.id && o.status !== 'gone' && Date.now() - o.lastSeen > 15000) { o.status = 'gone'; o.goneAt = Date.now(); }
+      if (!a.sub) for (const o of agents.values()) if (o.parent === a.id && o.status !== 'gone' && Date.now() - o.lastSeen > 15000) { o.status = 'gone'; o.goneAt = Date.now(); jobDone(o); }
       think(a, 'idle', `Klaar. ${clip(tidy(h.last_assistant_message) || mind || 'Ik wacht op de volgende opdracht.', 380)}`, '');
       break;
     case 'SubagentStart': {
@@ -604,6 +655,7 @@ function onEvent(body) {
       break;
     }
     case 'SubagentStop':
+      jobDone(a);
       think(a, 'gone', `Klaar, ik lever in. ${clip(tidy(h.last_assistant_message) || mind, 300)}`, '');
       a.goneAt = Date.now();
       break;
@@ -729,6 +781,8 @@ function rooms() {
     if (!r) out.set(key, { id: key, name: p.alias || displayName(p.name), lastActive: p.lastActive, folders: [p.id] });
     else { r.lastActive = Math.max(r.lastActive, p.lastActive); r.folders.push(p.id); }
   }
+  const day = stats[today()] || {};
+  for (const r of out.values()) r.stats = day[r.id] || {};
   return [...out.values()];
 }
 function membersOf(key) { return [...projects.values()].filter((p) => roomKey(p) === key); }
@@ -738,6 +792,7 @@ function snapshot() {
     now: Date.now(), version: VERSION,
     build: { sha: (process.env.AGENT_STUDIO_SHA || '').slice(0, 7), pr: process.env.AGENT_STUDIO_PR || '', time: process.env.AGENT_STUDIO_BUILT || '' },
     projects: rooms(),
+    statsInfo: { day: today(), budget: Number(process.env.AGENT_STUDIO_TOKEN_BUDGET) || 0, samenvatter: ((stats[today()] || {})._samenvatter || {}).tokens || 0 },
     messages: messages.slice(-100),
     tasks: [...tasks.values()].sort((x, y) => y.updated - x.updated).slice(0, 300).map((t) => ({ ...t, projectName: displayName(t.projectName) })),
     agents: [...agents.values()].map(({ pending, ...rest }) => ({
@@ -803,6 +858,7 @@ async function summarize() {
       system: SUMMARY_PROMPT,
       messages: [{ role: 'user', content: JSON.stringify(ctx) }],
     });
+    if (res.usage) bump('_samenvatter', 'tokens', (res.usage.input_tokens || 0) + (res.usage.output_tokens || 0));
     if (res.stop_reason === 'refusal') return;
     const text = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
     const out = JSON.parse(text);

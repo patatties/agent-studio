@@ -18,6 +18,8 @@ services:
       # Optioneel: met een Anthropic API-sleutel vat Claude per agent de opdracht en het actuele werk samen in projecttaal.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       AGENT_STUDIO_MODEL: ${AGENT_STUDIO_MODEL:-claude-opus-5-5}
+      # Optioneel: een dagbudget in tokens; het scorebord toont dan ook het percentage.
+      AGENT_STUDIO_TOKEN_BUDGET: ${AGENT_STUDIO_TOKEN_BUDGET:-}
     volumes:
       - studio-data:/data
     healthcheck:
