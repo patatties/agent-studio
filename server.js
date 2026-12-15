@@ -257,15 +257,17 @@ const NARRATION = /^\s*(i'm|i am|i'll|i will|i've|let me|now i|ok(ay)?,? (so|now
 const badGoal = (a) => !a.task || REPORT.test(a.task) || (!a.taskSrc && NARRATION.test(a.task));
 
 // Maakt van een opdracht een kort doel van een paar woorden: zonder beleefdheden, aanloop of bijzin.
-const FILLER = /^(hoi|hey|hi|hallo|ok(é|ay)?|top|prima|mooi|goed|graag|please|pls|alsjeblieft|nu|now|also|ook|en|and|so|dus|kun je( even| nog)?|kan je( even| nog)?|kunnen we|kun jij|could you|can you|would you|will you|i want you to|i'd like you to|i want to|i need you to|ik wil( graag)?( dat je)?|wil je( even)?|zou je( even)?|je moet|we moeten|let'?s|laten we|go ahead and|ga|even)\b[\s,:!.-]*/i;
+const FILLER = /^(hoi|hey|hi|hallo|ok(é|ay)?|top|prima|mooi|goed|graag|please|pls|alsjeblieft|nu|now|also|ook|en|and|so|dus|kun je( even| nog)?|kan je( even| nog)?|kunnen we|kun jij|could you|can you|would you|will you|i want you to|i'd like you to|i want to|i need you to|ik wil( graag)?( dat( je)?)?|wil je( even)?|zou je( even)?|je moet|we moeten|let'?s|laten we|go ahead and|ga|even)\b[\s,:!.-]*/i;
 function shortGoal(t) {
   t = tidy(String(t || '')).replace(/^["“'‘]+|["”'’]+$/g, '').trim();
   const strip = (x) => { for (let n = 0; n < 5 && FILLER.test(x); n++) x = x.replace(FILLER, ''); return x.replace(/^(de|het|een|the|a|an)\s+/i, ''); };
   const sentences = t.split(/(?<=[.!?])\s/).map((x) => strip(x.replace(/[.!?]+$/, '')).trim()).filter(Boolean);
   t = sentences.find((x) => x.split(/\s+/).length >= 3) || sentences[0] || '';
-  const parts = t.split(/\s*(?:[,;:–—(]|\s-\s|\s(?:zodat|omdat|want|maar|so that|because|but|which|when|wanneer|if|waarbij|en dan|and then)\s)\s*/i);
+  const parts = t.split(/\s*(?:[,;:–—(]|\s-\s|\s(?:zodat|omdat|want|maar|als|zodra|so that|because|but|which|when|wanneer|if|waarbij|en dan|and then)\s)\s*/i);
   if (parts[0] && parts[0].split(/\s+/).length >= 3) t = parts[0];
   t = t.trim();
+  // Te lang voor de ballon? Laat een bijzaak aan het eind weg ("... voor nieuwe spelers"), de kern blijft staan.
+  if (t.length > 40) { const m = t.match(/^((?:\S+\s+){2,}?\S+?)\s+(voor|for|bij|met|with|tijdens|during|zonder|without|zodat)\s.+$/i); if (m && m[1].length >= 16) t = m[1]; }
   if (t.length > 64) t = t.slice(0, 64).replace(/\s+\S*$/, '') + '…';
   return t ? t[0].toUpperCase() + t.slice(1) : '';
 }
@@ -274,8 +276,10 @@ function goalOf(a) {
   if (!badGoal(a)) return shortGoal(a.task);
   const parent = a.sub ? agents.get(a.parent) : null;
   if (parent && !badGoal(parent)) return shortGoal(`Helpt ${parent.name}: ${shortGoal(parent.task)}`);
-  if (parent) return `Helpt ${parent.name}`;
-  return `Werkt aan ${displayName(a.projectName)}`;
+  // Geen opdracht bekend. Een oude plugin (v1-v3) kan hem na een herstart niet terughalen: zeg dat eerlijk.
+  const old = ((parent || a).hookV || 1) < 4;
+  if (parent) return old ? `Helpt ${parent.name} · klus onbekend` : `Helpt ${parent.name}`;
+  return old ? 'Opdracht onbekend · werk de plugin bij' : `Werkt aan ${displayName(a.projectName)}`;
 }
 
 function firstLine(s) { return String(s || '').split('\n').map((l) => l.trim()).find(Boolean) || ''; }
@@ -711,7 +715,7 @@ function onEvent(body) {
       think(a, 'waiting', `Ik kan niet verder zonder jou: ${clip(tidy(h.message), 220)}`, '');
       break;
     case 'PreCompact':
-      a.label = 'Ruimt geheugen op';
+      a.label = 'Vat het werk tot nu toe samen';
       think(a, 'thinking', 'Mijn hoofd zit vol. Ik vat even samen wat ik tot nu toe weet.', '');
       break;
     case 'Stop':
@@ -739,6 +743,7 @@ function onEvent(body) {
       break;
   }
   fillGoal(a, body, mind);
+  saveAgents();
   try { taskEvent(a, h, ev); } catch (e) { console.error('Takenbord:', e.message); }
   if (body.v >= 3) {
     const inbox = takeMessages(a, ev);
@@ -790,7 +795,43 @@ function base(p) { return String(p || '').split(/[\\/]/).filter(Boolean).pop() |
 function words(t, n) { t = tidy(String(t || '')).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; }
 // Wat iemand doet in de taal van een projectleider: geen bestandsnamen, paden of commando's.
 // De technische versie (toolLabel) staat in het detailpaneel.
+// Waar gaat het over? Eén of twee gewone woorden uit de bestandsnaam, map of zoekterm: "stemmen", "checkout flow".
+const GENERIC = /^(index|main|app|apps|src|source|lib|libs|util|utils|helpers?|common|core|shared|misc|types?|init|__init__|mod|mods|module|modules|test|tests|spec|specs|__tests__|scripts?|tmp|temp|data|assets|public|dist|build|out|bin|obj|js|ts|py|cs|cpp|h|md|json|txt|readme|claude|default|new|old|v\d+|\d+|the|a|an|and|of|for|in|to|vt|x|file|files|code)$/i;
+function splitWords(s) {
+  return String(s || '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_\-.]+/g, ' ').toLowerCase().split(/\s+/).filter((w) => w.length > 1 && !GENERIC.test(w));
+}
+function topicOf(tool, i, cwd) {
+  i = i || {};
+  // Alleen het deel binnen het project telt: de projectmap zelf is geen onderwerp.
+  let f = String(i.file_path || i.notebook_path || i.path || '').replace(/\\/g, '/');
+  const c = String(cwd || '').replace(/\\/g, '/').replace(/\/$/, '');
+  if (c && f.toLowerCase().startsWith(c.toLowerCase() + '/')) f = f.slice(c.length + 1);
+  else if (f.includes('/')) f = f.split('/').slice(-2).join('/');
+  let w = [];
+  if (tool === 'Grep' && i.pattern && /^[\w\s|-]{3,40}$/.test(i.pattern)) w = splitWords(i.pattern.split('|')[0]);
+  else if (tool === 'Glob' && i.pattern) w = splitWords(String(i.pattern).replace(/\*+|\{.*?\}|\.\w+$/g, ' ').split('/').pop());
+  if (!w.length && f) {
+    const parts = f.split('/').filter(Boolean);
+    for (let k = parts.length - 1; k >= Math.max(0, parts.length - 3) && !w.length; k--) w = splitWords(parts[k].replace(/\.[^.]+$/, ''));
+  }
+  return w.slice(0, 2).join(' ').slice(0, 24);
+}
 function workLabel(tool, i, a) {
+  const base0 = workLabel0(tool, i, a), topic = topicOf(tool, i, a && a.cwd);
+  if (!topic) return base0;
+  switch (base0) {
+    case 'Bestudeert de code': return `Bestudeert de code van ${topic}`;
+    case 'Bestudeert de tests': return `Bestudeert de tests van ${topic}`;
+    case 'Zoekt uit hoe het nu werkt': return `Zoekt uit hoe ${topic} werkt`;
+    case 'Voert wijzigingen door': return `Past ${topic} aan`;
+    case 'Past de tests aan': return `Past de tests van ${topic} aan`;
+    case 'Bouwt een nieuw onderdeel': return `Bouwt ${topic}`;
+    case 'Schrijft nieuwe tests': return `Schrijft tests voor ${topic}`;
+    case 'Werkt documentatie bij': return `Werkt de uitleg over ${topic} bij`;
+  }
+  return base0;
+}
+function workLabel0(tool, i, a) {
   i = i || {};
   const f = String(i.file_path || i.notebook_path || '');
   const img = /\.(png|jpe?g|gif|webp|bmp|tga|dds)$/i.test(f);
@@ -820,7 +861,7 @@ function workLabel(tool, i, a) {
       if (/\b(git\s+(log|diff|status|show)|grep|rg|find|ls|cat|head|tail)\b/.test(c)) return 'Zoekt uit hoe het nu werkt';
       if (/\b(npm|pip|yarn|pnpm)\s+(i|install|add)\b/.test(c)) return 'Installeert benodigdheden';
       if (/\b(docker|compose|kubectl|ssh|scp)\b/.test(c)) return 'Werkt aan de server';
-      return 'Voert een controle uit';
+      return i.description ? words(i.description, 44) : 'Voert een controle uit';
     }
   }
   if (tool && tool.startsWith('mcp__')) return 'Raadpleegt een gekoppelde dienst';
@@ -1011,8 +1052,43 @@ setInterval(() => {
     const stale = a.status === 'gone' ? now - a.goneAt > 4000 : now - a.lastSeen > (a.sub ? 10 * 60 * 1000 : 3 * 3600 * 1000);
     if (stale) { agents.delete(k); dirty = true; }
   }
-  if (dirty) broadcast();
+  if (dirty) { broadcast(); saveAgents(); }
 }, 1000).unref();
+
+// ── Agents bewaren: een update of herstart van het dashboard mag niemand zijn opdracht laten vergeten. ──
+const AGENTS_FILE = path.join(path.dirname(DATA), 'agents.json');
+let agentTimer = null;
+function agentsJson() {
+  return JSON.stringify({
+    saved: Date.now(),
+    agents: [...agents.values()].filter((a) => a.status !== 'gone').map(({ tokLog, ...a }) => ({ ...a, history: (a.history || []).slice(-20) })),
+    jobs: [...jobSeen], finished: [...jobFinished],
+    msgTokens: [...msgTokens].slice(-3000),
+  });
+}
+function saveAgents(now) {
+  clearTimeout(agentTimer);
+  const write = () => {
+    try { fs.mkdirSync(path.dirname(AGENTS_FILE), { recursive: true }); fs.writeFileSync(AGENTS_FILE + '.tmp', agentsJson()); fs.renameSync(AGENTS_FILE + '.tmp', AGENTS_FILE); }
+    catch (e) { console.error('Agents bewaren mislukt:', e.message); }
+  };
+  if (now) write(); else agentTimer = setTimeout(write, 2000);
+}
+try {
+  const saved = JSON.parse(fs.readFileSync(AGENTS_FILE, 'utf8'));
+  const now = Date.now();
+  for (const a of saved.agents || []) {
+    if (!a || !a.id || now - a.lastSeen > (a.sub ? 10 * 60 * 1000 : 3 * 3600 * 1000)) continue;
+    a.pending = Array.isArray(a.pending) ? a.pending : [];
+    a.history = Array.isArray(a.history) ? a.history : [];
+    agents.set(a.id, a);
+  }
+  for (const id of saved.jobs || []) jobSeen.add(id);
+  for (const id of saved.finished || []) jobFinished.add(id);
+  for (const [k, v] of saved.msgTokens || []) msgTokens.set(k, v);
+  if (agents.size) console.log(`${agents.size} agents teruggezet van de vorige keer.`);
+} catch { /* eerste start */ }
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { saveAgents(true); process.exit(0); });
 // De burn zakt ook als er niets gebeurt: ververs elke 15 seconden zolang er recent tokens waren.
 setInterval(() => { for (const log of roomBurn.values()) if (burnOf(log)) return broadcast(); }, 15000).unref();
 
