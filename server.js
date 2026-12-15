@@ -123,6 +123,11 @@ function roleFor(a) {
 const STATS_FILE = path.join(path.dirname(DATA), 'stats.json');
 let stats = {};
 try { stats = JSON.parse(fs.readFileSync(STATS_FILE, 'utf8')) || {}; } catch { /* eerste start */ }
+// Eerdere versies telden testrondes en afgeronde jobs te ruim: die cijfers zetten we eenmalig recht.
+if (!stats._v) {
+  for (const [d, day] of Object.entries(stats)) if (d !== '_v') for (const r of Object.values(day)) { delete r.tests; if ((r.klaar || 0) > (r.jobs || 0)) r.klaar = r.jobs || 0; }
+  stats._v = 2;
+}
 const TZ = process.env.AGENT_STUDIO_TZ || process.env.TZ || 'Europe/Amsterdam';
 function today() {
   try { return new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(new Date()); } catch { return new Date().toISOString().slice(0, 10); }
@@ -177,7 +182,12 @@ function burnOf(log) {
   while (log.length && log[0][0] < from) log.shift();
   return Math.round(log.reduce((s, [, n]) => s + n, 0) / (BURN_WINDOW / 60000));
 }
-function jobDone(o) { if (o.sub && !o.counted) { o.counted = true; bump(statRoom(o), 'klaar'); } }
+// Elke collega telt één keer als job en één keer als klaar, ook als hij verdwijnt en terugkomt.
+// Alleen echte testrunners tellen, niet elk commando met 'test' in een map- of bestandsnaam.
+const TEST_RUN = /(^|[;&|]\s*|\s)((npm|pnpm|yarn|bun)\s+(run\s+)?test\b|npx\s+(jest|vitest|playwright\s+test|mocha)\b|(jest|vitest|pytest|mocha)(\s|$)|python3?\s+-m\s+(pytest|unittest)\b|go\s+test\b|cargo\s+test\b|dotnet\s+test\b|node\s+--test\b|playwright\s+test\b)/;
+const jobSeen = new Set(), jobFinished = new Set();
+function jobStart(o) { if (o.sub && !jobSeen.has(o.id)) { jobSeen.add(o.id); bump(statRoom(o), 'jobs'); } }
+function jobDone(o) { if (o.sub && !jobFinished.has(o.id)) { jobFinished.add(o.id); jobStart(o); bump(statRoom(o), 'klaar'); } }
 
 function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 function clip(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
@@ -624,6 +634,7 @@ function onEvent(body) {
   const a = getAgent(h, named || body.repo || knownRoot(h) || (typeof rawRoot === 'string' ? rawRoot.replace(/\\/g, '/').replace(/\/$/, '') : ''));
   if (!named && a.cwd) { const fromCwd = projectFromPaths([a.cwd]); if (fromCwd && lift(fromCwd) !== a.project) { const proj = touchProject(fromCwd); a.project = proj.id; a.projectName = proj.name; } }
   a.hookV = Number(body.v) || 1;
+  jobStart(a);
   if (body.v >= 2) countTokens(a, body.transcript);
   if (body.v >= 2 && Array.isArray(body.dirs) && body.dirs[0] && !a.sub) a.cwdIsRepo = (body.dirs[0].names || []).includes('.git');
   const desk = deskProject(a, h);
@@ -661,9 +672,8 @@ function onEvent(body) {
       a.tech = toolLabel(h.tool_name, h.tool_input, a);
       {
         const tn = h.tool_name, room = statRoom(a);
-        if (tn === 'Agent' || tn === 'Task') bump(room, 'jobs');
         if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tn)) bump(room, 'wijzigingen');
-        if (tn === 'Bash' && /\b(test|tests|jest|vitest|pytest|mocha|playwright|spec)\b/i.test(String((h.tool_input || {}).command || ''))) bump(room, 'tests');
+        if (tn === 'Bash' && TEST_RUN.test(String((h.tool_input || {}).command || ''))) bump(room, 'tests');
       }
       a.label = workLabel(h.tool_name, h.tool_input, a);
       a.recent = (a.recent || []).concat(a.tech).slice(-8);
@@ -743,7 +753,7 @@ function workLabel(tool, i, a) {
     case 'Skill': case 'ToolSearch': return 'Bereidt de aanpak voor';
     case 'Bash': {
       const c = String(i.command || '');
-      if (/\b(test|tests|jest|vitest|pytest|mocha|playwright|spec)\b/i.test(c)) return 'Test de wijzigingen';
+      if (TEST_RUN.test(c)) return 'Test de wijzigingen';
       if (/\b(build|tsc|webpack|vite|compile|make|cargo|dotnet|gradle|msbuild)\b/i.test(c)) return 'Bouwt het project';
       if (/\bgit\s+(commit|push)\b/.test(c)) return 'Legt het werk vast';
       if (/\bgh\s+(pr|api\b.*pulls)/.test(c)) return 'Regelt de oplevering';
