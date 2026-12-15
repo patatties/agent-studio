@@ -154,6 +154,65 @@
   #quota .hint { margin-top: 5px; font-size: 10px; color: #9d97bd; }
   #quota .hint code { font: 10px var(--mono); color: var(--gold); }
   #quota.old .ring, #quota.old .bar { opacity: .5; }
+  /* ── Uitleg, logboek, weekoverzicht, hover-kaartje, mijlpalen, verbinding ── */
+  #summary b.jump { cursor: pointer; pointer-events: auto; text-decoration: underline dotted; }
+  #summary b.jump:hover { color: #fff; }
+  #bar .btn.icon { padding: 5px 8px; }
+  #bar .btn.on { background: #4d4573; color: var(--gold); }
+  kbd { font: 10px var(--mono); background: #3a3358; color: var(--paper); padding: 0 4px; border-bottom: 2px solid #0e0b1a; }
+  .help-grid { display: grid; grid-template-columns: 34px 1fr; gap: 10px 12px; align-items: start; margin: 0 0 12px; }
+  .help-grid .ic { width: 34px; height: 24px; display: flex; align-items: center; justify-content: center; font: 16px/1 system-ui; }
+  .help-grid b { color: var(--gold); font-weight: 600; }
+  .help-grid p { margin: 2px 0 0; color: #c9c4e0; }
+  .lamp { display: inline-block; width: 10px; height: 10px; border: 2px solid #0e0b1a; margin-right: 2px; vertical-align: -1px; }
+  .keys { display: flex; flex-wrap: wrap; gap: 6px 16px; color: #c9c4e0; }
+  #log { position: fixed; top: 36px; left: 0; bottom: 0; width: min(340px, 100vw); background: var(--ink); border-right: 3px solid #0e0b1a;
+    transform: translateX(-105%); transition: transform .18s steps(6); z-index: 6; display: flex; flex-direction: column; }
+  #log.open { transform: none; }
+  #log header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 3px solid #0e0b1a; }
+  #log h3 { margin: 0; flex: 1; font-size: 13px; color: var(--gold); }
+  #log-list { overflow: auto; padding: 8px 12px 24px; }
+  .lrow { display: grid; grid-template-columns: 22px 1fr; gap: 2px 6px; padding: 6px 0; border-bottom: 1px solid #2a2445; cursor: default; }
+  .lrow.live { cursor: pointer; }
+  .lrow.live:hover { background: #241e3d; }
+  .lrow .ic { font: 14px/18px system-ui; text-align: center; }
+  .lrow p { margin: 0; font: 13px/1.35 system-ui, sans-serif; color: var(--paper); overflow-wrap: anywhere; }
+  .lrow small { grid-column: 2; font: 10px var(--mono); color: #9d97bd; }
+  #week-body .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .wk { display: grid; grid-template-columns: 140px 1fr 70px; gap: 10px; align-items: end; padding: 6px 0; border-bottom: 1px solid #2a2445; }
+  .wk .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gold); font: 12px var(--mono); }
+  .wk .bars { display: flex; gap: 3px; align-items: flex-end; height: 40px; }
+  .wk .bars i { flex: 1; background: #4b8df8; min-height: 2px; display: block; }
+  .wk .bars i.today { background: var(--gold); }
+  .wk .bars i.zero { background: #2a2445; }
+  .wk .tot { text-align: right; font: 600 14px system-ui; color: #fff; font-variant-numeric: tabular-nums; }
+  .wk-days { display: grid; grid-template-columns: 140px 1fr 70px; gap: 10px; font: 10px var(--mono); color: #9d97bd; margin-top: 4px; }
+  .wk-days div:nth-child(2) { display: flex; justify-content: space-between; }
+  #hover { position: fixed; z-index: 8; pointer-events: none; background: var(--ink); color: var(--paper); border: 3px solid #0e0b1a;
+    box-shadow: 3px 3px 0 rgba(14, 11, 26, .45); padding: 8px 10px; width: 250px; font: 12px/1.4 system-ui, sans-serif; display: none; }
+  #hover h4 { margin: 0 0 4px; font: 600 13px system-ui; color: var(--gold); }
+  #hover dl { display: grid; grid-template-columns: 78px 1fr; gap: 2px 8px; margin: 0; }
+  #hover dt { color: #9d97bd; font: 10px/16px var(--mono); text-transform: uppercase; }
+  #hover dd { margin: 0; overflow-wrap: anywhere; }
+  #hover .hint { margin-top: 6px; font-size: 11px; color: #9d97bd; }
+  #toasts { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; z-index: 9; pointer-events: none; }
+  .toast { background: var(--gold); color: var(--ink); border: 3px solid var(--ink); padding: 6px 12px; font: 600 13px system-ui, sans-serif;
+    box-shadow: 3px 3px 0 rgba(14, 11, 26, .45); animation: toast 4.5s steps(8) forwards; white-space: nowrap; }
+  @keyframes toast { 0% { transform: translateY(20px); opacity: 0; } 8%, 85% { transform: none; opacity: 1; } 100% { transform: translateY(-10px); opacity: 0; } }
+  #offline { position: fixed; left: 50%; top: 46px; transform: translateX(-50%); z-index: 9; background: var(--wait); color: #fff; border: 3px solid #0e0b1a;
+    padding: 6px 14px; font: 600 13px system-ui, sans-serif; display: none; box-shadow: 3px 3px 0 rgba(14, 11, 26, .45); }
+  body.offline #offline { display: block; }
+  body.offline canvas, body.offline #ui { filter: grayscale(1) brightness(.7); }
+  #focusbar { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 5; background: var(--ink); color: var(--paper);
+    border: 3px solid #0e0b1a; padding: 5px 12px; font: 12px var(--mono); display: none; pointer-events: auto; }
+  #focusbar b { color: var(--gold); }
+  body.focus #focusbar { display: block; }
+  .plate button.zoom { color: #9ff3ff; display: none; }
+  .plate:not(.idle):hover button.zoom { display: inline; }
+  @media (prefers-reduced-motion: reduce) {
+    .bubble.pop, .bubble[data-status="waiting"], .wallstats div.flash b, .toast { animation: none !important; }
+    aside, #log { transition: none; }
+  }
 </style>
 </head>
 <body>
@@ -163,13 +222,24 @@
   <h1>Agent Studio</h1>
   <span id="summary"></span>
   <span id="ver"></span>
+  <button class="btn" id="log-btn" title="Logboek: wat er vandaag gebeurde (toets L)">Logboek</button>
+  <button class="btn" id="week-btn" title="Cijfers van de afgelopen 14 dagen (toets S)">Week</button>
+  <button class="btn" id="notify" title="Een melding van je browser als een agent op je wacht (toets M)"></button>
   <button class="btn" id="approve-all" hidden title="Haalt alle agents die klaar zijn van kantoor. Dit doet niets met Claude zelf.">Klaar-agents opruimen</button>
   <button class="btn" id="sound"></button>
   <span id="conn">verbinden…</span>
+  <button class="btn icon" id="help-btn" title="Wat zie ik hier? (toets ?)">?</button>
 </div>
 <div id="board"></div>
 <div id="quota"></div>
 <div class="modal" id="card-modal"><div class="box"><header><h3 id="card-title"></h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="card-body"></div></div></div>
+<div class="modal" id="help-modal"><div class="box"><header><h3>Wat zie ik hier?</h3><button class="btn" data-close>Begrepen</button></header><div class="body" id="help-body"></div></div></div>
+<div class="modal" id="week-modal"><div class="box"><header><h3>Afgelopen 14 dagen</h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="week-body"></div></div></div>
+<div id="log"><header><h3>Logboek</h3><button class="btn" id="log-close">Sluiten</button></header><div id="log-list"></div></div>
+<div id="hover"></div>
+<div id="toasts"></div>
+<div id="offline">Geen verbinding met het dashboard. Ik probeer het opnieuw…</div>
+<div id="focusbar">Alleen <b></b> in beeld · <kbd>Esc</kbd> of klik hier voor alle kamers</div>
 <div class="modal" id="all-modal"><div class="box"><header><h3>Alle taken</h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="all-body"></div></div></div>
 <div id="empty" hidden>
   <p><b>Het is stil op kantoor</b></p>
@@ -482,8 +552,11 @@ function px(x, y, w, h, col) { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); }
 function drawDecor(kind, x, y, lit, seed) {
   if (kind === 0) {                                // raam
     px(x, y, 14, 10, '#3a3352'); px(x + 1, y + 1, 12, 8, '#f1ead8');
-    px(x + 2, y + 2, 10, 6, lit ? '#8fd3ff' : '#1c2350');
-    if (lit) { px(x + 3, y + 3, 4, 1, '#ffffff'); px(x + 4, y + 2, 2, 1, '#ffffff'); px(x + 8, y + 5, 3, 1, '#d8f1ff'); }
+    const sky = lit ? skyNow() : null;           // verlichte kamers kijken naar buiten op de echte klok
+    px(x + 2, y + 2, 10, 6, sky ? sky.top : '#1c2350');
+    if (sky) px(x + 2, y + 6, 10, 2, sky.low);
+    if (sky && sky.kind === 'dag') { px(x + 3, y + 3, 4, 1, '#ffffff'); px(x + 4, y + 2, 2, 1, '#ffffff'); px(x + 8, y + 5, 3, 1, '#d8f1ff'); }
+    else if (sky && sky.kind === 'avond') { px(x + 8, y + 5, 3, 2, '#ffd36b'); px(x + 9, y + 4, 1, 1, '#ffd36b'); }
     else { px(x + 4, y + 3, 1, 1, '#ffe9a8'); px(x + 9, y + 5, 1, 1, '#ffe9a8'); px(x + 8, y + 3, 2, 2, '#f4f1d0'); }
     px(x + 6, y + 2, 1, 6, '#f1ead8'); px(x + 2, y + 4, 10, 1, '#f1ead8');
   } else if (kind === 1) {                         // poster
@@ -548,6 +621,7 @@ function drawRoom(r, t) {
       if (k < 5) drawDecor(k, dx, y + 4, lit, hash(r.seed + i));
     }
     if (b) drawBoard(b);
+    if (r.active && w > 70) drawRoomPlant(x + w - 13, y + h - 4, (r.stats || {}).wijzigingen || 0, t);
   }
 }
 function dimRoom(r) {
@@ -681,6 +755,7 @@ function sync(st) {
       if (a.thought !== w.a.thought) w.popAt = now;
       if (a.status === 'gone' && w.a.status !== 'gone' && workers.has(a.parent)) courier(w, workers.get(a.parent), 'done');
       if (a.status === 'waiting' && w.a.status !== 'waiting') SFX.wait();
+      onStatusChange(w, w.a, a);
     }
     w.a = a;
   }
@@ -688,10 +763,11 @@ function sync(st) {
 
   const n = st.agents.length, busy = st.agents.filter((a) => a.status === 'working' || a.status === 'thinking').length;
   const wait = st.agents.filter((a) => a.status === 'waiting').length, done = st.agents.filter((a) => a.status === 'idle' && !a.sub).length;
-  $('#summary').innerHTML = `${st.projects.length} projecten · ${n} aan tafel · ${busy} bezig` + (wait ? ` · <b>${wait} wacht op jou</b>` : '') + (done ? ` · ${done} klaar` : '');
+  $('#summary').innerHTML = `${st.projects.length} projecten · ${n} aan tafel · ${busy} bezig` + (wait ? ` · <b class="jump" title="Klik om te zien wie er wacht (toets W)">${wait} wacht op jou</b>` : '') + (done ? ` · ${done} klaar` : '');
   $('#approve-all').hidden = !done;
   $('#empty').hidden = n > 0;
   document.title = (wait ? `(${wait}) ` : '') + 'Agent Studio';
+  afterSync(st, wait);
   renderPanel();
 }
 
@@ -707,10 +783,14 @@ function layout(t) {
   for (const r of rooms.values()) r.n = 0;
   for (const w of workers.values()) { const r = rooms.get(w.a.project); if (r) r.n++; }
   const active = [], idle = [];
+  if (focusRoom && !(rooms.get(focusRoom) || {}).n) setFocus(null);
   for (const r of rooms.values()) {
     const was = r.active; r.active = r.n > 0;
     if (r.active && !was) r.activeSince = performance.now();
-    if (r.active) { if (r.lastN !== undefined && r.n > r.lastN && !firstSync) SFX.grow(); r.lastN = r.n; active.push(r); } else { r.lastN = 0; idle.push(r); }
+    if (r.active) { if (r.lastN !== undefined && r.n > r.lastN && !firstSync) SFX.grow(); r.lastN = r.n; }
+    else r.lastN = 0;
+    // Focus: alleen die kamer krijgt de vloer, de rest schuift naar de strook onderin.
+    if (r.active && (!focusRoom || r.id === focusRoom)) active.push(r); else idle.push(r);
   }
   active.sort((a, b) => a.activeSince - b.activeSince || a.name.localeCompare(b.name));
   idle.sort((a, b) => a.name.localeCompare(b.name));
@@ -840,6 +920,7 @@ function drawWorker(w, t) {
   if (st === 'idle' || st === 'gone') bob = Math.floor(t * 4 + w.ph) % 4 === 0 ? -1 : 0;
   ctx.drawImage(devFrame(w.id, poseFor(w, t)), x, y + bob);
   ctx.drawImage(deskFrame(w.id, st === 'working' && Math.floor(t * 3 + w.ph) % 5 ? 'on' : lit ? 'on' : 'dim'), x, y);
+  drawDeskExtras(w, t, x, y);
   ctx.restore();
 }
 function drawMini(w, t) {                         // als er geen plek is voor een tekstballon
@@ -883,7 +964,7 @@ function frame() {
     r.w = Math.max(0, r.w); r.h = Math.max(0, r.h);
     r.lit = clamp(r.lit + (r.active ? 3 : -1.5) * dt, 0, 1);
     r.pulse *= Math.exp(-dt / 2.6);
-    if (fighting && r.active) {                   // vonken waar muren tegen elkaar duwen
+    if (fighting && r.active && !reduceMotion.matches) {                   // vonken waar muren tegen elkaar duwen
       const edges = [[Math.abs(r.vx), r.x, r.y, 0, r.h], [Math.abs(r.vx + r.vw), r.x + r.w, r.y, 0, r.h], [Math.abs(r.vy), r.x, r.y, r.w, 0], [Math.abs(r.vy + r.vh), r.x, r.y + r.h, r.w, 0]];
       for (const [v, ex, ey, ew, eh] of edges) if (v > 9 && Math.random() < Math.min(0.6, v / 40)) {
         const k = Math.random();
@@ -891,7 +972,7 @@ function frame() {
       }
     }
   }
-  for (const r of rooms.values()) if (r.active && r.x !== null) slotsFor(r);
+  for (const r of rooms.values()) if (r.active && r.x !== null && !outOfFocus(r.id)) slotsFor(r);
   for (const [id, w] of workers) {
     if (w.dying && t - w.dying > 0.45) { if (w.bubble) w.bubble.remove(); if (w.tag) w.tag.remove(); if (w.sign) w.sign.remove(); workers.delete(id); if (selected === id) { selected = null; renderPanel(); } continue; }
     if (w.tx === undefined) continue;
@@ -905,12 +986,13 @@ function frame() {
     drawRoom(r, t);
     if (!r.active) { const x = Math.round(r.x + r.w / 2 - UW / 2), y = Math.round(r.y + r.h - 4 - UH); if (r.w > 30) ctx.drawImage(deskFrame(r.id, 'empty'), x, y); }
   }
-  const ws = [...workers.values()].filter((w) => w.pos).sort((a, b) => a.pos.y - b.pos.y);
+  const ws = [...workers.values()].filter((w) => w.pos && !outOfFocus(w.a.project)).sort((a, b) => a.pos.y - b.pos.y);
   drawRugs(ws);
   for (const w of ws) { const p = workers.get(w.a.parent); if (p && p.pos && !w.dying && w.a.status !== 'gone' && (w.subRow || 1) <= 1) drawLink(p, w, t); }
   for (const w of ws) drawWorker(w, t);
   for (const r of order) dimRoom(r);
   for (const w of ws) if (w.mini && !w.dying) drawMini(w, t);
+  for (const w of ws) if (!w.dying) drawSleepy(w, t);
   // gedachtenbolletjes tussen hoofd en ballon
   for (const w of ws) if (!w.mini && !w.dying) { const x = Math.round(w.pos.x), y = Math.round(w.pos.y) - UH; px(x - 1, y - 1, 3, 3, '#1d1730'); px(x, y, 1, 1, '#fffdf3'); px(x + 2, y - 5, 4, 4, '#1d1730'); px(x + 3, y - 4, 2, 2, '#fffdf3'); }
 
@@ -971,8 +1053,9 @@ function placeDom(t) {
     if (r.x === null) continue;
     if (!r.plate) {
       r.plate = document.createElement('div'); r.plate.className = 'plate';
-      r.plate.innerHTML = '<span></span> <small></small><button title="Project vergeten">×</button>';
-      r.plate.querySelector('button').onclick = () => post('/forget', { id: r.id });
+      r.plate.innerHTML = '<span></span> <small></small><button class="zoom" title="Alleen deze kamer in beeld">⤢</button><button class="forget" title="Project vergeten">×</button>';
+      r.plate.querySelector('.forget').onclick = () => post('/forget', { id: r.id });
+      r.plate.querySelector('.zoom').onclick = () => setFocus(focusRoom === r.id ? null : r.id);
       r.plate.firstChild.onclick = () => {
         const name = window.prompt('Hoe heet dit project? Kamers met dezelfde naam worden één kamer. Leeg laten = mapnaam.', r.name);
         if (name !== null) post('/rename', { id: r.id, name });
@@ -990,6 +1073,7 @@ function placeDom(t) {
   }
   for (const w of workers.values()) {
     if (!w.pos) continue;
+    if (outOfFocus(w.a.project)) { for (const n of [w.bubble, w.tag, w.sign]) if (n) n.style.display = 'none'; continue; }
     if (!w.bubble) {
       w.bubble = document.createElement('div'); w.bubble.className = 'bubble';
       w.bubble.innerHTML = '<p class="thought"></p><p class="action"></p><button class="btn" title="Haal deze agent van kantoor. Dit doet niets met Claude zelf.">×</button>';
@@ -1204,6 +1288,326 @@ cv.addEventListener('click', (e) => {
   selected = null; renderPanel();
 });
 
+// ───────────────────────── extra's: uitleg, logboek, week, meldingen, feest ─────────────────────────
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let focusRoom = null, clockSkew = 0, logOpen = false, weekMetric = 'wijzigingen', hoverId = null, notifyOn = false;
+const serverNow = () => Date.now() + clockSkew;
+function mins(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} u ${m % 60} min`; }
+
+// Dag en nacht: de lucht achter de ramen volgt de echte klok, met de daglengte van Nederland.
+function skyNow() {
+  const d = new Date(), h = d.getHours() + d.getMinutes() / 60;
+  const doy = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
+  const dst = d.getTimezoneOffset() < Math.max(new Date(d.getFullYear(), 0, 1).getTimezoneOffset(), new Date(d.getFullYear(), 6, 1).getTimezoneOffset());
+  const len = 12.3 + 4.4 * Math.cos(2 * Math.PI * (doy - 172) / 365), noon = 12.6 + (dst ? 1 : 0);
+  const up = noon - len / 2, down = noon + len / 2;
+  if (h >= up + 0.6 && h <= down - 0.6) return { kind: 'dag', top: '#8fd3ff', low: '#b8e6ff' };
+  if (h >= up - 0.6 && h <= down + 0.8) return { kind: 'avond', top: '#7a6bd0', low: '#f4a259' };
+  return null;                                     // nacht: sterren en maan (zoals een donkere kamer)
+}
+
+// Kamerplant in de hoek: groeit mee met het aantal wijzigingen van vandaag.
+function drawRoomPlant(x, y, n, t) {
+  const stage = n <= 0 ? 0 : n < 10 ? 1 : n < 50 ? 2 : n < 150 ? 3 : 4;
+  const sway = reduceMotion.matches ? 0 : Math.round(Math.sin(t * 1.4) * 0.6);
+  px(x, y - 5, 7, 5, '#1d1730'); px(x + 1, y - 4, 5, 3, '#c2623f'); px(x + 1, y - 4, 5, 1, '#e07b52');   // pot
+  const hgt = [1, 4, 7, 10, 13][stage];
+  for (let i = 1; i <= hgt; i++) px(x + 3 + (i > 4 ? sway : 0), y - 5 - i, 1, 1, '#3f8a4a');
+  for (let i = 2; i <= hgt; i += 2) {
+    const side = (i / 2) % 2 ? -1 : 1, sx = x + 3 + (i > 4 ? sway : 0);
+    px(sx + side, y - 5 - i, 1, 1, '#58b368'); if (stage >= 2) px(sx + side * 2, y - 6 - i, 1, 1, '#7fd07a');
+  }
+  if (stage === 0) px(x + 2, y - 6, 3, 1, '#7fd07a');
+  if (stage === 4) { const fx = x + 3 + sway, fy = y - 6 - hgt; px(fx - 1, fy, 3, 1, '#ea6fa3'); px(fx, fy - 1, 1, 3, '#ea6fa3'); px(fx, fy, 1, 1, '#f7c948'); }
+}
+
+// Statuslampje op het bureau, en koffie met stoom voor wie klaar is.
+const LAMP = { waiting: '#ff5a43', working: '#f7c948', thinking: '#5aa2ff', idle: '#3fd18b', gone: '#3fd18b' };
+function drawDeskExtras(w, t, x, y) {
+  const st = w.a.status, col = LAMP[st] || '#9d97bd';
+  const blinkOff = st === 'waiting' && !reduceMotion.matches && Math.floor(t * 3) % 2;
+  px(x + 23, y + 29, 4, 4, '#0e0b1a'); px(x + 24, y + 30, 2, 2, blinkOff ? '#5a2a2a' : col);
+  if (!blinkOff) px(x + 24, y + 30, 1, 1, '#ffffff');
+  if (st === 'idle' || st === 'gone') {
+    px(x + 2, y + 22, 5, 5, '#1d1730'); px(x + 3, y + 23, 3, 3, '#f1ede4'); px(x + 3, y + 24, 3, 1, '#a0522d'); px(x + 6, y + 24, 1, 1, '#f1ede4');
+    if (!reduceMotion.matches) for (let i = 0; i < 3; i++) {
+      const p = (t * 0.9 + i / 3 + w.ph) % 1;
+      px(x + 4 + Math.round(Math.sin(p * 7 + i * 2)), Math.round(y + 21 - p * 7), 1, 1, `rgba(255,255,255,${(0.85 * (1 - p)).toFixed(2)})`);
+    }
+  }
+}
+
+// Stil gevallen: wie al lang niets meldt terwijl hij zou werken, krijgt Zzz (een lead met lopende collega's niet).
+const SLEEPY_MS = 8 * 60 * 1000;
+function quietFor(a) { return serverNow() - (a.lastSeen || serverNow()); }
+function isSleepy(a) {
+  if (a.status !== 'working' && a.status !== 'thinking') return false;
+  if (!a.sub && state.agents.some((o) => o.parent === a.id && o.status !== 'gone')) return false;
+  return quietFor(a) > SLEEPY_MS;
+}
+function drawSleepy(w, t) {
+  if (!isSleepy(w.a)) return;
+  const x0 = Math.round(w.pos.x) + 9, y0 = Math.round(w.pos.y) - UH + 10;
+  for (let i = 0; i < 3; i++) {
+    const p = reduceMotion.matches ? i / 3 : (t * 0.5 + i / 3) % 1, s = 2 + Math.round(p * 2);
+    const x = x0 + Math.round(p * 6), y = Math.round(y0 - p * 12), col = `rgba(255,255,255,${(1 - p * 0.8).toFixed(2)})`;
+    px(x - 1, y - 1, s + 2, s + 2, 'rgba(29,23,48,.45)');
+    px(x, y, s, 1, col); px(x, y + s - 1, s, 1, col);
+    for (let k = 1; k < s - 1; k++) px(x + s - 1 - k, y + k, 1, 1, col);
+  }
+}
+
+// Feest: confetti en een deuntje als een lead zijn opdracht afrondt.
+SFX.yay = () => { [523, 659, 784, 1047].forEach((f, i) => beep(f, f * 1.01, 0.12, 'square', 0.04, i * 0.09)); };
+SFX.ding = () => { beep(988, 1320, 0.1, 'triangle', 0.05); beep(1320, 1320, 0.16, 'triangle', 0.04, 0.1); };
+const CONFETTI = ['#e0564a', '#f7c948', '#58b368', '#4a8fe0', '#b05bd0', '#ea6fa3', '#ffffff'];
+function celebrate(w) {
+  if (!w.pos) return;
+  const n = reduceMotion.matches ? 8 : 46;
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = 40 + Math.random() * 45;
+    particles.push({ x: w.pos.x, y: w.pos.y - UH, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.9 + Math.random() * 0.8, age: 0, col: CONFETTI[i % CONFETTI.length], s: Math.random() < 0.5 ? 2 : 1 });
+  }
+  SFX.yay();
+}
+function onStatusChange(w, prev, a) {
+  if (firstSync) return;
+  if (!a.sub && a.status === 'idle' && ['working', 'thinking', 'waiting'].includes(prev.status)) {
+    celebrate(w); toast(`🎉 ${a.name} is klaar in ${a.projectName}`);
+  }
+  if (a.status === 'waiting' && prev.status !== 'waiting') notifyWait(a);
+}
+
+// Mijlpalen van de dag per kamer.
+const MILESTONES = [
+  ['tests', [1], (v, n) => `🧪 Eerste testronde van vandaag in ${n}`],
+  ['opdrachten', [10, 25], (v, n) => `📝 Al ${v} opdrachten vandaag in ${n}`],
+  ['wijzigingen', [100, 250, 500, 1000], (v, n) => `🛠️ ${v} wijzigingen vandaag in ${n}`],
+  ['klaar', [10, 25, 50], (v, n) => `✅ ${v} jobs afgerond vandaag in ${n}`],
+  ['tokens', [1e6, 5e6, 1e7, 5e7], (v, n) => `🔥 ${short(v)} tokens vandaag in ${n}`],
+];
+const prevStats = new Map();
+function milestones(st) {
+  for (const p of st.projects) {
+    const s = p.stats || {}, old = prevStats.get(p.id);
+    prevStats.set(p.id, { ...s });
+    if (!old) continue;
+    for (const [k, list, text] of MILESTONES) {
+      const a = old[k] || 0, b = s[k] || 0, hit = list.filter((th) => a < th && b >= th).pop();
+      if (hit) { toast(text(hit, p.name)); SFX.ding(); }
+    }
+  }
+}
+function toast(text) {
+  const box = $('#toasts'), d = el('div', 'toast', text);
+  box.append(d);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => d.remove(), 4600);
+}
+
+// Tabblad-icoon met een rood bolletje: hoeveel agents op je wachten.
+let favN = -1;
+function favicon(n) {
+  if (n === favN) return;
+  favN = n;
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1d1730'; g.fillRect(2, 4, 28, 24);
+  g.fillStyle = '#f7c948'; g.fillRect(5, 7, 22, 14);
+  g.fillStyle = '#9ff3ff'; g.fillRect(7, 9, 18, 10);
+  g.fillStyle = '#f7c948'; g.fillRect(12, 22, 8, 3);
+  if (n > 0) {
+    g.fillStyle = '#e2503c'; g.beginPath(); g.arc(23, 9, 9, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 13px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(n > 9 ? '9+' : String(n), 23, 10);
+  }
+  let link = document.querySelector('link[rel="icon"]');
+  if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.append(link); }
+  link.href = c.toDataURL('image/png');
+}
+
+// Browsermelding als iemand op je wacht, alleen als het tabblad niet in beeld is.
+function notifyLabel() { $('#notify').textContent = 'Meldingen: ' + (notifyOn ? 'aan' : 'uit'); $('#notify').classList.toggle('on', notifyOn); }
+notifyOn = localStorage.getItem('studio-notify') === '1' && 'Notification' in window && Notification.permission === 'granted';
+notifyLabel();
+async function toggleNotify() {
+  if (notifyOn) { notifyOn = false; localStorage.setItem('studio-notify', '0'); notifyLabel(); return; }
+  if (!('Notification' in window) || !window.isSecureContext) { toast('Meldingen werken alleen via http://localhost of HTTPS'); return; }
+  const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+  notifyOn = p === 'granted';
+  localStorage.setItem('studio-notify', notifyOn ? '1' : '0');
+  notifyLabel();
+  toast(notifyOn ? '🔔 Je krijgt een melding als een agent op je wacht' : 'Je browser staat meldingen niet toe');
+}
+$('#notify').onclick = toggleNotify;
+function notifyWait(a) {
+  if (!notifyOn || !document.hidden) return;
+  try {
+    const n = new Notification(`${a.name} wacht op jou`, { body: [a.projectName, a.goal].filter(Boolean).join(': '), tag: a.id });
+    n.onclick = () => { focus(); selected = a.id; renderPanel(); n.close(); };
+  } catch { /* sommige browsers willen alleen meldingen via een service worker */ }
+}
+
+// Naar wie wacht: elke klik (of W) het volgende paneel.
+let jumpIdx = 0;
+function jumpWaiting() {
+  const list = state.agents.filter((a) => a.status === 'waiting');
+  if (!list.length) { toast('Er wacht niemand op je 👍'); return; }
+  const a = list[jumpIdx++ % list.length];
+  if (outOfFocus(a.project)) setFocus(null);
+  selected = a.id; renderPanel();
+}
+$('#summary').addEventListener('click', (e) => { if (e.target.closest('.jump')) jumpWaiting(); });
+
+// Focus op één kamer.
+function outOfFocus(id) { return !!focusRoom && id !== focusRoom; }
+function setFocus(id) {
+  focusRoom = id && rooms.has(id) ? id : null;
+  document.body.classList.toggle('focus', !!focusRoom);
+  if (focusRoom) $('#focusbar b').textContent = rooms.get(focusRoom).name;
+}
+$('#focusbar').onclick = () => setFocus(null);
+
+// Hover-kaartje bij een developer.
+function workerAt(cx, cy) {
+  const x = cx / S, y = cy / S;
+  for (const w of workers.values()) if (w.pos && !w.dying && !outOfFocus(w.a.project) && Math.abs(x - w.pos.x) < UW / 2 && y < w.pos.y + 4 && y > w.pos.y - UH - 8) return w;
+  return null;
+}
+function showHover(w, cx, cy) {
+  const box = $('#hover');
+  if (!w) { box.style.display = 'none'; hoverId = null; cv.style.cursor = ''; return; }
+  hoverId = w.id; cv.style.cursor = 'pointer';
+  const a = w.a, team = state.agents.filter((o) => o.parent === a.id);
+  const rows = [['Rol', a.role], ['Status', STATUS[a.status] || a.status], ['Project', a.projectName], ['Opdracht', a.goal || '–']];
+  if (a.sub) rows.push(['Werkt voor', a.boss || 'de lead']); else if (team.length) rows.push(['Team', team.map((o) => o.name).join(', ')]);
+  rows.push(['Aan tafel', mins(serverNow() - (a.since || serverNow()))]);
+  rows.push(['Laatste teken', quietFor(a) < 60000 ? 'zojuist' : `${mins(quietFor(a))} geleden`]);
+  if (a.tokTotal) rows.push(['Tokens', short(a.tokTotal) + (a.burn ? ` · ${short(a.burn)}/min` : '')]);
+  const html = `<h4></h4><dl>${rows.map(() => '<dt></dt><dd></dd>').join('')}</dl><div class="hint"></div>`;
+  if (box.dataset.rows !== String(rows.length)) { box.innerHTML = html; box.dataset.rows = rows.length; }
+  setText(box.querySelector('h4'), a.name);
+  const dts = box.querySelectorAll('dt'), dds = box.querySelectorAll('dd');
+  rows.forEach(([k, v], i) => { setText(dts[i], k); setText(dds[i], String(v)); });
+  setText(box.querySelector('.hint'), isSleepy(a) ? `💤 Al ${mins(quietFor(a))} niets gehoord: misschien vastgelopen, of bezig met een lang commando. Klik voor details.` : 'Klik voor de gedachtenstroom en om een bericht te sturen.');
+  box.style.display = 'block';
+  const bw = box.offsetWidth, bh = box.offsetHeight;
+  box.style.left = Math.min(innerWidth - bw - 8, cx + 16) + 'px';
+  box.style.top = Math.max(44, Math.min(innerHeight - bh - 8, cy - bh / 2)) + 'px';
+}
+let lastMouse = null;
+cv.addEventListener('mousemove', (e) => { lastMouse = [e.clientX, e.clientY]; showHover(workerAt(e.clientX, e.clientY), e.clientX, e.clientY); });
+cv.addEventListener('mouseleave', () => { lastMouse = null; showHover(null); });
+
+// Logboek.
+const LOGICON = { opdracht: '📝', collega: '📨', ingeleverd: '📬', wacht: '✋', klaar: '🎉' };
+function setLog(on) { logOpen = on; $('#log').classList.toggle('open', on); $('#log-btn').classList.toggle('on', on); $('#log-list').dataset.key = ''; renderLog(); }
+$('#log-btn').onclick = () => setLog(!logOpen);
+$('#log-close').onclick = () => setLog(false);
+function renderLog() {
+  if (!logOpen) return;
+  const list = state.feed || [], box = $('#log-list'), live = new Set(state.agents.map((a) => a.id));
+  const key = list.map((f) => f.id).join() + '|' + [...live].join();
+  if (box.dataset.key === key) return;
+  box.dataset.key = key; box.textContent = '';
+  if (!list.length) { box.append(el('p', '', 'Nog niets gebeurd sinds het dashboard startte. Zodra je een opdracht geeft, verschijnt die hier.')); return; }
+  for (const f of [...list].reverse()) {
+    const r = el('div', 'lrow' + (live.has(f.agent) ? ' live' : ''));
+    r.append(el('span', 'ic', LOGICON[f.kind] || '•'), el('p', '', f.text), el('small', '', `${new Date(f.t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })} · ${f.projectName}`));
+    if (live.has(f.agent)) { r.title = 'Open de gedachtenstroom'; r.onclick = () => { if (outOfFocus(f.project)) setFocus(null); selected = f.agent; renderPanel(); }; }
+    box.append(r);
+  }
+}
+
+// Weekoverzicht: per project een staafje per dag.
+const METRICS = [['opdrachten', 'Opdrachten'], ['wijzigingen', 'Wijzigingen'], ['tests', 'Testrondes'], ['klaar', 'Jobs klaar'], ['tokens', 'Tokens']];
+let weekData = null;
+async function openWeek() {
+  $('#week-modal').classList.add('open');
+  try { weekData = await (await fetch('/stats')).json(); } catch { weekData = null; }
+  renderWeek();
+}
+function renderWeek() {
+  const body = $('#week-body'); body.textContent = '';
+  if (!weekData) { body.append(el('p', '', 'De cijfers konden niet worden opgehaald.')); return; }
+  const tabs = el('div', 'tabs');
+  for (const [k, l] of METRICS) { const b = el('button', 'btn' + (k === weekMetric ? ' ok' : ''), l); b.onclick = () => { weekMetric = k; renderWeek(); }; tabs.append(b); }
+  body.append(tabs);
+  const end = new Date(weekData.today + 'T12:00:00'), days = [];
+  for (let i = 13; i >= 0; i--) days.push(new Date(end - i * 864e5).toISOString().slice(0, 10));
+  const byDay = new Map(weekData.days.map((d) => [d.day, d.rooms]));
+  const keys = new Set(); for (const d of weekData.days) for (const k of Object.keys(d.rooms)) keys.add(k);
+  const series = (k) => days.map((d) => ((byDay.get(d) || {})[k] || {})[weekMetric] || 0);
+  const rowsData = [...keys].map((k) => ({ name: weekData.names[k] || k.replace(/^naam:/, ''), vals: series(k) }))
+    .map((r) => ({ ...r, tot: r.vals.reduce((s, v) => s + v, 0) })).filter((r) => r.tot > 0).sort((a, b) => b.tot - a.tot);
+  if (!rowsData.length) { body.append(el('p', '', 'Nog geen cijfers voor deze periode.')); return; }
+  const all = { name: 'Alle projecten', vals: days.map((_, i) => rowsData.reduce((s, r) => s + r.vals[i], 0)) };
+  all.tot = all.vals.reduce((s, v) => s + v, 0);
+  for (const r of [all, ...rowsData]) {
+    const row = el('div', 'wk'), bars = el('div', 'bars'), max = Math.max(1, ...r.vals);
+    r.vals.forEach((v, i) => { const b = el('i', (i === 13 ? 'today' : '') + (v ? '' : ' zero')); b.style.height = Math.max(2, Math.round(38 * v / max)) + 'px'; b.title = `${new Date(days[i] + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' })}: ${v.toLocaleString('nl-NL')}`; bars.append(b); });
+    const nm = el('div', 'nm', r.name); if (r === all) nm.style.color = '#fff';
+    row.append(nm, bars, el('div', 'tot', short(r.tot)));
+    body.append(row);
+  }
+  const lab = el('div', 'wk-days'), mid = el('div');
+  mid.append(el('span', '', new Date(days[0] + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })), el('span', '', 'vandaag'));
+  lab.append(el('div'), mid, el('div', '', 'totaal'));
+  body.append(lab);
+}
+$('#week-btn').onclick = openWeek;
+
+// Uitleg: wat betekent alles?
+function lampHtml(c) { return `<span class="lamp" style="background:${c}"></span>`; }
+function openHelp(first) {
+  localStorage.setItem('studio-help-seen', '1');
+  const items = [
+    ['🏢', 'Elke kamer is een project', 'Verlichte kamers zijn bezig, donkere kamertjes onderin zijn rustig. Klik op een naambordje om het project te hernoemen; met ⤢ zet je alleen die kamer in beeld.'],
+    ['🧑‍💻', 'Elke developer is een Claude-agent', 'De <b>lead developer</b> is je eigen sessie. Collega\'s eronder zijn helpers die de lead inschakelt; ze staan samen op een gekleurd <b>kleed</b>, met een stippellijn naar hun lead.'],
+    ['💬', 'De ballon', 'Bovenaan het doel van de agent, daaronder wat hij nu doet. Klik erop voor de hele gedachtenstroom en om hem een bericht te sturen.'],
+    [lampHtml('#f7c948') + lampHtml('#5aa2ff'), 'Het lampje op het bureau', `${lampHtml('#f7c948')} werkt · ${lampHtml('#5aa2ff')} denkt na · ${lampHtml('#ff5a43')} wacht op jou (knippert) · ${lampHtml('#3fd18b')} klaar.`],
+    ['✉️', 'Enveloppen', 'Een witte envelop is een klus van de lead naar een collega; een groene met vinkje is het resultaat dat terugkomt.'],
+    ['☕', 'Koffie en Zzz', 'Wie klaar is, krijgt koffie. Zie je <b>Zzz</b>, dan heeft die agent al minuten niets gemeld: misschien zit hij vast, of draait er een lang commando.'],
+    ['📋', 'Het scorebord aan de muur', 'Cijfers van vandaag voor dat project: opdrachten, afgeronde jobs, wijzigingen, testrondes en tokens. Beweeg erover voor uitleg. De <b>Week</b>-knop toont de afgelopen 14 dagen.'],
+    ['🪴', 'De kamerplant', 'Groeit mee met het aantal wijzigingen van vandaag. Bij 150 bloeit hij.'],
+    ['🟦', 'De quotumring rechtsboven', 'Hoeveel van je weekquotum en 5-uursvenster op is, en hoe snel tokens nu gaan.'],
+    ['🔔', 'Niets missen', 'Bovenin staat hoeveel agents op je wachten: klik erop om ze één voor één te openen. Zet <b>Meldingen</b> aan voor een seintje van je browser, en open het <b>Logboek</b> voor alles wat er gebeurde.'],
+  ];
+  const body = $('#help-body');
+  body.innerHTML = '<div class="help-grid">' + items.map(([ic, t, d]) => `<div class="ic">${ic}</div><div><b>${t}</b><p>${d}</p></div>`).join('') + '</div>'
+    + '<h5>Sneltoetsen</h5><div class="keys">' + [['?', 'deze uitleg'], ['W', 'naar wie wacht'], ['L', 'logboek'], ['S', 'weekoverzicht'], ['F', 'focus op een kamer'], ['M', 'meldingen'], ['G', 'geluid'], ['Esc', 'sluiten']].map(([k, d]) => `<span><kbd>${k}</kbd> ${d}</span>`).join('') + '</div>'
+    + (first ? '<p style="margin-top:14px;color:#9d97bd">Deze uitleg zie je één keer vanzelf. Later vind je hem onder de <kbd>?</kbd> rechtsboven.</p>' : '');
+  $('#help-modal').classList.add('open');
+}
+$('#help-btn').onclick = () => openHelp(false);
+
+// Sneltoetsen.
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || ''))) return;
+  const k = e.key.toLowerCase();
+  if (k === 'escape') {
+    for (const id of ['#help-modal', '#week-modal']) $(id).classList.remove('open');
+    if (logOpen) setLog(false); else if (focusRoom && !selected) setFocus(null);
+    return;
+  }
+  const act = { '?': () => openHelp(false), w: jumpWaiting, l: () => setLog(!logOpen), s: openWeek, m: toggleNotify, g: () => $('#sound').click(),
+    f: () => {
+      if (focusRoom) return setFocus(null);
+      const sel = state.agents.find((a) => a.id === selected);
+      const busiest = [...rooms.values()].filter((r) => r.n).sort((a, b) => b.n - a.n)[0];
+      setFocus(sel ? sel.project : busiest && busiest.id);
+    } }[k];
+  if (act) { e.preventDefault(); act(); }
+});
+
+function afterSync(st, wait) {
+  if (st.now) clockSkew = st.now - Date.now();
+  favicon(wait);
+  milestones(st);
+  renderLog();
+  if (hoverId && lastMouse) showHover(workers.get(hoverId), ...lastMouse);
+}
+
 // ───────────────────────── start ─────────────────────────
 if (location.hash === '#sprites') {               // galerij om de poppetjes te bekijken
   $('#bar').style.display = 'none';
@@ -1216,15 +1620,27 @@ if (location.hash === '#sprites') {               // galerij om de poppetjes te 
     ctx.drawImage(devFrame(id, moods[i % 4]), x, y, UW * Z, UH * Z); ctx.drawImage(deskFrame(id, 'on'), x, y, UW * Z, UH * Z);
   }
 } else {
-  const es = new EventSource('/events');
-  let version = null;
-  es.onmessage = (e) => {
-    const st = JSON.parse(e.data);
-    // Nieuwe versie van het dashboard (bijgewerkte image)? Dan ververst de pagina zichzelf.
-    if (st.version) { if (version && st.version !== version) { location.reload(); return; } version = st.version; }
-    sync(st); $('#conn').textContent = 'live'; $('#conn').className = ''; };
-  es.onerror = () => { $('#conn').textContent = 'geen verbinding'; $('#conn').className = 'off'; };
+  // Live verbinding. Valt die weg, dan wordt het kantoor grijs en proberen we het steeds opnieuw (tot elke 30 s).
+  let version = null, es = null, retry = 1000, retryTimer = null;
+  const offline = (on) => { document.body.classList.toggle('offline', on); $('#conn').textContent = on ? 'geen verbinding' : 'live'; $('#conn').className = on ? 'off' : ''; };
+  function connect() {
+    clearTimeout(retryTimer);
+    es = new EventSource('/events');
+    es.onmessage = (e) => {
+      const st = JSON.parse(e.data);
+      // Nieuwe versie van het dashboard (bijgewerkte image)? Dan ververst de pagina zichzelf.
+      if (st.version) { if (version && st.version !== version) { location.reload(); return; } version = st.version; }
+      retry = 1000; offline(false); sync(st);
+    };
+    es.onerror = () => {
+      offline(true);
+      if (es.readyState === EventSource.CLOSED) { retryTimer = setTimeout(connect, retry); retry = Math.min(30000, retry * 2); }
+    };
+  }
+  connect();
+  addEventListener('online', connect);
   requestAnimationFrame(frame);
+  if (!localStorage.getItem('studio-help-seen')) setTimeout(() => openHelp(true), 600);
 }
 </script>
 </body>

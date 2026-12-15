@@ -746,6 +746,44 @@ function onEvent(body) {
   }
 }
 
+// ── Logboek: wat er gebeurde, als korte regels. Kijkt alleen naar de toestand voor en na een event. ──
+const feed = [];
+let feedSeq = 0;
+function logFeed(kind, a, text) {
+  feed.push({ id: ++feedSeq, t: Date.now(), kind, agent: a.id, name: a.name, sub: a.sub, project: roomKey(projects.get(a.project)) || a.project,
+    projectName: (projects.get(a.project) || {}).alias || displayName(a.projectName), text: clip(text, 160) });
+  if (feed.length > 300) feed.shift();
+}
+function onEventLogged(body) {
+  const h = (body && body.hook) || {};
+  const before = new Map([...agents.values()].map((a) => [a.id, a.status]));
+  const out = onEvent(body);
+  const key = h.agent_id ? `${h.session_id}:${h.agent_id}` : h.session_id;
+  const a = agents.get(key);
+  if (!a) return out;
+  const was = before.get(a.id);
+  if (h.hook_event_name === 'UserPromptSubmit' && !a.sub && !isSystemPrompt(h.prompt)) logFeed('opdracht', a, a.task || 'Nieuwe opdracht');
+  if (!before.has(a.id) && a.sub) logFeed('collega', a, `${a.boss || 'De lead'} zet ${a.name} in${a.task ? ': ' + a.task : ''}`);
+  if (a.status !== was) {
+    if (a.status === 'waiting') logFeed('wacht', a, `${a.name} wacht op jou`);
+    else if (a.status === 'idle' && !a.sub && was && was !== 'idle') logFeed('klaar', a, `${a.name} is klaar${a.task ? ' met: ' + a.task : ''}`);
+    else if (a.status === 'gone' && a.sub) logFeed('ingeleverd', a, `${a.name} levert in bij ${a.boss || 'de lead'}`);
+  }
+  return out;
+}
+
+// Cijfers van de afgelopen 14 dagen per kamer, voor het weekoverzicht.
+function history() {
+  const names = {};
+  for (const p of projects.values()) { const k = roomKey(p); if (k && !names[k]) names[k] = p.alias || displayName(p.name); }
+  const days = Object.keys(stats).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().map((d) => {
+    const rooms = {};
+    for (const [k, v] of Object.entries(stats[d])) if (!k.startsWith('_')) rooms[k] = v;
+    return { day: d, rooms };
+  });
+  return { today: today(), days, names };
+}
+
 // Een paar woorden voor in de ballon: in één oogopslag zien wat een agent doet.
 function base(p) { return String(p || '').split(/[\\/]/).filter(Boolean).pop() || ''; }
 // Kort maar specifiek: wat en waaraan, zodat je in één oogopslag ziet wat iemand doet.
@@ -873,6 +911,7 @@ function snapshot() {
     quota: { ...(quota || {}), hour: hourTokens(), burn: [...roomBurn.values()].reduce((s, l) => s + burnOf(l), 0) },
     statsInfo: { day: today(), budget: Number(process.env.AGENT_STUDIO_TOKEN_BUDGET) || 0, samenvatter: ((stats[today()] || {})._samenvatter || {}).tokens || 0 },
     messages: messages.slice(-100),
+    feed: feed.slice(-60),
     tasks: [...tasks.values()].sort((x, y) => y.updated - x.updated).slice(0, 300).map((t) => ({ ...t, projectName: displayName(t.projectName) })),
     agents: [...agents.values()].map(({ pending, tokLog, ...rest }) => ({
       ...rest,
@@ -973,12 +1012,18 @@ setInterval(() => {
     if (stale) { agents.delete(k); dirty = true; }
   }
   if (dirty) broadcast();
-}, 1000);
+}, 1000).unref();
 // De burn zakt ook als er niets gebeurt: ververs elke 15 seconden zolang er recent tokens waren.
 setInterval(() => { for (const log of roomBurn.values()) if (burnOf(log)) return broadcast(); }, 15000).unref();
 
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
+  // Gezondheidscontrole voor Docker: zonder toegangscode, en verraadt alleen aantallen.
+  if (url === '/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+      .end(JSON.stringify({ ok: true, version: VERSION, uptime: Math.round(process.uptime()), agents: agents.size, projects: projects.size, browsers: clients.size }));
+    return;
+  }
   // Alleen de eigen pagina en lokale scripts mogen iets sturen, geen willekeurige websites.
   const origin = req.headers.origin;
   if (req.method === 'POST' && origin && origin.replace(/^https?:\/\//, '') !== req.headers.host) {
@@ -1068,7 +1113,7 @@ const server = http.createServer((req, res) => {
     req.on('end', () => {
       if (process.env.AGENT_STUDIO_LOG) fs.appendFileSync(process.env.AGENT_STUDIO_LOG, raw + '\n');
       let out = null;
-      try { out = onEvent(JSON.parse(raw)); broadcast(); } catch (e) { console.error('Ongeldig event:', e.message); }
+      try { out = onEventLogged(JSON.parse(raw)); broadcast(); } catch (e) { console.error('Ongeldig event:', e.message); }
       if (out) res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(out));
       else res.writeHead(204).end();
     });
@@ -1079,6 +1124,10 @@ const server = http.createServer((req, res) => {
     res.write(`data: ${snapshot()}\n\n`);
     clients.add(res);
     req.on('close', () => clients.delete(res));
+    return;
+  }
+  if (url === '/stats') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(history()));
     return;
   }
   if (url === '/state') {
@@ -1093,7 +1142,10 @@ const server = http.createServer((req, res) => {
   res.writeHead(404).end();
 });
 
-server.listen(PORT, HOST, () => {
+if (require.main === module) server.listen(PORT, HOST, () => {
   console.log(`Agent Studio draait op http://localhost:${PORT}`);
   if (HOST !== '127.0.0.1' && !TOKEN) console.log('Luistert op alle netwerkadressen zonder toegangscode. Stel AGENT_STUDIO_TOKEN in als de poort buiten deze computer bereikbaar is.');
 });
+
+// Voor de tests (node --test): de server luistert dan niet.
+module.exports = { onEvent: onEventLogged, snapshot, history, projectFromPaths, lift, roleFor, TEST_RUN, agents, projects, stats, feed, server };

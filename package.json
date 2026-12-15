@@ -5,5 +5,10 @@
   "main": "server.js",
   "dependencies": {
     "@anthropic-ai/sdk": "1.21.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "demo": "node demo.js"
   }
 }
