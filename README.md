@@ -11,6 +11,16 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
 - Is een lead klaar, dan kun je hem met het kruisje van kantoor halen. Dat doet niets met Claude zelf. Helpers verdwijnen vanzelf na het inleveren.
 - Klik op een developer of tekstballon voor de hele gedachtenstroom. Onderin kun je die agent een bericht sturen; hij leest het bij zijn volgende stap. Je ziet of het al gelezen is.
 - Klik op de naam van een kamer om het project een eigen naam te geven. Kamers met dezelfde naam worden één kamer.
+- Weet je niet wat je ziet? Klik rechtsboven op **?** (of druk op `?`) voor de uitleg. Bij je eerste bezoek opent die vanzelf.
+- Beweeg over een developer voor een kaartje met rol, project, team, hoe lang hij al bezig is en zijn tokens.
+- Het lampje op elk bureau zegt hoe het gaat: geel werkt, blauw denkt na, rood (knipperend) wacht op jou, groen klaar.
+  Wie klaar is krijgt koffie; wie al minuten niets meldt krijgt **Zzz**.
+- Bovenin staat hoeveel agents op je wachten: klik erop (of druk op `W`) en je springt naar de eerstvolgende.
+  Met het belletje krijg je een melding van je browser, en het tabblad-icoon krijgt een rood bolletje.
+- Is een lead klaar, dan volgt er confetti. Mijlpalen (eerste testronde, 100 wijzigingen, 1M tokens…) verschijnen als melding onderin.
+- **Logboek** (`L`) toont wat er gebeurde, **Week** (`S`) de cijfers van de afgelopen 14 dagen per project.
+  Met ⤢ op een naambordje (of `F`) zet je één kamer groot in beeld.
+- De ramen volgen de echte klok, en de kamerplant groeit mee met het aantal wijzigingen van vandaag.
 
 Het bestaat uit twee delen: een **plugin** die in Claude Code meldt wat er gebeurt, en een **dashboard** dat het laat zien.
 
@@ -101,6 +111,9 @@ komen binnen via de image en de updater, zonder dat je Claude Code opnieuw hoeft
 - `index.html` tekent het kantoor. De developers worden per agent gegenereerd; `/#sprites` toont een galerij.
 - `.github/workflows/image.yml` bouwt bij elke push naar `main` en elke tag `v*` een image voor amd64 en arm64 en zet die op
   `ghcr.io/patatties/agent-studio`, en ook op Docker Hub als de secrets hieronder bestaan. Pull requests worden alleen gebouwd, niet gepubliceerd.
+
+`/health` geeft de status van het dashboard als JSON (zonder toegangscode; Docker gebruikt het als healthcheck),
+`/stats` de cijfers van de afgelopen 14 dagen. Tests draaien met `npm test` (Node 18 of nieuwer), ook bij elke pull request.
 
 Instellingen via omgevingsvariabelen: `AGENT_STUDIO_PORT`, `AGENT_STUDIO_HOST`, `AGENT_STUDIO_TOKEN`, `AGENT_STUDIO_DATA`,
 en voor de hook zonder plugin `AGENT_STUDIO_URL`.
