@@ -178,3 +178,64 @@ test('jouw beurt: toestaan, altijd toestaan, weigeren, vraag beantwoorden en wek
     assert.strictEqual(JSON.parse(S.snapshot()).agents.find((x) => x.id === 'b1').status, 'idle');
   } finally { sse.destroy(); S.server.close(); S.server.closeAllConnections && S.server.closeAllConnections(); }
 });
+
+// ── Hermes Agent (bijvoorbeeld met DeepSeek) via zijn outbound webhooks ──
+test('hermes: een beurt met helper komt als gewone agent in het kantoor', () => {
+  const H = require('../hermes.js');
+  let n = 0;
+  const hermes = (event, extra = {}, top = {}) => S.onHermes({ hook_event_name: event, profile: 'default', session_id: 'h1', cwd: '/home/dev/platformer', tool_name: null, tool_input: null, extra, delivery_id: `d${++n}`, ...top });
+  hermes('on_session_start', { model: 'deepseek-chat', platform: 'cli' });
+  hermes('pre_llm_call', { user_message: 'Voeg een dubbele sprong toe aan de speler.', is_first_turn: true, model: 'deepseek-chat' });
+  hermes('post_api_request', { api_request_id: 'r1', model: 'deepseek-chat', usage: { prompt_tokens: 1200, completion_tokens: 80, prompt_cache_hit_tokens: 200 }, assistant_message: { role: 'assistant', content: 'Ik bekijk eerst hoe de speler nu springt.' } });
+  hermes('pre_tool_call', { tool_call_id: 't1' }, { tool_name: 'read_file', tool_input: { path: '/home/dev/platformer/player.gd' } });
+  hermes('pre_tool_call', { tool_call_id: 't2' }, { tool_name: 'patch', tool_input: { path: '/home/dev/platformer/player.gd', old_string: 'jumps = 1', new_string: 'jumps = 2' } });
+  hermes('post_tool_call', { status: 'error', error_message: 'old_string not found' }, { tool_name: 'patch', tool_input: { path: '/home/dev/platformer/player.gd' } });
+  hermes('pre_tool_call', {}, { tool_name: 'terminal', tool_input: { command: 'npm test' } });
+  hermes('subagent_start', { child_session_id: 'c1', child_role: 'leaf', child_goal: 'Schrijf tests voor de dubbele sprong' }, { session_id: '', parent_session_id: 'h1' });
+  hermes('pre_tool_call', {}, { session_id: 'c1', tool_name: 'write_file', tool_input: { path: '/home/dev/platformer/test/test_jump.gd', content: 'a\nb' } });
+  hermes('subagent_stop', { child_session_id: 'c1', child_summary: 'Twee tests geschreven.', child_status: 'completed' }, { session_id: '', parent_session_id: 'h1' });
+  hermes('post_llm_call', { assistant_response: 'Klaar: de speler kan nu twee keer springen.' });
+  hermes('on_session_end', { completed: true, failed: false, interrupted: false, model: 'deepseek-chat' });
+  // Hermes probeert een mislukte bezorging één keer opnieuw: dezelfde delivery_id telt niet dubbel.
+  S.onHermes({ hook_event_name: 'pre_tool_call', session_id: 'h1', cwd: '/home/dev/platformer', tool_name: 'patch', tool_input: { path: '/home/dev/platformer/x.gd' }, extra: {}, delivery_id: 'd5' });
+
+  const lead = S.agents.get('hermes:h1');
+  assert.ok(lead, 'Hermes-lead staat in het kantoor');
+  assert.strictEqual(lead.engine, 'hermes');
+  assert.strictEqual(lead.model, 'deepseek-chat');
+  assert.strictEqual(lead.status, 'idle');
+  assert.strictEqual(lead.errors, 1);
+  assert.ok(lead.tokTotal > 1000, `tokens geteld: ${lead.tokTotal}`);
+  assert.strictEqual(lead.ctxMax, 128000);
+  assert.ok(lead.history.some((x) => /hoe de speler nu springt/.test(x.thought)), 'gedachte uit het modelantwoord');
+  const helper = S.agents.get('hermes:h1:c1');
+  assert.ok(helper && helper.sub && helper.status === 'gone', 'helper zat aan tafel en leverde in');
+
+  const room = JSON.parse(S.snapshot()).projects.find((p) => p.name === 'platformer');
+  assert.ok(room, 'kamer platformer bestaat');
+  assert.strictEqual(room.stats.opdrachten, 1);
+  assert.strictEqual(room.stats.wijzigingen, 2);
+  assert.strictEqual(room.stats.tests, 1);
+  assert.strictEqual(room.stats.jobs, 1);
+  const kinds = S.feed.filter((f) => f.agent.startsWith('hermes:')).map((f) => f.kind);
+  for (const k of ['opdracht', 'collega', 'ingeleverd', 'klaar']) assert.ok(kinds.includes(k), `logboek mist ${k}: ${kinds}`);
+
+  // Handtekening zoals Hermes die zet (HMAC-SHA256 van de ruwe body).
+  const raw = Buffer.from('{"a":1}');
+  const sig = 'sha256=' + require('crypto').createHmac('sha256', 'geheim').update(raw).digest('hex');
+  assert.ok(H.signed(raw, sig, 'geheim'));
+  assert.ok(!H.signed(raw, sig, 'ander'));
+  assert.ok(!H.signed(raw, undefined, 'geheim'));
+  assert.ok(H.signed(raw, undefined, ''));
+});
+
+test('hermes: /hermes neemt events aan over http', async () => {
+  await new Promise((r) => S.server.listen(0, '127.0.0.1', r));
+  const port = S.server.address().port;
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/hermes`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hermes-Event': 'pre_llm_call' },
+      body: JSON.stringify({ hook_event_name: 'pre_llm_call', session_id: 'h2', cwd: '/home/dev/rpg', extra: { user_message: 'Maak een inventaris.' }, delivery_id: 'x1' }) });
+    assert.strictEqual(r.status, 204);
+    assert.ok(S.agents.get('hermes:h2'));
+  } finally { S.server.close(); }
+});
