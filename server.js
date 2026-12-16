@@ -9,6 +9,7 @@ const HOST = process.env.AGENT_STUDIO_HOST || '127.0.0.1';
 const TOKEN = process.env.AGENT_STUDIO_TOKEN || '';
 const { makeHermes, signed: hermesSigned } = require('./hermes');
 const hermes = makeHermes();
+const { makeOpenRouter } = require('./openrouter');
 const agents = new Map();
 const clients = new Set();
 
@@ -202,6 +203,9 @@ function hourTokens() {
 const QUOTA_FILE = path.join(path.dirname(DATA), 'quota.json');
 let quota = null;
 try { quota = JSON.parse(fs.readFileSync(QUOTA_FILE, 'utf8')); } catch { /* nog niets */ }
+// OpenRouter-statusbord: alleen met OPENROUTER_API_KEY in .env. De sleutel blijft op de server.
+const openrouter = makeOpenRouter({ file: path.join(path.dirname(DATA), 'openrouter.json'), onChange: () => broadcast() });
+if (require.main === module) openrouter.start();
 function onQuota(body) {
   const rl = body && body.rate_limits;
   if (!rl || typeof rl !== 'object') return;
@@ -1022,6 +1026,7 @@ function snapshot() {
     build: { sha: (process.env.AGENT_STUDIO_SHA || '').slice(0, 7), pr: process.env.AGENT_STUDIO_PR || '', time: process.env.AGENT_STUDIO_BUILT || '' },
     projects: rooms(),
     quota: { ...(quota || {}), hour: hourTokens(), burn: [...roomBurn.values()].reduce((s, l) => s + burnOf(l), 0) },
+    openrouter: openrouter.state,
     statsInfo: { day: today(), budget: Number(process.env.AGENT_STUDIO_TOKEN_BUDGET) || 0, samenvatter: ((stats[today()] || {})._samenvatter || {}).tokens || 0 },
     feed: feed.slice(-60),
     teams: teamsSnapshot(),
