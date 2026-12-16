@@ -4,14 +4,13 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
 
 ![Het kantoor op een druk moment](docs/druk.png)
 
-- Elk project is een kamer. Rustige projecten zijn kleine, donkere kamertjes met een leeg bureau.
-- Komt er een agent bij, dan verschijnt er een bureau met een developer en groeit de kamer mee.
-  Zijn meerdere projecten druk, dan duwen de kamers elkaars muren weg.
+- Het scherm is één groot, open kantoor. Elk project dat bezig is, is een groepje bureaus op een eigen vloerkleed.
+  Het bordje op elk bureau zegt aan welk project die agent werkt. Rustige projecten staan er niet.
 - Schakelt een lead een collega in, dan vliegt er een envelop heen; het resultaat vliegt terug.
 - Is een lead klaar, dan kun je hem met het kruisje van kantoor halen. Dat doet niets met Claude zelf. Helpers verdwijnen vanzelf na het inleveren.
 - Klik op een developer of tekstballon voor de hele gedachtenstroom.
 - Het kantoor kijkt alleen mee: je kunt er niets naar je agents sturen. Opdrachten geven, toestemming en antwoorden doe je in Claude zelf.
-- Klik op de naam van een kamer om het project een eigen naam te geven. Kamers met dezelfde naam worden één kamer.
+- Klik op het bordje op een bureau om het project een eigen naam te geven; beweeg erover voor de cijfers van vandaag. Projecten met dezelfde naam worden één team.
 - Weet je niet wat je ziet? Klik rechtsboven op **?** (of druk op `?`) voor de uitleg. Bij je eerste bezoek opent die vanzelf.
 - Beweeg over een developer voor een kaartje met rol, project, team, hoe lang hij al bezig is en zijn tokens.
 - Het lampje op elk bureau zegt hoe het gaat: geel werkt, blauw denkt na, rood (knipperend) wacht op jou, groen klaar.
@@ -20,13 +19,13 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
   Met het belletje krijg je een melding van je browser, en het tabblad-icoon krijgt een rood bolletje.
 - Is een lead klaar, dan volgt er confetti. Mijlpalen (eerste testronde, 100 wijzigingen, 1M tokens…) verschijnen als melding onderin.
 - **Logboek** (`L`) toont wat er gebeurde, **Week** (`S`) de cijfers van de afgelopen 14 dagen per project, **Team** (`T`) wie werkt voor wie.
-  Met ⤢ op een naambordje (of `F`) zet je één kamer groot in beeld.
+  Met `F` zet je één project groot in beeld.
 - Iedereen staat bij naam en soort: een **agent** of een **subagent van …**, op zijn naambordje, in het kaartje, in het logboek, en op het takenbord.
-  Het **Team**-overzicht toont de hele instance: per kamer elke agent met de subagents die onder hem werken (ook Hermes-helpers).
-- De ramen volgen de echte klok, en de kamerplant groeit mee met het aantal wijzigingen van vandaag.
+  Het **Team**-overzicht toont de hele instance: per project elke agent met de subagents die onder hem werken (ook Hermes-helpers).
+- De ramen volgen de echte klok, en de plant op het kleed groeit mee met het aantal wijzigingen van vandaag.
 - Het scherm is één groot kantoor. Nieuwe agents komen bovenin door de **deur** binnen en lopen naar hun bureau,
   bij hun opdrachtgever. Wie klaar is, loopt aan het eind de deur weer uit; heeft een lead 30 seconden niets te doen,
-  dan wacht hij in de **koffiehoek** en na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau. Kamers groeien in stapjes en krimpen pas na een tijdje, zodat het beeld rustig blijft.
+  dan wacht hij in de **koffiehoek** en na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau. Groepjes groeien in stapjes en krimpen pas na een tijdje, zodat het beeld rustig blijft.
 - Een fout bij Claude zelf (zoals een rate limit) zie je direct, met een rood uitroepteken op het bureau.
 - Rechtsboven staat het **Claude**-bord: hoeveel er nog over is van je weekquotum en 5-uursvenster, en tot wanneer.
   Daaronder, als je een OpenRouter-sleutel instelt, het **OpenRouter**-bord: kosten van de laatste 30 dagen (met een staafje per dag),
@@ -115,7 +114,7 @@ Start daarna een nieuwe Hermes-sessie (of herstart de gateway). `hermes hooks li
 
 - Een Hermes-agent krijgt een bureau zoals elke Claude-agent, met **Hermes** voor zijn rol. Op het kaartje staat het model
   (bijvoorbeeld `deepseek-chat`). Helpers die hij met `delegate_task` inzet, schuiven aan als collega's.
-- Opdrachten, wijzigingen, testrondes, tokens, mislukte stappen en fouten bij het model tellen gewoon mee op het scorebord.
+- Opdrachten, wijzigingen, testrondes, tokens, mislukte stappen en fouten bij het model tellen gewoon mee in de cijfers van dat project.
 - Wacht Hermes op toestemming of een antwoord, dan zwaait hij en knippert zijn lampje rood; antwoorden doe je in Hermes zelf.
 - Draait het dashboard ergens anders, vervang dan `127.0.0.1` door dat adres. Hermes waarschuwt bij `http://`; binnen je eigen netwerk kan dat geen kwaad.
 

@@ -50,7 +50,7 @@
   .tag { font-size: 10px; color: #fff; background: rgba(29, 23, 48, .82); padding: 1px 5px; white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; transform: translateX(-50%); text-align: center; }
   .tag i { font-style: normal; color: #b9b3d6; }
-  .sign { position: absolute; transform: translateX(-50%); pointer-events: none; z-index: 1; font: bold 11px/14px var(--mono);
+  .sign { position: absolute; transform: translateX(-50%); pointer-events: auto; cursor: pointer; z-index: 1; font: bold 11px/14px var(--mono);
     color: #1d1730; background: #f7c948; border: 2px solid #1d1730; padding: 0 4px; white-space: nowrap; overflow: hidden;
     text-overflow: ellipsis; box-shadow: 0 2px 0 rgba(29,23,48,.35); }
 
@@ -595,59 +595,20 @@ function drawDecor(kind, x, y, lit, seed) {
   }
 }
 
-// Waar het scorebord aan de muur hangt (in canvas-pixels), of null als het niet past.
-const CELL_W = 24;
-function statBoard(r) {
-  const h = Math.round(r.h), w = Math.round(r.w);
-  if (!r.active || h < 64 || w < 60) return null;
-  const wallH = 16, plateW = r.plate && r.plate.offsetWidth ? Math.ceil(r.plate.offsetWidth / S) : 30;
-  const left = Math.round(r.x) + 2 + plateW + 4, right = Math.round(r.x) + w - 6;
-  const n = Math.max(0, Math.min(7, Math.floor((right - left - 4) / CELL_W)));
-  if (!n) return null;
-  const bw = n * CELL_W + 4, bh = wallH - 4;
-  let bx = Math.round(r.x + w / 2 - bw / 2);
-  bx = Math.max(left, Math.min(bx, right - bw));
-  return { x: bx, y: Math.round(r.y) + 3, w: bw, h: bh, n };
-}
-function drawBoard(b) {
-  px(b.x, b.y + b.h, b.w, 1, 'rgba(14,11,26,.35)');                   // schaduw op de muur
-  px(b.x, b.y, b.w, b.h, '#5a3e2b'); px(b.x, b.y, b.w, 1, '#8d6a4f');   // houten lijst
-  px(b.x + 1, b.y + 1, b.w - 2, b.h - 2, '#3a2a1f');
-  px(b.x + 2, b.y + 2, b.w - 4, b.h - 4, '#24203a');                    // bord
-  for (let i = 1; i < b.n; i++) px(b.x + 2 + i * CELL_W, b.y + 3, 1, b.h - 6, '#3d3758');
-  px(b.x + Math.round(b.w / 2) - 1, b.y - 1, 2, 1, '#6d6f8a');          // spijkertje
-}
-
+// Een project is geen eigen kamertje meer, maar een plek in het grote kantoor: een vloerkleed met de bureaus van dat team.
 function drawRoom(r, t) {
+  if (!r.active) return;
   const x = Math.round(r.x), y = Math.round(r.y), w = Math.round(r.w), h = Math.round(r.h);
-  if (w < 8 || h < 8) return;
-  const th = r.theme, wallH = h < 64 ? 11 : 16;
-  px(x, y, w, h, r.active ? tone(th.trim, -1) : '#0e0b1a');              // tussenwand (buiten het kantoor: buitenmuur)
-  px(x + 1, y + 1, w - 2, h - 2, tone(th.trim, -2));
-  ctx.save(); ctx.translate(x + 2, y + 2 + wallH);
-  ctx.fillStyle = floorPattern(th); ctx.fillRect(0, 0, w - 4, h - 4 - wallH); ctx.restore();
-  px(x + 2, y + 2 + wallH, w - 4, 2, 'rgba(29,23,48,.28)');            // schaduw van de muur op de vloer
-  px(x + 2, y + 2, w - 4, wallH, th.wall);
-  px(x + 2, y + 2, w - 4, 1, tone(th.wall, 2));
-  px(x + 2, y + wallH - 1, w - 4, 3, th.trim); px(x + 2, y + wallH - 1, w - 4, 1, tone(th.trim, 2));
-  const lit = r.lit > 0.5;
-  if (h < 64) { if (w > 22) drawDecor(0, x + Math.round(w / 2) - 7, y + 3 - 2, lit, r.seed); }
-  else {
-    const b = statBoard(r);
-    // Rechts altijd een raam, zodat je dag en nacht ziet.
-    const wx = x + w - 20, win = w > 60 && (!b || wx > b.x + b.w + 2);
-    for (let i = 0, dx = x + 8; dx + 22 < (win ? wx - 3 : x + w - 4); i++, dx += 27) {
-      if (b && dx + 22 > b.x - 3 && dx < b.x + b.w + 3) continue;       // geen poster achter het scorebord
-      const k = hash(r.seed + i * 7) % 6;
-      if (k < 5) drawDecor(k, dx, y + 4, lit, hash(r.seed + i));
-    }
-    if (b) drawBoard(b);
-    if (win) drawDecor(0, wx, y + 4, lit, r.seed);
-    if (r.active && w > 70) drawRoomPlant(x + w - 13, y + h - 4, (r.stats || {}).wijzigingen || 0, t);
-  }
+  if (w < 12 || h < 12) return;
+  const th = r.theme;
+  px(x + 2, y + h, w - 2, 2, 'rgba(29,23,48,.18)');                     // schaduw onder het kleed
+  px(x, y + 1, w, h - 2, tone(th.c, -1)); px(x + 1, y, w - 2, h, tone(th.c, -1));   // afgeronde rand
+  ctx.save(); ctx.translate(x + 2, y + 2); ctx.fillStyle = floorPattern(th); ctx.fillRect(0, 0, w - 4, h - 4); ctx.restore();
+  px(x + 3, y + 3, w - 6, 1, 'rgba(255,255,255,.18)');
+  if (w > 70 && h > 50) drawRoomPlant(x + w - 11, y + h - 3, (r.stats || {}).wijzigingen || 0, t);
 }
 function dimRoom(r) {
-  if (r.lit > 0.98) return;
+  if (r.lit > 0.98 || !r.active) return;
   const x = Math.round(r.x), y = Math.round(r.y), w = Math.round(r.w), h = Math.round(r.h);
   px(x + 1, y + 1, w - 2, h - 2, `rgba(20,16,44,${0.55 * (1 - r.lit)})`);
 }
@@ -846,7 +807,7 @@ function sync(st) {
   const now = performance.now() / 1000;
   const seen = new Set();
   for (const p of st.projects) { seen.add(p.id); if (!rooms.has(p.id)) rooms.set(p.id, newRoom(p)); const r = rooms.get(p.id); r.name = p.name; r.folders = p.folders || [p.id]; r.stats = p.stats || {}; r.burn = p.burn || 0; }
-  for (const [id, r] of rooms) if (!seen.has(id)) { if (r.plate) r.plate.remove(); if (r.stats_el) r.stats_el.remove(); rooms.delete(id); }
+  for (const [id, r] of rooms) if (!seen.has(id)) rooms.delete(id);
 
   const ids = new Set(), first = syncs++ === 0;
   for (const a of st.agents) {
@@ -914,10 +875,9 @@ function layout(t) {
   active.sort((a, b) => a.activeSince - b.activeSince || a.name.localeCompare(b.name));
   idle.sort((a, b) => a.name.localeCompare(b.name));
 
-  const stripH = idle.length ? 46 : 0;
   const qw = Math.ceil(QUOTA_W / S);
   // Het hele scherm is één kantoor: bovenin de muur met ramen en de deur, daaronder een gang, dan de afdelingen.
-  office = { x: 2, y: TOP + 2, w: W - 4, h: H - TOP - stripH - 4 };
+  office = { x: 2, y: TOP + 2, w: W - 4, h: H - TOP - 4 };
   door = { x: Math.round(office.x + (office.w - qw) / 2), y: office.y + 2 + OFFICE_WALL, hall: office.y + 2 + OFFICE_WALL + 8 };
   const top = office.y + 2 + OFFICE_WALL + HALL;
   // Links de koffiehoek (als het scherm breed genoeg is); de afdelingen krijgen de rest.
@@ -925,10 +885,6 @@ function layout(t) {
   lounge = lw ? { x: office.x + 6, y: top, w: lw, h: Math.min(office.y + office.h - 6 - top, 150) } : null;
   const main = { x: office.x + 6 + (lw ? lw + 6 : 0), y: top, w: office.w - 12 - qw - (lw ? lw + 6 : 0), h: office.y + office.h - 6 - top };
   loungeSlots();
-  if (idle.length) {
-    const rw = Math.min(46, Math.floor((W - 6) / idle.length)), x0 = Math.round((W - rw * idle.length) / 2);
-    idle.forEach((r, i) => { r.tx = x0 + i * rw + 1; r.ty = H - stripH + 1; r.tw = rw - 2; r.th = stripH - 4; });
-  }
   if (active.length) {
     let total = 0, N = 0;
     for (const r of active) {
@@ -936,22 +892,24 @@ function layout(t) {
       r.weight = r.seats * SLOT_W * SLOT_H + 700;
       total += r.weight; N += r.seats;
     }
-    const cap = main.w * main.h, cols = Math.ceil(Math.sqrt(N * 1.3)), rows = Math.ceil(N / cols);
-    // Geef de kamers zoveel lucht dat elk bureau met tekstballon past, tot de vloer vol is. Daarna wordt het duwen.
-    let fill = 0;
-    for (let f = 1.15, i = 0; i < 9; i++, f *= 1.14) {
-      fill = total * f / cap;
-      const A = Math.min(total * f, cap);
-      const asp = lerp((SLOT_W * cols) / (SLOT_H * rows), main.w / main.h, clamp(fill * fill, 0, 1));
-      let bw = Math.min(main.w, Math.sqrt(A * asp)), bh = Math.min(main.h, A / bw);
-      bw = Math.min(main.w, A / bh);
-      splitRects(active, main.x + (main.w - bw) / 2, main.y + (main.h - bh) / 2, bw, bh);
-      let q = 9;
-      for (const r of active) q = Math.min(q, fitQ(r.seats, r.tw - 8, r.th - 14).q);
-      if (q >= 1 || fill >= 1) break;
+    // Elk team krijgt een eigen stuk van de vloer; daarbinnen ligt een kleed dat net groot genoeg is voor de bureaus.
+    // Zo staan de groepjes verspreid door het kantoor, met looppaden ertussen.
+    splitRects(active, main.x, main.y, main.w, main.h);
+    fighting = false;
+    for (const r of active) {
+      const tw = r.tw - 8, th = r.th - 8;
+      // Kies de indeling die het best in het eigen stuk past (bij gelijke stand: de kleinste); te groot wordt afgekapt.
+      let best = null;
+      for (let c = 1; c <= Math.max(1, r.seats); c++) {
+        const rr = Math.ceil(Math.max(1, r.seats) / c), zw = c * SLOT_W * 1.15 + 10, zh = rr * SLOT_H * 1.05 + 10;
+        const over = Math.max(1, zw / tw, zh / th);
+        if (!best || over < best.over - 0.01 || (Math.abs(over - best.over) <= 0.01 && zw * zh < best.zw * best.zh)) best = { zw, zh, over };
+      }
+      if (best.over > 1) fighting = true;
+      best.zw = Math.min(best.zw, tw); best.zh = Math.min(best.zh, th);
+      if (focusRoom) best = { zw: tw, zh: th };
+      r.tx += (r.tw - best.zw) / 2; r.ty += (r.th - best.zh) / 2; r.tw = best.zw; r.th = best.zh;
     }
-    fighting = fill >= 1;
-    if (focusRoom && active.length === 1) { const r = active[0]; r.tx = main.x; r.ty = main.y; r.tw = main.w; r.th = main.h; fighting = false; }
     for (const r of active) { r.tx += 1; r.ty += 1; r.tw -= 2; r.th -= 2; }
   } else fighting = false;
 }
@@ -983,7 +941,7 @@ function slotsFor(r) {
   const leads = list.filter((w) => !w.a.sub).sort((a, b) => a.a.since - b.a.since);
   const teams = leads.map((l) => [l, ...list.filter((s) => s.a.parent === l.id).sort((a, b) => a.a.since - b.a.since)]);
   for (const s of list) if (!teams.some((t) => t.includes(s))) teams.push([s]);
-  const ax = r.x + 3, ay = r.y + 9, aw = r.w - 6, ah = r.h - 12, n = Math.max(list.length, r.seats || 0);
+  const ax = r.x + 3, ay = r.y + 4, aw = r.w - 6, ah = r.h - 8, n = Math.max(list.length, r.seats || 0);
   let best = null;
   for (let C = 1; C <= Math.max(1, n); C++) {
     const p = pyramid(teams, C);
@@ -1291,53 +1249,10 @@ function statItems(r) {
     ['tokens', tok, 'Tokens', s.tokenBron ? `Tokens die de agents hier vandaag gebruikten (invoer + uitvoer, zonder cache-lezen).${info.budget ? ` Percentage van je dagbudget van ${short(info.budget)}.` : ''}` : 'Nog onbekend: tokens komen pas binnen met de nieuwste plugin (/plugin → Marketplaces → agent-studio → Update).'],
   ];
 }
-function placeStats(r) {
-  const b = statBoard(r);
-  if (!b) { if (r.stats_el) r.stats_el.style.display = 'none'; return; }
-  if (!r.stats_el) { r.stats_el = document.createElement('div'); r.stats_el.className = 'wallstats'; ui.appendChild(r.stats_el); r.statVals = {}; }
-  const el = r.stats_el;
-  const items = statItems(r).slice(0, b.n);
-  el.style.left = (b.x + 2) * S + 'px'; el.style.top = (b.y + 2) * S + 'px'; el.style.height = (b.h - 4) * S + 'px';
-  el.style.setProperty('--cw', CELL_W * S + 'px');
-  el.style.fontSize = Math.max(9, Math.round(4.6 * S)) + 'px';
-  el.style.display = items.length ? '' : 'none';
-  if (el.children.length !== items.length) { el.textContent = ''; for (let i = 0; i < items.length; i++) { const d = document.createElement('div'); d.append(document.createElement('b'), document.createElement('small')); el.append(d); } }
-  items.forEach(([key, val, lbl, tip], i) => {
-    const d = el.children[i];
-    if (r.statVals[key] !== undefined && r.statVals[key] !== val) { d.classList.remove('flash'); void d.offsetWidth; d.classList.add('flash'); }
-    r.statVals[key] = val;
-    setText(d.firstChild, val); setText(d.lastChild, lbl); d.title = tip;
-    d.style.width = CELL_W * S + 'px';
-    d.firstChild.style.fontSize = Math.max(9, Math.round(4.4 * S)) + 'px'; d.firstChild.style.lineHeight = '1';
-    d.lastChild.style.fontSize = Math.max(6, Math.round(2.4 * S)) + 'px'; d.lastChild.style.marginTop = Math.round(S * 0.7) + 'px';
-  });
-}
 function placeDom(t) {
   if (!loungePlate) { loungePlate = document.createElement('div'); loungePlate.className = 'plate idle'; loungePlate.textContent = 'Koffiehoek'; loungePlate.title = 'Agents die 30 seconden niets te doen hebben, wachten hier op een nieuwe opdracht. Na 15 minuten gaan ze naar huis.'; ui.appendChild(loungePlate); }
   loungePlate.style.display = lounge && !focusRoom ? '' : 'none';
   if (lounge) { loungePlate.style.left = Math.round(lounge.x + 1) * S + 'px'; loungePlate.style.top = Math.round(lounge.y + lounge.h - 10) * S + 'px'; }
-  for (const r of rooms.values()) {
-    if (r.x === null) continue;
-    if (!r.plate) {
-      r.plate = document.createElement('div'); r.plate.className = 'plate';
-      r.plate.innerHTML = '<span></span> <small></small><button class="zoom" title="Alleen deze kamer in beeld">⤢</button><button class="forget" title="Project vergeten">×</button>';
-      r.plate.querySelector('.forget').onclick = () => post('/forget', { id: r.id });
-      r.plate.querySelector('.zoom').onclick = () => setFocus(focusRoom === r.id ? null : r.id);
-      r.plate.firstChild.onclick = () => {
-        const name = window.prompt('Hoe heet dit project? Kamers met dezelfde naam worden één kamer. Leeg laten = mapnaam.', r.name);
-        if (name !== null) post('/rename', { id: r.id, name });
-      };
-      ui.appendChild(r.plate);
-    }
-    r.plate.classList.toggle('idle', !r.active);
-    setText(r.plate.firstChild, r.name);
-    r.plate.title = 'Klik op de naam om het project te hernoemen.\n' + (r.folders || [r.id]).join('\n');
-    setText(r.plate.querySelector('small'), r.active ? `${r.n}` : '');
-    r.plate.style.left = Math.round(r.x + 2) * S + 'px'; r.plate.style.top = Math.round(r.y + 2) * S + 'px';
-    r.plate.style.maxWidth = Math.max(0, Math.round(r.w - 4) * S) + 'px';
-    r.plate.style.display = r.w > 14 ? '' : 'none';
-    placeStats(r);
-  }
   for (const w of workers.values()) {
     if (!w.pos) continue;
     if (outOfFocus(w.a.project)) { for (const n of [w.bubble, w.tag, w.sign]) if (n) n.style.display = 'none'; continue; }
@@ -1386,7 +1301,16 @@ function placeDom(t) {
     w.tag.style.left = Math.round(w.pos.x * S) + 'px'; w.tag.style.top = Math.round((w.pos.y + 1) * S) + 'px';
     w.tag.style.maxWidth = Math.round(w.sw * S) - 4 + 'px';
     // Bordje op het bureau met het project waaraan deze agent werkt.
-    if (!w.sign) { w.sign = document.createElement('div'); w.sign.className = 'sign'; ui.append(w.sign); }
+    if (!w.sign) {
+      w.sign = document.createElement('div'); w.sign.className = 'sign'; ui.append(w.sign);
+      w.sign.onclick = (e) => {
+        e.stopPropagation();
+        const r = rooms.get(w.a.project); if (!r) return;
+        const name = window.prompt('Hoe heet dit project? Projecten met dezelfde naam worden één team. Leeg laten = mapnaam.', r.name);
+        if (name !== null) post('/rename', { id: r.id, name });
+      };
+    }
+    { const r = rooms.get(a.project); if (r) w.sign.title = `${r.name}: klik om te hernoemen\n` + statItems(r).map(([, v, l]) => `${l}: ${v}`).join('\n'); }
     setText(w.sign, a.deskLabel || '');
     w.sign.style.display = w.dying || w.route || w.lounge || !a.deskLabel ? 'none' : '';
     w.sign.style.left = Math.round(w.pos.x * S) + 'px'; w.sign.style.top = Math.round((w.pos.y - 9) * S) + 'px';
@@ -1867,15 +1791,15 @@ function lampHtml(c) { return `<span class="lamp" style="background:${c}"></span
 function openHelp(first) {
   localStorage.setItem('studio-help-seen', '1');
   const items = [
-    ['🏢', 'Elke kamer is een project', 'Verlichte kamers zijn bezig, donkere kamertjes onderin zijn rustig. Klik op een naambordje om het project te hernoemen; met ⤢ zet je alleen die kamer in beeld.'],
+    ['🏢', 'Eén open kantoor', 'Elk project dat bezig is, is een groepje bureaus op een eigen vloerkleed. Het bordje op het bureau zegt aan welk project iemand werkt: klik erop om het project te hernoemen. Met <kbd>F</kbd> zet je één project groot in beeld.'],
     ['🚪', 'Eén groot kantoor met een deur', 'Nieuwe agents komen bovenin door de deur binnen en lopen naar hun bureau, bij hun opdrachtgever. Wie klaar is, loopt aan het eind weer de deur uit. Heeft een agent 30 seconden niets te doen, dan wacht hij in de <b>koffiehoek</b> links; na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau.'],
     ['🧑‍💻', 'Elke developer is een Claude-agent', 'De <b>lead developer</b> is je eigen sessie. Collega\'s eronder zijn helpers die de lead inschakelt; ze staan samen op een gekleurd <b>kleed</b>, met een stippellijn naar hun lead.'],
     ['💬', 'De ballon', 'Bovenaan het doel van de agent, daaronder wat hij nu doet. Klik erop voor de hele gedachtenstroom.'],
     [lampHtml('#f7c948') + lampHtml('#5aa2ff'), 'Het lampje op het bureau', `${lampHtml('#f7c948')} werkt · ${lampHtml('#5aa2ff')} denkt na · ${lampHtml('#ff5a43')} wacht op jou (knippert) · ${lampHtml('#3fd18b')} klaar.`],
     ['✉️', 'Enveloppen', 'Een witte envelop is een klus van de lead naar een collega; een groene met vinkje is het resultaat dat terugkomt.'],
     ['☕', 'Koffie en Zzz', 'Wie klaar is, krijgt koffie. Zie je <b>Zzz</b>, dan heeft die agent al minuten niets gemeld: misschien zit hij vast, of draait er een lang commando.'],
-    ['📋', 'Het scorebord aan de muur', 'Cijfers van vandaag voor dat project: opdrachten, afgeronde jobs, wijzigingen, testrondes en tokens. Beweeg erover voor uitleg. De <b>Week</b>-knop toont de afgelopen 14 dagen.'],
-    ['🪴', 'De kamerplant', 'Groeit mee met het aantal wijzigingen van vandaag. Bij 150 bloeit hij.'],
+    ['📋', 'Cijfers van vandaag', 'Beweeg over het bordje op een bureau voor de cijfers van dat project: opdrachten, afgeronde jobs, wijzigingen, testrondes en tokens. De <b>Week</b>-knop toont de afgelopen 14 dagen.'],
+    ['🪴', 'De plant op het kleed', 'Groeit mee met het aantal wijzigingen van vandaag. Bij 150 bloeit hij.'],
     ['🟦', 'Claude rechtsboven', 'Hoeveel er nog over is van je weekquotum en 5-uursvenster, tot wanneer, en hoe snel tokens nu gaan.'],
     ['💳', 'OpenRouter', 'Staat er een OpenRouter-sleutel op de server, dan zie je onder het Claude-bord je kosten van de laatste 30 dagen (met een staafje per dag) en het tegoed dat over is.'],
     ['⚠️', 'Fouten', 'Een geel uitroepteken: er mislukte net een stap. Een rood bord: Claude stopte door een fout, zoals een bereikte limiet.'],

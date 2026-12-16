@@ -233,3 +233,11 @@ test('hermes: /hermes neemt events aan over http', async () => {
     assert.ok(S.agents.get('hermes:h2'));
   } finally { S.server.close(); }
 });
+
+test('meldingen van het systeem tussen blokhaken zijn geen opdracht', () => {
+  assert.ok(S.isSystemPrompt('[ASYNC DELEGATION BATCH COMPLETE] 3 taken klaar'));
+  assert.ok(S.isSystemPrompt('[ASYNC DELEGATION BATCH COMPLETE'));
+  assert.ok(S.isSystemPrompt('[SYSTEM] herstart'));
+  assert.ok(!S.isSystemPrompt('Maak het inventaris-scherm bruikbaar'));
+  assert.ok(!S.isSystemPrompt('[WIP] knop repareren'));
+});

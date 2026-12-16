@@ -265,7 +265,7 @@ function promptTitle(prompt) {
 // Automatische berichten (achtergrondtaken, terugmeldingen van collega's) zijn geen nieuwe opdracht.
 function isSystemPrompt(prompt) {
   const s = String(prompt || '');
-  return /<task-notification|<(coordinator-)?relay\b|^\s*\[(Subagent|SYSTEM|Request interrupted)|\btoolu_[A-Za-z0-9]{10,}/i.test(s)
+  return /<task-notification|<(coordinator-)?relay\b|^\s*\[(Subagent|SYSTEM|Request interrupted|[A-Z]{3,}(?:[ _-][A-Z]{2,})+)|\btoolu_[A-Za-z0-9]{10,}/i.test(s)
     || REPORT.test(tidy(s));
 }
 // Doorgestuurde verslagen en rapporten zijn geen opdracht.
@@ -1354,4 +1354,4 @@ if (require.main === module) server.listen(PORT, HOST, () => {
 });
 
 // Voor de tests (node --test): de server luistert dan niet.
-module.exports = { onEvent: onEventLogged, onHermes, snapshot, history, projectFromPaths, lift, roleFor, TEST_RUN, agents, projects, stats, feed, server };
+module.exports = { isSystemPrompt, onEvent: onEventLogged, onHermes, snapshot, history, projectFromPaths, lift, roleFor, TEST_RUN, agents, projects, stats, feed, server };
