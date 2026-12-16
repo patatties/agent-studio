@@ -245,6 +245,7 @@
   <span id="ver"></span>
   <button class="btn" id="log-btn" title="Logboek: wat er vandaag gebeurde (toets L)">Logboek</button>
   <button class="btn" id="week-btn" title="Cijfers van de afgelopen 14 dagen (toets S)">Week</button>
+  <button class="btn" id="team-btn" title="Wie werkt voor wie: alle agents en subagents in deze instance (toets T)">Team</button>
   <button class="btn icon" id="notify"></button>
   <button class="btn" id="approve-all" hidden title="Haalt alle agents die klaar zijn van kantoor. Dit doet niets met Claude zelf.">Klaar-agents opruimen</button>
   <button class="btn" id="sound"></button>
@@ -257,6 +258,7 @@
 <div class="modal" id="card-modal"><div class="box"><header><h3 id="card-title"></h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="card-body"></div></div></div>
 <div class="modal" id="help-modal"><div class="box"><header><h3>Wat zie ik hier?</h3><button class="btn" data-close>Begrepen</button></header><div class="body" id="help-body"></div></div></div>
 <div class="modal" id="week-modal"><div class="box"><header><h3>Afgelopen 14 dagen</h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="week-body"></div></div></div>
+<div class="modal" id="team-modal"><div class="box"><header><h3>Wie werkt voor wie</h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="team-body"></div></div></div>
 <div id="log"><header><h3>Logboek</h3><button class="btn" id="log-close">Sluiten</button></header><div id="log-list"></div></div>
 <div id="hover"></div>
 <div id="toasts"></div>
@@ -757,6 +759,12 @@ function showQuota(q) {
   el.title = week || five ? 'Uit de statusregel van Claude Code. Burn telt alleen sessies met plugin v2 of nieuwer.' : 'Claude Code geeft het plan-quotum alleen aan de statusregel. /agent-studio:quota zet die aan.';
   if (el.innerHTML !== html) el.innerHTML = html;
 }
+// Wie is wie: elke agent en subagent staat bij naam, met de agent voor wie hij werkt.
+// Geldt voor de hele instance: elke kamer en elke engine (Claude Code en Hermes).
+function parentNameOf(a) { return a && a.sub ? (a.parentName || a.boss || 'de lead') : ''; }
+function relOf(a) { return a && a.sub ? `subagent van ${parentNameOf(a)}` : 'agent'; }
+function fullName(a) { return a ? `${a.name} (${relOf(a)})` : ''; }
+
 function sync(st) {
   state = st;
   showVersion(st);
@@ -1133,8 +1141,9 @@ function placeDom(t) {
     }
     w.tag.style.display = w.dying ? 'none' : '';
     w.tag.innerHTML = '';
+    w.tag.title = `${fullName(a)} · ${a.role} · ${STATUS[a.status] || a.status}`;
     w.tag.append(a.name + ' ');
-    const role = document.createElement('i'); role.textContent = (a.engine ? 'Hermes · ' : '') + a.role + ' · ' + (STATUS[a.status] || a.status); w.tag.append(role);
+    const role = document.createElement('i'); role.textContent = (a.engine ? 'Hermes · ' : '') + relOf(a) + ' · ' + a.role + ' · ' + (STATUS[a.status] || a.status); w.tag.append(role);
     // Token-burn van deze agent: een meter (logaritmisch, vol bij 50k per minuut) en het getal.
     if (a.burn > 0) {
       const m = document.createElement('span'); m.className = 'burn'; m.title = `Token-burn: ${a.burn.toLocaleString('nl-NL')} tokens per minuut (laatste 5 minuten)`;
@@ -1160,13 +1169,14 @@ function renderPanel() {
   const a = state.agents.find((x) => x.id === selected);
   $('#panel').classList.toggle('open', !!a);
   if (!a) return;
-  $('#panel-title').textContent = `Gedachtenstroom van ${a.name}`;
+  $('#panel-title').textContent = `Gedachtenstroom van ${fullName(a)}`;
   const stream = $('#stream'), key = a.id + ':' + a.history.length + ':' + (a.changed || 0) + ':' + a.goal + a.short + a.tech + a.resultText + a.ctxPct + a.errors + a.status;
   if (stream.dataset.key === key) return;
   stream.dataset.key = key; stream.textContent = '';
   // Bovenaan: de opdracht en het actuele werk, met daaronder de technische stap voor wie wil verdiepen.
   const brief = el('div', 'msg');
   brief.append(el('b', '', `Opdracht: ${a.goal || '…'}`), document.createElement('br'), document.createTextNode(`Nu: ${a.short || '…'}`));
+  brief.append(document.createElement('br'), el('small', '', `${a.sub ? `Subagent van ${parentNameOf(a)}` : 'Agent'} · rol: ${a.role}${a.engine ? ' · Hermes' + (a.model ? ' · ' + a.model : '') : ''}`));
   if (a.tech) brief.append(el('small', '', `Technisch: ${a.tech}`));
   stream.append(brief);
   panelExtras(a, stream);
@@ -1181,6 +1191,13 @@ function renderPanel() {
 // ───────────────────────── takenbord ─────────────────────────
 const SLABEL = { todo: 'To do', doing: 'In progress', done: 'Done' };
 const KIND = { opdracht: 'Opdracht', taak: 'Taak', collega: 'Collega ingeschakeld' };
+// Op het takenbord staat bij elke kaart wie hem heeft: een agent of een subagent (en van wie).
+function taskAgent(t) {
+  if (!t || !t.agent) return '';
+  if (t.agentKind === 'subagent') return `${t.agent} (subagent van ${t.agentParent || 'de lead'})`;
+  if (t.agentKind === 'agent') return `${t.agent} (agent)`;
+  return t.agent;
+}
 let openCard = null, openAll = false;
 const expanded = new Set();
 function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
@@ -1190,7 +1207,7 @@ function childrenOf(id) { return (state.tasks || []).filter((t) => t.parent === 
 function isBlocked(t, map) { return (t.blockedBy || []).some((b) => map.get(b) && map.get(b).status !== 'done'); }
 function kcard(t, map) {
   const c = el('div', 'kcard'); c.dataset.s = t.status; c.classList.toggle('blocked', isBlocked(t, map));
-  c.append(el('span', '', t.title || '(zonder titel)'), el('small', '', `${t.projectName || ''} · ${t.agent || ''}`));
+  c.append(el('span', '', t.title || '(zonder titel)'), el('small', '', `${t.projectName || ''}${taskAgent(t) ? ' · ' + taskAgent(t) : ''}`));
   c.onclick = () => { openCard = t.id; renderCard(); };
   return c;
 }
@@ -1238,7 +1255,7 @@ function renderCard() {
   row('Status', pill);
   row('Soort', KIND[t.kind] || t.kind || '');
   row('Project', t.projectName || '');
-  row('Agent', t.agent || '');
+  row('Agent', taskAgent(t));
   if (t.parent && map.get(t.parent)) row('Hoort bij', link(t.parent, map));
   const deps = (ids) => { const s = el('span'); ids.forEach((id, n) => { if (n) s.append(', '); s.append(link(id, map)); }); return s; };
   if ((t.blockedBy || []).length) row('Wacht op', deps(t.blockedBy));
@@ -1252,7 +1269,7 @@ function renderCard() {
     for (const k of kids) { const r = el('div', 'trow'); const p = el('span', 'pill', SLABEL[k.status]); p.dataset.s = k.status; const ti = el('span', 't', k.title); ti.onclick = () => { openCard = k.id; renderCard(); }; r.append(p, ti); body.append(r); }
   }
   const notes = (t.comments || []).filter((c) => c.from !== 'jij');
-  if (notes.length) body.append(el('h5', '', `Notities van ${t.agent || 'de agent'} (${notes.length})`));
+  if (notes.length) body.append(el('h5', '', `Notities van ${taskAgent(t) || 'de agent'} (${notes.length})`));
   for (const c of [...notes].reverse()) {
     const d = el('div', 'cmt');
     d.append(el('time', '', new Date(c.t).toLocaleTimeString('nl-NL')), el('div', '', c.text));
@@ -1273,11 +1290,11 @@ function renderAll() {
     tog.onclick = () => { expanded.has(t.id) ? expanded.delete(t.id) : expanded.add(t.id); renderAll(); };
     const p = el('span', 'pill', SLABEL[t.status]); p.dataset.s = t.status;
     const ti = el('span', 't', t.title); ti.onclick = () => { openCard = t.id; renderCard(); };
-    r.append(tog, p, ti, el('small', '', `${t.projectName || ''} · ${t.agent || ''}${kids.length ? ` · ${kids.filter((k) => k.status === 'done').length}/${kids.length}` : ''}`));
+    r.append(tog, p, ti, el('small', '', `${t.projectName || ''}${taskAgent(t) ? ' · ' + taskAgent(t) : ''}${kids.length ? ` · ${kids.filter((k) => k.status === 'done').length}/${kids.length}` : ''}`));
     body.append(r);
     if (kids.length && expanded.has(t.id)) {
       const sub = el('div', 'subs');
-      for (const k of kids) { const kr = el('div', 'trow'); const kp = el('span', 'pill', SLABEL[k.status]); kp.dataset.s = k.status; const kt = el('span', 't', k.title); kt.onclick = () => { openCard = k.id; renderCard(); }; kr.append(el('span', 'tog', ''), kp, kt, el('small', '', k.agent || '')); sub.append(kr); }
+      for (const k of kids) { const kr = el('div', 'trow'); const kp = el('span', 'pill', SLABEL[k.status]); kp.dataset.s = k.status; const kt = el('span', 't', k.title); kt.onclick = () => { openCard = k.id; renderCard(); }; kr.append(el('span', 'tog', ''), kp, kt, el('small', '', taskAgent(k))); sub.append(kr); }
       body.append(sub);
     }
   }
@@ -1491,9 +1508,9 @@ function showHover(w, cx, cy) {
   if (!w) { box.style.display = 'none'; hoverId = null; cv.style.cursor = ''; return; }
   hoverId = w.id; cv.style.cursor = 'pointer';
   const a = w.a, team = state.agents.filter((o) => o.parent === a.id);
-  const rows = [['Rol', a.role], ['Status', STATUS[a.status] || a.status], ['Project', a.projectName], ['Opdracht', a.goal || '–']];
-  if (a.engine) rows.splice(1, 0, ['Draait op', `Hermes${a.model ? ' · ' + a.model : ''}`]);
-  if (a.sub) rows.push(['Werkt voor', a.boss || 'de lead']); else if (team.length) rows.push(['Team', team.map((o) => o.name).join(', ')]);
+  const rows = [['Soort', a.sub ? `Subagent van ${parentNameOf(a)}` : 'Agent'], ['Rol', a.role], ['Status', STATUS[a.status] || a.status], ['Project', a.projectName], ['Opdracht', a.goal || '–']];
+  if (a.engine) rows.push(['Draait op', `Hermes${a.model ? ' · ' + a.model : ''}`]);
+  if (a.sub) rows.push(['Werkt voor', parentNameOf(a)]); else if (team.length) rows.push(['Team', team.map((o) => `${o.name} (subagent · ${o.role})`).join(', ')]);
   rows.push(['Aan tafel', mins(serverNow() - (a.since || serverNow()))]);
   rows.push(['Laatste teken', quietFor(a) < 60000 ? 'zojuist' : `${mins(quietFor(a))} geleden`]);
   if (a.tokTotal) rows.push(['Tokens', short(a.tokTotal) + (a.burn ? ` · ${short(a.burn)}/min` : '')]);
@@ -1529,7 +1546,7 @@ function renderLog() {
   if (!list.length) { box.append(el('p', '', 'Nog niets gebeurd sinds het dashboard startte. Zodra je een opdracht geeft, verschijnt die hier.')); return; }
   for (const f of [...list].reverse()) {
     const r = el('div', 'lrow' + (live.has(f.agent) ? ' live' : ''));
-    r.append(el('span', 'ic', LOGICON[f.kind] || '•'), el('p', '', f.text), el('small', '', `${new Date(f.t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })} · ${f.projectName}`));
+    r.append(el('span', 'ic', LOGICON[f.kind] || '•'), el('p', '', f.text), el('small', '', `${new Date(f.t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })} · ${f.projectName}${f.sub ? ` · subagent van ${f.parentName || 'de lead'}` : ''}`));
     if (live.has(f.agent)) { r.title = 'Open de gedachtenstroom'; r.onclick = () => { if (outOfFocus(f.project)) setFocus(null); selected = f.agent; renderPanel(); }; }
     box.append(r);
   }
@@ -1573,6 +1590,46 @@ function renderWeek() {
 }
 $('#week-btn').onclick = openWeek;
 
+// Wie werkt voor wie: de hele instance in één overzicht, gegroepeerd per kamer en per agent.
+function openTeam() {
+  const body = $('#team-body'); body.textContent = '';
+  const list = state.agents || [];
+  const nSub = list.filter((a) => a.sub).length;
+  body.append(el('p', '', `${list.length} mensen aan tafel: ${list.length - nSub} agent${list.length - nSub === 1 ? '' : 's'} en ${nSub} subagent${nSub === 1 ? '' : 's'}, in ${new Set(list.map((a) => a.projectName)).size} kamers.`));
+  if (!list.length) { body.append(el('p', '', 'Er zijn nu geen agents of subagents in het kantoor.')); $('#team-modal').classList.add('open'); return; }
+  const byRoom = new Map();
+  for (const a of list) { const k = a.projectName || 'Onbekend project'; if (!byRoom.has(k)) byRoom.set(k, []); byRoom.get(k).push(a); }
+  for (const [room, all] of [...byRoom].sort((x, y) => x[0].localeCompare(y[0]))) {
+    body.append(el('h5', '', room));
+    const leads = all.filter((a) => !a.sub).sort((x, y) => String(x.name).localeCompare(String(y.name)));
+    const shown = new Set();
+    const statusOf = (a) => `${STATUS[a.status] || a.status}${a.engine ? ' · Hermes' : ''}`;
+    for (const lead of leads) {
+      const subs = all.filter((o) => o.sub && o.parent === lead.id).sort((x, y) => String(x.name).localeCompare(String(y.name)));
+      subs.forEach((s) => shown.add(s.id));
+      const block = el('div', 'cmt');
+      const head = el('div', ''); head.append(el('b', '', `${lead.name} (agent)`), el('span', '', ` · ${lead.role} · ${statusOf(lead)}`));
+      block.append(head);
+      if (!subs.length) block.append(el('div', 'meta', 'Geen subagents op dit moment.'));
+      for (const s of subs) {
+        const rowEl = el('div', ''); rowEl.style.marginLeft = '14px';
+        const link = el('span', 'link', `${s.name} (subagent van ${lead.name})`); link.onclick = () => { $('#team-modal').classList.remove('open'); openAgent(s); };
+        rowEl.append('↳ ', link, el('span', '', ` · ${s.role} · ${statusOf(s)}`));
+        block.append(rowEl);
+      }
+      body.append(block);
+    }
+    // Subagents van wie de lead niet meer in het kantoor staat, horen er ook bij.
+    for (const a of all.filter((o) => o.sub && !shown.has(o.id))) {
+      const block = el('div', 'cmt');
+      block.append(el('b', '', `${a.name} (subagent${a.boss ? ' van ' + a.boss : ''})`), el('span', '', ` · ${a.role} · ${statusOf(a)} · lead niet meer aan tafel`));
+      body.append(block);
+    }
+  }
+  $('#team-modal').classList.add('open');
+}
+$('#team-btn').onclick = openTeam;
+
 // Uitleg: wat betekent alles?
 function lampHtml(c) { return `<span class="lamp" style="background:${c}"></span>`; }
 function openHelp(first) {
@@ -1590,10 +1647,11 @@ function openHelp(first) {
     ['🙋', 'Jouw beurt (links)', 'Alles wat jou nodig heeft op één stapel: toestemming, vragen van Claude, plannen, agents die klaar zijn of vastzitten. Het kantoor kijkt alleen mee: antwoorden en opdrachten geven doe je in Claude zelf.'],
     ['⚠️', 'Fouten', 'Een geel uitroepteken: er mislukte net een stap. Een rood bord: Claude stopte door een fout, zoals een bereikte limiet.'],
     ['🔔', 'Niets missen', 'Bovenin staat hoeveel agents op je wachten: klik erop om ze één voor één te openen. Zet met het belletje 🔕 <b>meldingen</b> aan voor een seintje van je browser, en open het <b>Logboek</b> voor alles wat er gebeurde.'],
+    ['🏷️', 'Wie is wie', 'Iedereen aan tafel staat bij naam: een <b>agent</b> of een <b>subagent van …</b>, met de agent voor wie hij werkt. Klik op <b>Team</b> voor het complete overzicht van deze instance: per kamer elke agent met zijn subagents.'],
   ];
   const body = $('#help-body');
   body.innerHTML = '<div class="help-grid">' + items.map(([ic, t, d]) => `<div class="ic">${ic}</div><div><b>${t}</b><p>${d}</p></div>`).join('') + '</div>'
-    + '<h5>Sneltoetsen</h5><div class="keys">' + [['?', 'deze uitleg'], ['W', 'naar wie wacht'], ['L', 'logboek'], ['S', 'weekoverzicht'], ['F', 'focus op een kamer'], ['M', 'meldingen'], ['G', 'geluid'], ['Esc', 'sluiten']].map(([k, d]) => `<span><kbd>${k}</kbd> ${d}</span>`).join('') + '</div>'
+    + '<h5>Sneltoetsen</h5><div class="keys">' + [['?', 'deze uitleg'], ['W', 'naar wie wacht'], ['L', 'logboek'], ['S', 'weekoverzicht'], ['T', 'wie werkt voor wie'], ['F', 'focus op een kamer'], ['M', 'meldingen'], ['G', 'geluid'], ['Esc', 'sluiten']].map(([k, d]) => `<span><kbd>${k}</kbd> ${d}</span>`).join('') + '</div>'
     + (first ? '<p style="margin-top:14px;color:#9d97bd">Deze uitleg zie je één keer vanzelf. Later vind je hem onder de <kbd>?</kbd> rechtsboven.</p>' : '');
   $('#help-modal').classList.add('open');
 }
@@ -1604,11 +1662,11 @@ addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || ''))) return;
   const k = e.key.toLowerCase();
   if (k === 'escape') {
-    for (const id of ['#help-modal', '#week-modal']) $(id).classList.remove('open');
+    for (const id of ['#help-modal', '#week-modal', '#team-modal']) $(id).classList.remove('open');
     if (logOpen) setLog(false); else if (focusRoom && !selected) setFocus(null);
     return;
   }
-  const act = { '?': () => openHelp(false), w: jumpWaiting, l: () => setLog(!logOpen), s: openWeek, m: toggleNotify, g: () => $('#sound').click(),
+  const act = { '?': () => openHelp(false), w: jumpWaiting, l: () => setLog(!logOpen), s: openWeek, t: openTeam, m: toggleNotify, g: () => $('#sound').click(),
     f: () => {
       if (focusRoom) return setFocus(null);
       const sel = state.agents.find((a) => a.id === selected);
@@ -1648,7 +1706,7 @@ function turnItems() {
 function openAgent(a) { if (!a) return; if (outOfFocus(a.project)) setFocus(null); selected = a.id; renderPanel(); }
 function turnCard(it) {
   const a = it.a || {}, card = el('div', 'tcard'); card.dataset.k = it.k; card.dataset.id = it.id;
-  const who = el('div', 'who'), name = el('b', '', `${a.name || '?'} · ${a.projectName || ''}`);
+  const who = el('div', 'who'), name = el('b', '', `${fullName(a)} · ${a.projectName || ''}`);
   name.title = 'Open de gedachtenstroom'; name.onclick = () => openAgent(a);
   const tm = el('time'); tm.dataset.t = it.t; who.append(name, tm); card.append(who);
   if (it.k === 'wacht') {
@@ -1696,7 +1754,7 @@ function renderTurns() {
     // Herinnering: wacht iets langer dan 10 minuten, dan hooguit één melding per uur.
     if (it.k !== 'klaar' && it.k !== 'stil' && notifyOn && document.hidden && serverNow() - it.t > 10 * 60000 && Date.now() - (reminded.get(it.id) || 0) > 36e5) {
       reminded.set(it.id, Date.now());
-      try { new Notification(`${(it.a || {}).name || 'Een agent'} wacht al ${waited(it.t)}`, { body: (it.a || {}).projectName || '', tag: 'herinnering-' + it.id }); } catch { /* geen meldingen */ }
+      try { new Notification(`${fullName(it.a || { name: 'Een agent' })} wacht al ${waited(it.t)}`, { body: (it.a || {}).projectName || '', tag: 'herinnering-' + it.id }); } catch { /* geen meldingen */ }
     }
   }
 }

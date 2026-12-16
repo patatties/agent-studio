@@ -178,6 +178,51 @@ test('hermes: een beurt met helper komt als gewone agent in het kantoor', () => 
   assert.ok(H.signed(raw, undefined, ''));
 });
 
+// ── Wie is wie: elke agent en subagent bij naam, en wie voor wie werkt, voor de hele instance ──
+test('wie is wie: elke agent en subagent bij naam, met de agent voor wie hij werkt', () => {
+  const L = { session_id: 'n1', cwd: '/home/dev/kantoor' };
+  send({ ...L, hook_event_name: 'SessionStart' });
+  send({ ...L, hook_event_name: 'UserPromptSubmit', prompt: 'Bouw het kantoordashboard uit.' });
+  send({ ...L, hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input: { subagent_type: 'general-purpose', description: 'Menu bouwen', prompt: 'Maak het menu.' } });
+  send({ ...L, hook_event_name: 'SubagentStart', agent_id: 'a1', agent_type: 'general-purpose' });
+
+  const snap = JSON.parse(S.snapshot());
+  const lead = snap.agents.find((a) => a.id === 'n1');
+  const sub = snap.agents.find((a) => a.id === 'n1:a1');
+  assert.ok(lead && sub, 'lead en subagent staan er allebei');
+  assert.ok(lead.name && sub.name && lead.name !== sub.name, 'allebei een eigen naam');
+  assert.strictEqual(lead.kind, 'agent'); assert.strictEqual(lead.parentId, null); assert.strictEqual(lead.parentName, '');
+  assert.strictEqual(sub.kind, 'subagent');
+  assert.strictEqual(sub.parentId, 'n1');
+  assert.strictEqual(sub.parentName, lead.name);
+  assert.strictEqual(sub.boss, lead.name);
+  assert.strictEqual(sub.label, `${sub.name} (subagent van ${lead.name})`);
+
+  const team = snap.teams.find((t) => t.leadId === 'n1');
+  assert.ok(team, 'de lead staat als agent in het organogram');
+  assert.strictEqual(team.leadKind, 'agent');
+  assert.deepStrictEqual(team.members.map((m) => [m.name, m.kind, m.parentName]), [[sub.name, 'subagent', lead.name]]);
+
+  const col = snap.feed.find((f) => f.kind === 'collega' && f.agent === 'n1:a1');
+  assert.ok(col, 'logboekregel van de subagent');
+  assert.strictEqual(col.agentKind, 'subagent'); assert.strictEqual(col.parentName, lead.name);
+  assert.match(col.text, new RegExp(`^${lead.name} zet subagent ${sub.name} in`));
+
+  const card = snap.tasks.find((x) => x.agentId === 'n1:a1' && x.kind === 'collega');
+  assert.ok(card, 'de collegakaart wijst naar de subagent');
+  assert.strictEqual(card.agentKind, 'subagent'); assert.strictEqual(card.agentParent, lead.name);
+
+  // Hermes valt in dezelfde structuur: daar ook een agent met zijn subagent(en) eronder.
+  const hLead = snap.agents.find((a) => a.id === 'hermes:h1');
+  const hSub = snap.agents.find((a) => a.id === 'hermes:h1:c1');
+  assert.ok(hLead && hSub, 'Hermes-lead en -helper staan er');
+  assert.strictEqual(hLead.kind, 'agent'); assert.strictEqual(hSub.kind, 'subagent');
+  assert.strictEqual(hSub.parentName, hLead.name);
+  assert.strictEqual(hSub.label, `${hSub.name} (subagent van ${hLead.name})`);
+  const hTeam = snap.teams.find((t) => t.leadId === 'hermes:h1');
+  assert.ok(hTeam && hTeam.members.some((m) => m.id === 'hermes:h1:c1' && m.parentName === hLead.name));
+});
+
 test('hermes: /hermes neemt events aan over http', async () => {
   await new Promise((r) => S.server.listen(0, '127.0.0.1', r));
   const port = S.server.address().port;

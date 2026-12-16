@@ -121,6 +121,15 @@ function roleFor(a) {
   return 'Allrounder';
 }
 
+// ── Wie is wie: iedere agent is een lead van een gesprek, iedere subagent werkt voor precies één agent.
+// Dit geldt voor de hele instance: snapshot, logboek, takenbord en de kantoorweergave gebruiken allemaal
+// dezelfde naam en dezelfde verhouding (subagent -> agent), ongeacht of hij van Claude Code of Hermes komt.
+function parentOf(a) { return a && a.sub ? (agents.get(a.parent) || null) : null; }
+function bossOf(a) { const p = parentOf(a); return p ? p.name : ((a && a.boss) || ''); }
+function kindOf(a) { return a && a.sub ? 'subagent' : 'agent'; }
+function relLabel(a) { return a && a.sub ? `subagent van ${bossOf(a) || 'de lead'}` : 'agent'; }
+function fullLabel(a) { return a ? `${a.name} (${relLabel(a)})` : ''; }
+
 // ── Statistieken per kamer per dag, voor het scorebord aan de muur. Alleen wat het dashboard echt ziet. ──
 const STATS_FILE = path.join(path.dirname(DATA), 'stats.json');
 let stats = {};
@@ -398,6 +407,8 @@ function getAgent(h, root) {
     };
     agents.set(key, a);
   }
+  // Houd de verhouding actueel: een subagent hoort bij de naam die zijn lead nu heeft.
+  if (a.sub && agents.get(a.parent)) a.boss = agents.get(a.parent).name;
   // Werkt de agent in een project binnen zijn map (bijvoorbeeld GamesDev/PKR), dan verhuist hij naar die kamer.
   if (root && lift(root) !== a.project) {
     const proj = touchProject(root);
@@ -429,7 +440,7 @@ function comment(id, text) {
   if (t.comments.length > 30) t.comments.shift();
 }
 const TODO_STATUS = { pending: 'todo', in_progress: 'doing', completed: 'done', deleted: 'done' };
-function whoFields(a) { return { session: a.session, project: a.project, projectName: a.projectName, agent: a.name }; }
+function whoFields(a) { return { session: a.session, project: a.project, projectName: a.projectName, agent: a.name, agentId: a.id, agentKind: kindOf(a), agentParent: a.sub ? (bossOf(a) || 'de lead') : '' }; }
 function taskEvent(a, h, ev) {
   const i = h.tool_input || {};
   if (!a.sub && !a.mainTask && ev === 'PreToolUse') { // sessie liep al voordat het dashboard meekeek
@@ -473,7 +484,7 @@ function taskEvent(a, h, ev) {
     card(`${a.session}:c${a.jobCount}`, { ...whoFields(a), kind: 'collega', title: clip(i.description || i.prompt, 140), parent: main, status: 'todo', job: i.description || '' });
   } else if (ev === 'SubagentStart' && a.sub) {
     const c = [...tasks.values()].find((t) => t.kind === 'collega' && t.session === a.session && t.status === 'todo' && (!a.task || clip(t.job, 160) === a.task || t.title === a.task));
-    if (c) { a.card = c.id; card(c.id, { status: 'doing', agent: a.name }); }
+    if (c) { a.card = c.id; card(c.id, { status: 'doing', ...whoFields(a) }); }
   } else if (ev === 'SubagentStop' && a.card) {
     card(a.card, { status: 'done' });
   } else if (ev === 'PreToolUse' && !a.sub && a.mainTask && tasks.get(a.mainTask) && tasks.get(a.mainTask).status === 'done') {
@@ -750,7 +761,9 @@ function onEvent(body) {
 const feed = [];
 let feedSeq = 0;
 function logFeed(kind, a, text) {
-  feed.push({ id: ++feedSeq, t: Date.now(), kind, agent: a.id, name: a.name, sub: a.sub, project: roomKey(projects.get(a.project)) || a.project,
+  feed.push({ id: ++feedSeq, t: Date.now(), kind, agent: a.id, name: a.name, sub: !!a.sub,
+    agentKind: kindOf(a), parentId: a.sub ? a.parent : null, parentName: a.sub ? (bossOf(a) || 'de lead') : '',
+    project: roomKey(projects.get(a.project)) || a.project,
     projectName: (projects.get(a.project) || {}).alias || displayName(a.projectName), text: clip(text, 160) });
   if (feed.length > 300) feed.shift();
 }
@@ -763,13 +776,13 @@ function onEventLogged(body) {
   if (!a) return out;
   const was = before.get(a.id);
   if (h.hook_event_name === 'UserPromptSubmit' && !a.sub && !isSystemPrompt(h.prompt)) logFeed('opdracht', a, a.task || 'Nieuwe opdracht');
-  if (!before.has(a.id) && a.sub) logFeed('collega', a, `${a.boss || 'De lead'} zet ${a.name} in${a.task ? ': ' + a.task : ''}`);
-  if (h.hook_event_name === 'PostToolUseFailure' && !h.is_interrupt && a.lastError) logFeed('mislukt', a, `${a.name}: ${a.lastError.tool} mislukte (${clip(a.lastError.text, 90)})`);
+  if (!before.has(a.id) && a.sub) logFeed('collega', a, `${bossOf(a) || 'De lead'} zet subagent ${a.name} in${a.task ? ': ' + a.task : ''}`);
+  if (h.hook_event_name === 'PostToolUseFailure' && !h.is_interrupt && a.lastError) logFeed('mislukt', a, `${fullLabel(a)}: ${a.lastError.tool} mislukte (${clip(a.lastError.text, 90)})`);
   if (a.status !== was) {
-    if (a.status === 'waiting') logFeed('wacht', a, `${a.name} wacht op jou`);
-    else if (a.status === 'idle' && !a.sub && was && was !== 'idle' && a.apiError) logFeed('fout', a, `${a.name} stopte door een fout bij ${a.engine ? a.model || 'het model' : 'Claude'}: ${API_ERRORS[a.apiError.kind] || a.apiError.kind}`);
-    else if (a.status === 'idle' && !a.sub && was && was !== 'idle' && h.hook_event_name === 'Stop') logFeed('klaar', a, `${a.name} is klaar${a.task ? ' met: ' + a.task : ''}${a.result && resultText(a.result) ? ` (${resultText(a.result)})` : ''}`);
-    else if (a.status === 'gone' && a.sub) logFeed('ingeleverd', a, `${a.name} levert in bij ${a.boss || 'de lead'}`);
+    if (a.status === 'waiting') logFeed('wacht', a, `${fullLabel(a)} wacht op jou`);
+    else if (a.status === 'idle' && !a.sub && was && was !== 'idle' && a.apiError) logFeed('fout', a, `${fullLabel(a)} stopte door een fout bij ${a.engine ? a.model || 'het model' : 'Claude'}: ${API_ERRORS[a.apiError.kind] || a.apiError.kind}`);
+    else if (a.status === 'idle' && !a.sub && was && was !== 'idle' && h.hook_event_name === 'Stop') logFeed('klaar', a, `${fullLabel(a)} is klaar${a.task ? ' met: ' + a.task : ''}${a.result && resultText(a.result) ? ` (${resultText(a.result)})` : ''}`);
+    else if (a.status === 'gone' && a.sub) logFeed('ingeleverd', a, `${a.name} (subagent van ${bossOf(a) || 'de lead'}) levert in bij ${bossOf(a) || 'de lead'}`);
   }
   return out;
 }
@@ -977,6 +990,32 @@ function rooms() {
 }
 function membersOf(key) { return [...projects.values()].filter((p) => roomKey(p) === key); }
 
+// De hele instance als organogram: elke agent met de subagents die onder hem werken.
+function teamsSnapshot() {
+  const list = [...agents.values()];
+  const leads = list.filter((a) => !a.sub).sort((x, y) => (x.since || 0) - (y.since || 0));
+  const known = new Set(leads.map((a) => a.id));
+  const member = (a, leadName) => ({
+    id: a.id, name: a.name, kind: 'subagent', role: roleFor(a), status: a.status,
+    parentId: a.parent || null, parentName: leadName || 'de lead', engine: a.engine || '', model: a.model || '',
+  });
+  const groups = leads.map((lead) => ({
+    leadId: lead.id, leadName: lead.name, leadKind: 'agent', leadRole: roleFor(lead), leadEngine: lead.engine || '',
+    project: roomKey(projects.get(lead.project)) || lead.project,
+    projectName: (projects.get(lead.project) || {}).alias || displayName(lead.projectName),
+    status: lead.status,
+    members: list.filter((a) => a.sub && a.parent === lead.id).sort((x, y) => (x.since || 0) - (y.since || 0)).map((a) => member(a, lead.name)),
+  }));
+  // Een subagent waarvan de lead (nog) niet bekend is, valt niet buiten het organogram.
+  for (const a of list) if (a.sub && !known.has(a.parent)) groups.push({
+    leadId: null, leadName: bossOf(a) || '', leadKind: null, leadRole: '', leadEngine: '',
+    project: roomKey(projects.get(a.project)) || a.project,
+    projectName: (projects.get(a.project) || {}).alias || displayName(a.projectName),
+    status: '', members: [member(a, bossOf(a))],
+  });
+  return groups;
+}
+
 function snapshot() {
   return JSON.stringify({
     now: Date.now(), version: VERSION,
@@ -985,20 +1024,38 @@ function snapshot() {
     quota: { ...(quota || {}), hour: hourTokens(), burn: [...roomBurn.values()].reduce((s, l) => s + burnOf(l), 0) },
     statsInfo: { day: today(), budget: Number(process.env.AGENT_STUDIO_TOKEN_BUDGET) || 0, samenvatter: ((stats[today()] || {})._samenvatter || {}).tokens || 0 },
     feed: feed.slice(-60),
-    tasks: [...tasks.values()].sort((x, y) => y.updated - x.updated).slice(0, 300).map((t) => ({ ...t, projectName: displayName(t.projectName) })),
-    agents: [...agents.values()].map(({ pending, tokLog, ...rest }) => ({
-      ...rest,
-      project: roomKey(projects.get(rest.project)) || rest.project,
-      projectName: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
-      short: rest.doing && (rest.status === 'working' || rest.status === 'thinking') && Date.now() - rest.doingAt < 60000 ? rest.doing : label(rest),
-      tech: rest.tech || '',
-      role: roleFor(rest),
-      burn: burnOf(tokLog), tokSrc: (rest.hookV || 1) >= 2 || (rest.sub && ((agents.get(rest.parent) || {}).hookV || 1) >= 2),
-      goal: rest.mission || goalOf(rest),
-      deskLabel: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
-      resultText: resultText(rest.result), turn: undefined,
-      ctxPct: rest.ctx ? Math.min(100, Math.round(100 * rest.ctx / (rest.ctxMax || 200000))) : null,
-    })),
+    teams: teamsSnapshot(),
+    tasks: [...tasks.values()].sort((x, y) => y.updated - x.updated).slice(0, 300).map((t) => {
+      const a = t.agentId ? agents.get(t.agentId) : null;
+      return {
+        ...t, projectName: displayName(t.projectName),
+        agentKind: t.agentKind || (a ? kindOf(a) : undefined),
+        agentParent: t.agentParent || (a && a.sub ? (bossOf(a) || 'de lead') : undefined),
+        agent: a ? a.name : t.agent,
+      };
+    }),
+    agents: [...agents.values()].map(({ pending, tokLog, ...rest }) => {
+      const parent = rest.sub ? agents.get(rest.parent) : null;
+      const parentName = rest.sub ? ((parent && parent.name) || rest.boss || 'de lead') : '';
+      return {
+        ...rest,
+        project: roomKey(projects.get(rest.project)) || rest.project,
+        projectName: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
+        short: rest.doing && (rest.status === 'working' || rest.status === 'thinking') && Date.now() - rest.doingAt < 60000 ? rest.doing : label(rest),
+        tech: rest.tech || '',
+        role: roleFor(rest),
+        kind: kindOf(rest),
+        parentId: rest.sub ? rest.parent : null,
+        parentName,
+        boss: rest.sub ? parentName : '',
+        label: rest.sub ? `${rest.name} (subagent van ${parentName})` : rest.name,
+        burn: burnOf(tokLog), tokSrc: (rest.hookV || 1) >= 2 || (rest.sub && ((agents.get(rest.parent) || {}).hookV || 1) >= 2),
+        goal: rest.mission || goalOf(rest),
+        deskLabel: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
+        resultText: resultText(rest.result), turn: undefined,
+        ctxPct: rest.ctx ? Math.min(100, Math.round(100 * rest.ctx / (rest.ctxMax || 200000))) : null,
+      };
+    }),
   });
 }
 
@@ -1117,6 +1174,8 @@ try {
     a.history = Array.isArray(a.history) ? a.history : [];
     agents.set(a.id, a);
   }
+  // Wie voor wie werkt moet ook na een herstart kloppen, ook als alleen de subagent bewaard bleef.
+  for (const a of agents.values()) if (a.sub) { const p = agents.get(a.parent); if (p) a.boss = p.name; }
   for (const id of saved.jobs || []) jobSeen.add(id);
   for (const id of saved.finished || []) jobFinished.add(id);
   for (const [k, v] of saved.msgTokens || []) msgTokens.set(k, v);
