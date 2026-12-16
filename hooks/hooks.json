@@ -80,16 +80,6 @@
               "${CLAUDE_PLUGIN_ROOT}/hook.js"
             ],
             "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/hook.js",
-              "--listen"
-            ],
-            "asyncRewake": true,
-            "timeout": 3600
           }
         ]
       }
@@ -159,7 +149,7 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hook.js"
             ],
-            "timeout": 600
+            "timeout": 5
           }
         ]
       }

@@ -9,7 +9,8 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
   Zijn meerdere projecten druk, dan duwen de kamers elkaars muren weg.
 - Schakelt een lead een collega in, dan vliegt er een envelop heen; het resultaat vliegt terug.
 - Is een lead klaar, dan kun je hem met het kruisje van kantoor halen. Dat doet niets met Claude zelf. Helpers verdwijnen vanzelf na het inleveren.
-- Klik op een developer of tekstballon voor de hele gedachtenstroom. Onderin kun je die agent een bericht sturen; hij leest het bij zijn volgende stap. Je ziet of het al gelezen is.
+- Klik op een developer of tekstballon voor de hele gedachtenstroom.
+- Het kantoor kijkt alleen mee: je kunt er niets naar je agents sturen. Opdrachten geven, toestemming en antwoorden doe je in Claude zelf.
 - Klik op de naam van een kamer om het project een eigen naam te geven. Kamers met dezelfde naam worden één kamer.
 - Weet je niet wat je ziet? Klik rechtsboven op **?** (of druk op `?`) voor de uitleg. Bij je eerste bezoek opent die vanzelf.
 - Beweeg over een developer voor een kaartje met rol, project, team, hoe lang hij al bezig is en zijn tokens.
@@ -21,10 +22,9 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
 - **Logboek** (`L`) toont wat er gebeurde, **Week** (`S`) de cijfers van de afgelopen 14 dagen per project.
   Met ⤢ op een naambordje (of `F`) zet je één kamer groot in beeld.
 - De ramen volgen de echte klok, en de kamerplant groeit mee met het aantal wijzigingen van vandaag.
-- Links staat **Jouw beurt**: alles waar een agent op jou wacht, het belangrijkste bovenaan. Toestemming, een vraag of een plan
-  beantwoord je daar met één klik (zie hieronder). Klare leads tonen wat ze hebben opgeleverd (bestanden, testrondes, PR's),
+- Links staat **Jouw beurt**: alles waar een agent op jou wacht, het belangrijkste bovenaan, zodat je weet in welke sessie je moet
+  kijken. Klare leads tonen wat ze hebben opgeleverd (bestanden, testrondes, PR's),
   en een fout bij Claude zelf (zoals een rate limit) zie je direct, met een rood uitroepteken op het bureau.
-- Is een lead klaar, dan blijft hij luisteren. Een bericht in zijn paneel maakt hem meteen wakker en hij gaat ermee aan de slag.
 - Het paneel van een agent toont ook hoe vol zijn geheugen (context) is, mislukte stappen en de bestanden van de laatste opdracht.
 
 Het bestaat uit twee delen: een **plugin** die in Claude Code meldt wat er gebeurt, en een **dashboard** dat het laat zien.
@@ -79,18 +79,6 @@ Dat gaat vanzelf:
 Je projecten blijven bij het bijwerken bewaard. Een vaste versie gebruiken in plaats van `latest`:
 zet `AGENT_STUDIO_IMAGE=ghcr.io/patatties/agent-studio:1.2` in `.env` (versies verschijnen zodra er een tag `v1.2.0` is gemaakt).
 
-## Jouw beurt: goedkeuren vanuit het kantoor
-
-Vraagt Claude toestemming, stelt hij een vraag of legt hij een plan voor, dan verschijnt dat links onder **Jouw beurt**.
-Standaard is dat alleen ter info en beantwoord je het gewoon in Claude Code. Zet je rechts onder de quotumring
-**Goedkeuren via kantoor** aan, dan kun je ook in het kantoor antwoorden: toestaan, altijd toestaan, weigeren met een reden,
-een keuze maken of een plan terugsturen. Wat het eerst antwoordt (kantoor of Claude Code) telt.
-
-- Dit werkt alleen als er een browser met het kantoor open is; anders vraagt Claude het gewoon zelf.
-- Antwoord je niet binnen 5 minuten, dan vraagt Claude het alsnog zelf. Een andere wachttijd: `AGENT_STUDIO_APPROVE_WAIT=120` (seconden).
-- Iedereen die het kantoor kan openen, kan dan ook toestemming geven. Zet het op een thuisserver alleen aan met een toegangscode.
-- Het wekken van een klare agent en het goedkeuren hebben plugin-versie 6 nodig: werk de plugin bij via `/plugin` en start Claude Code opnieuw.
-
 ## Quotumring (Pro, Max en Ultra)
 
 Rechtsboven staat een ring met je plan-quotum: het weekverbruik, het 5-uursvenster, wanneer ze resetten en de token-burn van het laatste uur.
@@ -122,8 +110,7 @@ Start daarna een nieuwe Hermes-sessie (of herstart de gateway). `hermes hooks li
 - Een Hermes-agent krijgt een bureau zoals elke Claude-agent, met **Hermes** voor zijn rol. Op het kaartje staat het model
   (bijvoorbeeld `deepseek-chat`). Helpers die hij met `delegate_task` inzet, schuiven aan als collega's.
 - Opdrachten, wijzigingen, testrondes, tokens, mislukte stappen en fouten bij het model tellen gewoon mee op het scorebord.
-- Hermes kan alleen melden, niet luisteren: berichten sturen, wekken en goedkeuren vanuit het kantoor werken alleen bij Claude Code.
-  Toestemming en vragen van Hermes zie je wel onder **Jouw beurt**; antwoorden doe je in Hermes zelf.
+- Toestemming en vragen van Hermes zie je onder **Jouw beurt**; antwoorden doe je in Hermes zelf.
 - Draait het dashboard ergens anders, vervang dan `127.0.0.1` door dat adres. Hermes waarschuwt bij `http://`; binnen je eigen netwerk kan dat geen kwaad.
 
 ## Dashboard op een thuisserver
@@ -162,7 +149,7 @@ komen binnen via de image en de updater, zonder dat je Claude Code opnieuw hoeft
 `/health` geeft de status van het dashboard als JSON (zonder toegangscode; Docker gebruikt het als healthcheck),
 `/stats` de cijfers van de afgelopen 14 dagen. Tests draaien met `npm test` (Node 18 of nieuwer), ook bij elke pull request.
 
-Instellingen via omgevingsvariabelen: `AGENT_STUDIO_PORT`, `AGENT_STUDIO_HOST`, `AGENT_STUDIO_TOKEN`, `AGENT_STUDIO_DATA`, `AGENT_STUDIO_APPROVE_WAIT`,
+Instellingen via omgevingsvariabelen: `AGENT_STUDIO_PORT`, `AGENT_STUDIO_HOST`, `AGENT_STUDIO_TOKEN`, `AGENT_STUDIO_DATA`,
 en voor de hook zonder plugin `AGENT_STUDIO_URL`.
 
 ## Images publiceren op Docker Hub (voor de beheerder)
