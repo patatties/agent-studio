@@ -209,29 +209,6 @@
     .bubble.pop, .bubble[data-status="waiting"], .wallstats div.flash b, .toast { animation: none !important; }
     aside, #log { transition: none; }
   }
-  /* ── Jouw beurt: wachtrij met alles wat jou nodig heeft ── */
-  #turns { position: fixed; top: 46px; left: 10px; width: 330px; max-height: calc(100vh - 110px); overflow: auto; z-index: 3; display: none;
-    flex-direction: column; gap: 8px; pointer-events: auto; }
-  #turns.has { display: flex; }
-  #turns h4 { margin: 0; font: 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); display: flex; justify-content: space-between; }
-  .tcard { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-left-width: 8px; padding: 7px 9px; font: 12px/1.4 system-ui, sans-serif;
-    box-shadow: 3px 3px 0 rgba(14, 11, 26, .45); }
-  .tcard[data-k="akkoord"], .tcard[data-k="vraag"], .tcard[data-k="plan"], .tcard[data-k="wacht"] { border-left-color: var(--wait); }
-  .tcard[data-k="fout"] { border-left-color: #b03a2e; background: #fff1ee; }
-  .tcard[data-k="klaar"] { border-left-color: var(--ok); }
-  .tcard[data-k="stil"] { border-left-color: #9d97bd; }
-  .tcard .who { display: flex; justify-content: space-between; gap: 6px; font: 10px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-  .tcard .who b { color: var(--ink); cursor: pointer; }
-  .tcard .who time { white-space: nowrap; }
-  .tcard .who time.long { color: var(--wait); font-weight: bold; }
-  .tcard p { margin: 4px 0 0; overflow-wrap: anywhere; }
-  .tcard p.q { font-weight: 600; }
-  .tcard code, .tcard pre { display: block; margin: 5px 0 0; background: #1d1730; color: #f6f6f0; padding: 4px 6px; font: 11px/1.4 var(--mono); white-space: pre-wrap;
-    overflow-wrap: anywhere; max-height: 9.5em; overflow: auto; }
-  .tcard .row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; align-items: center; }
-  .tcard .btn { font: 11px var(--mono); padding: 3px 8px; }
-  .tcard .meta { font: 10.5px var(--mono); color: var(--muted); margin-top: 3px; }
-  .tcard a { color: #2f4a7a; }
   .ctxbar { display: inline-block; width: 60px; height: 6px; background: #2a2445; vertical-align: middle; margin-right: 6px; }
   .ctxbar i { display: block; height: 100%; }
 </style>
@@ -254,7 +231,6 @@
 </div>
 <div id="board"></div>
 <div id="quota"></div>
-<div id="turns"></div>
 <div class="modal" id="card-modal"><div class="box"><header><h3 id="card-title"></h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="card-body"></div></div></div>
 <div class="modal" id="help-modal"><div class="box"><header><h3>Wat zie ik hier?</h3><button class="btn" data-close>Begrepen</button></header><div class="body" id="help-body"></div></div></div>
 <div class="modal" id="week-modal"><div class="box"><header><h3>Afgelopen 14 dagen</h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="week-body"></div></div></div>
@@ -627,7 +603,7 @@ function drawRoom(r, t) {
   const x = Math.round(r.x), y = Math.round(r.y), w = Math.round(r.w), h = Math.round(r.h);
   if (w < 8 || h < 8) return;
   const th = r.theme, wallH = h < 64 ? 11 : 16;
-  px(x, y, w, h, '#0e0b1a');                                           // buitenmuur
+  px(x, y, w, h, r.active ? tone(th.trim, -1) : '#0e0b1a');              // tussenwand (buiten het kantoor: buitenmuur)
   px(x + 1, y + 1, w - 2, h - 2, tone(th.trim, -2));
   ctx.save(); ctx.translate(x + 2, y + 2 + wallH);
   ctx.fillStyle = floorPattern(th); ctx.fillRect(0, 0, w - 4, h - 4 - wallH); ctx.restore();
@@ -659,6 +635,10 @@ function dimRoom(r) {
 
 // ───────────────────────── toestand ─────────────────────────
 let S = 3, W = 0, H = 0, TOP = 13;
+// Het kantoor: muur bovenin met de deur, een gang eronder. Poppetjes lopen in canvas-pixels per seconde.
+const OFFICE_WALL = 24, HALL = 16, WALK = 46, SHRINK_MS = 45000, LINGER_MS = 20000, AWAY_MS = 10 * 60 * 1000;
+const OFFICE_THEME = { type: 'wood', a: '#b48a62', b: '#a87e57', c: '#8d6747', wall: '#e6dcc6', trim: '#7d5f48' };
+let office = null, door = null, doorOpen = 0, syncs = 0;
 let state = { agents: [], projects: [], tasks: [] };
 const rooms = new Map(), workers = new Map();
 let particles = [], couriers = [], rings = [];
@@ -765,6 +745,15 @@ function parentNameOf(a) { return a && a.sub ? (a.parentName || a.boss || 'de le
 function relOf(a) { return a && a.sub ? `subagent van ${parentNameOf(a)}` : 'agent'; }
 function fullName(a) { return a ? `${a.name} (${relOf(a)})` : ''; }
 
+// Wie is er op kantoor? Een agent die al een tijd klaar is, loopt naar huis; met een nieuwe opdracht komt hij terug.
+const idleSince = new Map();
+function present(a, first) {
+  if (a.sub || a.status !== 'idle') { idleSince.delete(a.id); return true; }
+  if (!idleSince.has(a.id)) idleSince.set(a.id, first ? a.changed || serverNow() : serverNow());
+  return serverNow() - idleSince.get(a.id) < AWAY_MS;
+}
+const canWalk = () => !!door && !reduceMotion.matches;
+
 function sync(st) {
   state = st;
   showVersion(st);
@@ -774,14 +763,16 @@ function sync(st) {
   for (const p of st.projects) { seen.add(p.id); if (!rooms.has(p.id)) rooms.set(p.id, newRoom(p)); const r = rooms.get(p.id); r.name = p.name; r.folders = p.folders || [p.id]; r.stats = p.stats || {}; r.burn = p.burn || 0; }
   for (const [id, r] of rooms) if (!seen.has(id)) { if (r.plate) r.plate.remove(); if (r.stats_el) r.stats_el.remove(); rooms.delete(id); }
 
-  const ids = new Set();
+  const ids = new Set(), first = syncs++ === 0;
   for (const a of st.agents) {
+    if (!present(a, first)) continue;
     ids.add(a.id);
     let w = workers.get(a.id);
     if (!w) {
-      w = { id: a.id, a, pos: null, vx: 0, vy: 0, born: now, dying: 0, hop: 0, ph: (hash(a.id) % 100) / 10, fresh: true, popAt: now };
+      w = { id: a.id, a, pos: null, vx: 0, vy: 0, born: now, dying: 0, hop: 0, ph: (hash(a.id) % 100) / 10, fresh: true, popAt: now, initial: first };
       workers.set(a.id, w);
     } else {
+      if (w.dying && w.route === 'out') { w.route = 'move'; w.leg = 0; }   // toch terug: loop weer naar je plek
       w.dying = 0;
       const room = rooms.get(a.project);
       if (a.lastSeen !== w.a.lastSeen && room && a.status === 'working') room.pulse = Math.min(5, room.pulse + 1);
@@ -792,7 +783,11 @@ function sync(st) {
     }
     w.a = a;
   }
-  for (const [id, w] of workers) if (!ids.has(id) && !w.dying) { w.dying = now; if (w.pos) despawnFx(w); }
+  for (const [id, w] of workers) if (!ids.has(id) && !w.dying) {
+    w.dying = now;
+    if (w.pos && canWalk()) { w.route = 'out'; w.leg = 0; w.outX = w.pos.x; w.seatX = w.pos.x; w.seatY = w.pos.y; }
+    else if (w.pos) despawnFx(w);
+  }
 
   const n = st.agents.length, busy = st.agents.filter((a) => a.status === 'working' || a.status === 'thinking').length;
   const wait = st.agents.filter((a) => a.status === 'waiting').length, done = st.agents.filter((a) => a.status === 'idle' && !a.sub).length;
@@ -817,8 +812,17 @@ function layout(t) {
   for (const w of workers.values()) { const r = rooms.get(w.a.project); if (r) r.n++; }
   const active = [], idle = [];
   if (focusRoom && !(rooms.get(focusRoom) || {}).n) setFocus(null);
+  const nowMs = performance.now();
   for (const r of rooms.values()) {
-    const was = r.active; r.active = r.n > 0;
+    // Rust: een kamer groeit in stapjes en krimpt pas als hij een tijd te ruim is.
+    // Wordt hij leeg, dan blijft hij nog even staan, zodat wie vertrekt rustig de deur uit kan lopen.
+    const want = seatStep(r.n);
+    if (want > (r.seats || 0)) { r.seats = want; r.shrinkAt = 0; }
+    else if (want < r.seats) { if (!r.shrinkAt) r.shrinkAt = nowMs; else if (nowMs - r.shrinkAt > SHRINK_MS) { r.seats = want; r.shrinkAt = 0; } }
+    else r.shrinkAt = 0;
+    if (r.n) r.emptyAt = 0; else if (r.active && !r.emptyAt) r.emptyAt = nowMs;
+    const was = r.active; r.active = r.n > 0 || (!!r.emptyAt && nowMs - r.emptyAt < LINGER_MS && !firstSync);
+    if (!r.active) { r.seats = 0; r.emptyAt = 0; }
     if (r.active && !was) r.activeSince = performance.now();
     if (r.active) { if (r.lastN !== undefined && r.n > r.lastN && !firstSync) SFX.grow(); r.lastN = r.n; }
     else r.lastN = 0;
@@ -830,8 +834,11 @@ function layout(t) {
 
   const stripH = idle.length ? 46 : 0;
   const qw = Math.ceil(QUOTA_W / S);
-  const lw = turnsWidth ? Math.ceil(turnsWidth / S) : 0;   // links ruimte voor de wachtrij "Jouw beurt"
-  const main = { x: 3 + lw, y: TOP + 3, w: W - 6 - qw - lw, h: H - TOP - stripH - 6 };
+  // Het hele scherm is één kantoor: bovenin de muur met ramen en de deur, daaronder een gang, dan de afdelingen.
+  office = { x: 2, y: TOP + 2, w: W - 4, h: H - TOP - stripH - 4 };
+  door = { x: Math.round(office.x + (office.w - qw) / 2), y: office.y + 2 + OFFICE_WALL, hall: office.y + 2 + OFFICE_WALL + 8 };
+  const top = office.y + 2 + OFFICE_WALL + HALL;
+  const main = { x: office.x + 6, y: top, w: office.w - 12 - qw, h: office.y + office.h - 6 - top };
   if (idle.length) {
     const rw = Math.min(46, Math.floor((W - 6) / idle.length)), x0 = Math.round((W - rw * idle.length) / 2);
     idle.forEach((r, i) => { r.tx = x0 + i * rw + 1; r.ty = H - stripH + 1; r.tw = rw - 2; r.th = stripH - 4; });
@@ -840,8 +847,8 @@ function layout(t) {
     let total = 0, N = 0;
     for (const r of active) {
       // Alleen het aantal bureaus bepaalt de maat: tekst en activiteit laten de kamers niet meer ademen.
-      r.weight = r.n * SLOT_W * SLOT_H + 700;
-      total += r.weight; N += r.n;
+      r.weight = r.seats * SLOT_W * SLOT_H + 700;
+      total += r.weight; N += r.seats;
     }
     const cap = main.w * main.h, cols = Math.ceil(Math.sqrt(N * 1.3)), rows = Math.ceil(N / cols);
     // Geef de kamers zoveel lucht dat elk bureau met tekstballon past, tot de vloer vol is. Daarna wordt het duwen.
@@ -854,7 +861,7 @@ function layout(t) {
       bw = Math.min(main.w, A / bh);
       splitRects(active, main.x + (main.w - bw) / 2, main.y + (main.h - bh) / 2, bw, bh);
       let q = 9;
-      for (const r of active) q = Math.min(q, fitQ(r.n, r.tw - 8, r.th - 14).q);
+      for (const r of active) q = Math.min(q, fitQ(r.seats, r.tw - 8, r.th - 14).q);
       if (q >= 1 || fill >= 1) break;
     }
     fighting = fill >= 1;
@@ -863,6 +870,8 @@ function layout(t) {
   } else fighting = false;
 }
 
+// Stoelen per kamer in stapjes: 1-4, dan per 2 tot 12, daarna per 3.
+function seatStep(n) { return n <= 4 ? n : n <= 12 ? Math.ceil(n / 2) * 2 : Math.ceil(n / 3) * 3; }
 function fitQ(n, aw, ah) {
   let best = null;
   for (let c = 1; c <= n; c++) { const rr = Math.ceil(n / c), q = Math.min(aw / c / SLOT_W, ah / rr / SLOT_H); if (!best || q > best.q) best = { c, r: rr, q }; }
@@ -884,11 +893,11 @@ function pyramid(teams, C) {
   return { shelves, rows: shelves.reduce((n, sh) => n + sh.h, 0), cols: Math.max(1, ...shelves.map((sh) => sh.w)) };
 }
 function slotsFor(r) {
-  const list = [...workers.values()].filter((w) => w.a.project === r.id);
+  const list = [...workers.values()].filter((w) => w.a.project === r.id && !w.dying);
   const leads = list.filter((w) => !w.a.sub).sort((a, b) => a.a.since - b.a.since);
   const teams = leads.map((l) => [l, ...list.filter((s) => s.a.parent === l.id).sort((a, b) => a.a.since - b.a.since)]);
   for (const s of list) if (!teams.some((t) => t.includes(s))) teams.push([s]);
-  const ax = r.x + 3, ay = r.y + 9, aw = r.w - 6, ah = r.h - 12, n = list.length;
+  const ax = r.x + 3, ay = r.y + 9, aw = r.w - 6, ah = r.h - 12, n = Math.max(list.length, r.seats || 0);
   let best = null;
   for (let C = 1; C <= Math.max(1, n); C++) {
     const p = pyramid(teams, C);
@@ -904,7 +913,7 @@ function slotsFor(r) {
     for (const b of shelf.blocks) {
       const place = (w, col, row, span) => {
         w.tx = x0 + (b.x + (b.bw - span) / 2 + col + 0.5) * sw; w.ty = y0 + (top + row + 1) * sh - 6; w.sw = sw; w.sh = sh;
-        w.team = w.a.sub ? w.a.parent : w.id; w.row = r.id + ':' + (top + row); w.subRow = row;
+        w.team = w.a.sub ? w.a.parent : w.id; w.row = r.id + ':' + (top + row); w.subRow = row; w.seat = `${r.id}:${top + row}:${b.x + col}`;
       };
       const [lead, ...subs] = b.t;
       place(lead, 0, 0, 1);
@@ -916,7 +925,7 @@ function slotsFor(r) {
 // Een kleed onder elk team, zodat je ziet wie bij wie hoort.
 function drawRugs(ws) {
   const groups = new Map();
-  for (const w of ws) { if (!w.pos || w.dying) continue; const k = w.a.project + '|' + w.team; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); }
+  for (const w of ws) { if (!w.pos || w.dying || w.route) continue; const k = w.a.project + '|' + w.team; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); }
   for (const g of groups.values()) {
     if (g.length < 2) continue;
     const xs = g.map((w) => w.pos.x), ys = g.map((w) => w.pos.y);
@@ -984,6 +993,87 @@ function drawCourier(c) {
   if (Math.random() < 0.6) particles.push({ x: x + 4, y: y + 4, vx: 0, vy: 6, life: 0.3, age: 0, col: c.kind === 'done' ? '#b5ffd9' : '#fff7c2', s: 1 });
 }
 
+// ───────────────────────── het kantoor en de lopers ─────────────────────────
+function drawOffice(t) {
+  const o = office; if (!o || o.w < 40 || o.h < 40) return;
+  const x = Math.round(o.x), y = Math.round(o.y), w = Math.round(o.w), h = Math.round(o.h), th = OFFICE_THEME;
+  px(x, y, w, h, '#0e0b1a');
+  ctx.save(); ctx.translate(x + 2, y + 2 + OFFICE_WALL);
+  ctx.fillStyle = floorPattern(th); ctx.fillRect(0, 0, w - 4, h - 4 - OFFICE_WALL); ctx.restore();
+  px(x + 2, y + 2 + OFFICE_WALL, w - 4, 3, 'rgba(29,23,48,.25)');
+  px(x + 2, y + 2, w - 4, OFFICE_WALL, th.wall); px(x + 2, y + 2, w - 4, 1, tone(th.wall, 2));
+  px(x + 2, y + OFFICE_WALL - 1, w - 4, 3, th.trim); px(x + 2, y + OFFICE_WALL - 1, w - 4, 1, tone(th.trim, 2));
+  // ramen langs de muur, met de deur in het midden vrij
+  const qw = Math.ceil(QUOTA_W / S);
+  for (let wx = x + 14; wx + 14 < x + w - qw; wx += 34) if (Math.abs(wx + 7 - door.x) > 26) drawDecor(0, wx, y + 7, true, hash('kantoor') + wx);
+  drawDecor(4, door.x + 15, y + 10, true, 0);
+  drawDoor(t);
+}
+function drawDoor(t) {
+  const dx = door.x - 8, dy = door.y - 19, open = clamp(1 - (t - doorOpen - 0.8) / 0.4, 0, 1);
+  px(dx - 2, dy - 2, 20, 21, '#5a3e2b'); px(dx - 2, dy - 2, 20, 1, '#8d6a4f');           // kozijn
+  px(dx, dy, 16, 19, '#1d1730');                                                       // de opening
+  px(dx, dy + 13, 16, 6, '#2a2445');
+  const dw = Math.round(16 - 13 * open);                                               // deurblad draait open
+  px(dx, dy, dw, 19, '#a9744a'); px(dx, dy, dw, 1, '#c8935a'); px(dx + dw - 1, dy, 1, 19, '#7a5236');
+  if (dw > 8) { px(dx + 3, dy + 3, dw - 6, 5, '#94653f'); px(dx + 3, dy + 11, dw - 6, 5, '#94653f'); px(dx + dw - 4, dy + 9, 2, 2, '#f7c948'); }
+  px(dx - 1, door.y + 1, 18, 4, '#6b5ca6'); px(dx - 1, door.y + 1, 18, 1, '#8b7cc4');   // deurmat
+  // bordje boven de deur
+  px(dx + 1, dy - 7, 14, 5, '#1d1730'); px(dx + 2, dy - 6, 12, 3, '#3fd18b');
+}
+// Lopen langs vaste punten: door de deur, de gang in, dan recht naar je bureau (en andersom naar huis).
+function legs(w) {
+  if (w.route === 'in') return [{ x: door.x, y: door.hall }, { x: w.tx, y: door.hall }, { x: w.tx, y: w.ty }];
+  if (w.route === 'out') return [{ x: w.outX, y: door.hall }, { x: door.x, y: door.hall }, { x: door.x, y: door.y - 2 }];
+  return [{ x: w.tx, y: w.ty }];
+}
+function walk(w, t, dt) {
+  if (!w.route && !w.dying && w.at && w.seat && w.at !== w.seat && canWalk()) { w.route = 'move'; w.leg = 0; }
+  if (!w.route) {
+    if (w.dying) return;
+    // Zit je al: schuif rustig mee als de kamer van maat verandert.
+    const k = 1 - Math.exp(-dt * 6);
+    w.pos.x += (w.tx - w.pos.x) * k; w.pos.y += (w.ty - w.pos.y) * k; w.at = w.seat;
+    return;
+  }
+  const pts = legs(w);
+  let step = WALK * dt;
+  while (step > 0 && w.leg < pts.length) {
+    const p = pts[w.leg], dx = p.x - w.pos.x, dy = p.y - w.pos.y, d = Math.hypot(dx, dy);
+    if (d <= step) { w.pos.x = p.x; w.pos.y = p.y; step -= d; w.leg++; }
+    else { w.pos.x += dx / d * step; w.pos.y += dy / d * step; w.dir = Math.abs(dx) > 0.5 ? Math.sign(dx) : w.dir; step = 0; }
+  }
+  if (w.route === 'out' && w.leg >= pts.length - 1 && Math.abs(w.pos.y - door.hall) < 1) doorOpen = t;
+  if (w.leg < pts.length) return;
+  if (w.route === 'out') { w.home = true; doorOpen = t; SFX.out(); return; }
+  const fresh = w.route === 'in';
+  w.route = null; w.at = w.seat; w.hop = t;
+  if (fresh) arrived(w);
+}
+function arrived(w) {
+  const par = workers.get(w.a.parent);
+  if (par && par.pos && !par.route && !firstSync) courier(par, w, 'task');
+  rings.push({ x: w.pos.x, y: w.pos.y - 14, age: 0, col: '#fff7c2' });
+}
+function drawEmptyDesk(w, t) {
+  // Het bureau staat al klaar als je binnenkomt, en verdwijnt rustig als je vertrekt.
+  const sx = w.route === 'out' ? w.seatX : w.tx, sy = w.route === 'out' ? w.seatY : w.ty;
+  if (sx === undefined) return;
+  const a = w.route === 'out' ? clamp(1 - (t - w.dying) / 2, 0, 1) : 1;
+  if (a <= 0) return;
+  ctx.globalAlpha = a; ctx.drawImage(deskFrame(w.id, 'empty'), Math.round(sx - UW / 2), Math.round(sy - UH)); ctx.globalAlpha = 1;
+}
+function drawWalker(w, t) {
+  const x = Math.round(w.pos.x - UW / 2), y = Math.round(w.pos.y - UH);
+  const f = Math.floor(t * 7 + w.ph) % 2, bob = f ? -1 : 0, pants = tone(traits(w.id).cloth2, -2), shoe = '#1d1730';
+  px(x + 10, y + UH - 2, UW - 20, 2, 'rgba(29,23,48,.25)');                            // schaduw
+  // benen: om en om een stap
+  const lx = x + OX + 3, rx = x + OX + 8, top = y + 29;
+  px(lx, top, 3, f ? 6 : 7, pants); px(rx, top, 3, f ? 7 : 6, pants);
+  px(lx - 1, top + (f ? 6 : 7), 4, 1, shoe); px(rx, top + (f ? 7 : 6), 4, 1, shoe);
+  ctx.drawImage(devFrame(w.id, { blink: 0, hands: f + 1, mood: w.route === 'out' ? 'happy' : 'n', wave: 0 }), x, y - 3 + bob);
+}
+
 let last = performance.now() / 1000;
 function frame() {
   const t = performance.now() / 1000, dt = Math.min(0.05, t - last);
@@ -994,8 +1084,9 @@ function frame() {
   for (const r of rooms.values()) {
     if (r.tx === undefined) continue;
     if (r.x === null) { r.x = r.tx + r.tw / 2; r.y = r.ty + r.th / 2; r.w = 0; r.h = 0; }
-    spring(r, 'x', 'vx', r.tx, 130, 13, dt); spring(r, 'y', 'vy', r.ty, 130, 13, dt);
-    spring(r, 'w', 'vw', r.tw, 130, 13, dt); spring(r, 'h', 'vh', r.th, 130, 13, dt);
+    // Kritisch gedempt: kamers schuiven rustig naar hun plek, zonder na te veren.
+    spring(r, 'x', 'vx', r.tx, 40, 12.6, dt); spring(r, 'y', 'vy', r.ty, 40, 12.6, dt);
+    spring(r, 'w', 'vw', r.tw, 40, 12.6, dt); spring(r, 'h', 'vh', r.th, 40, 12.6, dt);
     r.w = Math.max(0, r.w); r.h = Math.max(0, r.h);
     r.lit = clamp(r.lit + (r.active ? 3 : -1.5) * dt, 0, 1);
     r.pulse *= Math.exp(-dt / 2.6);
@@ -1009,13 +1100,17 @@ function frame() {
   }
   for (const r of rooms.values()) if (r.active && r.x !== null && !outOfFocus(r.id)) slotsFor(r);
   for (const [id, w] of workers) {
-    if (w.dying && t - w.dying > 0.45) { if (w.bubble) w.bubble.remove(); if (w.tag) w.tag.remove(); if (w.sign) w.sign.remove(); workers.delete(id); if (selected === id) { selected = null; renderPanel(); } continue; }
+    if (w.dying && (w.route === 'out' ? w.home || t - w.dying > 40 : t - w.dying > 0.45)) { if (w.bubble) w.bubble.remove(); if (w.tag) w.tag.remove(); if (w.sign) w.sign.remove(); workers.delete(id); if (selected === id) { selected = null; renderPanel(); } continue; }
     if (w.tx === undefined) continue;
-    if (!w.pos) { w.pos = { x: w.tx, y: w.ty, vx: 0, vy: 0 }; w.born = t; spawnFx(w); const par = workers.get(w.a.parent); if (par && par.pos && !firstSync) courier(par, w, 'task'); }
-    if (!w.dying) { spring(w.pos, 'x', 'vx', w.tx, 150, 19, dt); spring(w.pos, 'y', 'vy', w.ty, 150, 19, dt); }
+    if (!w.pos) {
+      if (w.initial || !canWalk()) { w.pos = { x: w.tx, y: w.ty, vx: 0, vy: 0 }; w.born = t; w.at = w.seat; if (!w.initial) { spawnFx(w); arrived(w); } }
+      else { w.pos = { x: door.x, y: door.y - 2, vx: 0, vy: 0 }; w.born = t - 1; w.route = 'in'; w.leg = 0; doorOpen = t; SFX.in(); }
+    }
+    walk(w, t, dt);
   }
 
   ctx.fillStyle = getVoid(); ctx.fillRect(0, 0, W, H);
+  drawOffice(t);
   const order = [...rooms.values()].filter((r) => r.x !== null).sort((a, b) => a.active - b.active);
   for (const r of order) {
     drawRoom(r, t);
@@ -1023,11 +1118,12 @@ function frame() {
   }
   const ws = [...workers.values()].filter((w) => w.pos && !outOfFocus(w.a.project)).sort((a, b) => a.pos.y - b.pos.y);
   drawRugs(ws);
-  for (const w of ws) { const p = workers.get(w.a.parent); if (p && p.pos && !w.dying && w.a.status !== 'gone' && (w.subRow || 1) <= 1) drawLink(p, w, t); }
-  for (const w of ws) drawWorker(w, t);
+  for (const w of ws) if (w.route) drawEmptyDesk(w, t);
+  for (const w of ws) { const p = workers.get(w.a.parent); if (p && p.pos && !p.route && !w.route && !w.dying && w.a.status !== 'gone' && (w.subRow || 1) <= 1) drawLink(p, w, t); }
+  for (const w of ws) if (w.route) drawWalker(w, t); else drawWorker(w, t);
   for (const r of order) dimRoom(r);
-  for (const w of ws) if (w.mini && !w.dying) drawMini(w, t);
-  for (const w of ws) if (!w.dying) drawSleepy(w, t);
+  for (const w of ws) if (w.mini && !w.dying && !w.route) drawMini(w, t);
+  for (const w of ws) if (!w.dying && !w.route) drawSleepy(w, t);
   // gedachtenbolletjes tussen hoofd en ballon
   for (const w of ws) if (!w.mini && !w.dying) { const x = Math.round(w.pos.x), y = Math.round(w.pos.y) - UH; px(x - 1, y - 1, 3, 3, '#1d1730'); px(x, y, 1, 1, '#fffdf3'); px(x + 2, y - 5, 4, 4, '#1d1730'); px(x + 3, y - 4, 2, 2, '#fffdf3'); }
 
@@ -1119,7 +1215,7 @@ function placeDom(t) {
     }
     const a = w.a, headTop = w.pos.y - UH - 1, slotTop = w.pos.y + 6 - w.sh;
     const bw = Math.min(300, Math.round(w.sw * S) - 12), availH = Math.round((headTop - 6 - slotTop) * S) - 4;
-    w.mini = bw < 72 || availH < 22 || !!w.dying;
+    w.mini = bw < 72 || availH < 22 || !!w.dying || !!w.route;
     w.bubble.style.display = w.mini || performance.now() / 1000 - w.born < 0.3 ? 'none' : '';
     if (!w.mini) {
       const tight = availH < 92;
@@ -1139,7 +1235,7 @@ function placeDom(t) {
       w.bubble.style.bottom = Math.round(innerHeight - (headTop - 6) * S) + 'px';
       if (w.popAt) { w.bubble.classList.remove('pop'); void w.bubble.offsetWidth; w.bubble.classList.add('pop'); w.popAt = 0; }
     }
-    w.tag.style.display = w.dying ? 'none' : '';
+    w.tag.style.display = w.dying || w.route ? 'none' : '';
     w.tag.innerHTML = '';
     w.tag.title = `${fullName(a)} · ${a.role} · ${STATUS[a.status] || a.status}`;
     w.tag.append(a.name + ' ');
@@ -1156,7 +1252,7 @@ function placeDom(t) {
     // Bordje op het bureau met het project waaraan deze agent werkt.
     if (!w.sign) { w.sign = document.createElement('div'); w.sign.className = 'sign'; ui.append(w.sign); }
     setText(w.sign, a.deskLabel || '');
-    w.sign.style.display = w.dying || !a.deskLabel ? 'none' : '';
+    w.sign.style.display = w.dying || w.route || !a.deskLabel ? 'none' : '';
     w.sign.style.left = Math.round(w.pos.x * S) + 'px'; w.sign.style.top = Math.round((w.pos.y - 9) * S) + 'px';
     w.sign.style.maxWidth = Math.round((UW + 24) * S) + 'px';
   }
@@ -1636,6 +1732,7 @@ function openHelp(first) {
   localStorage.setItem('studio-help-seen', '1');
   const items = [
     ['🏢', 'Elke kamer is een project', 'Verlichte kamers zijn bezig, donkere kamertjes onderin zijn rustig. Klik op een naambordje om het project te hernoemen; met ⤢ zet je alleen die kamer in beeld.'],
+    ['🚪', 'Eén groot kantoor met een deur', 'Nieuwe agents komen bovenin door de deur binnen en lopen naar hun bureau, bij hun opdrachtgever. Wie klaar is, loopt aan het eind weer de deur uit. Een agent die al 10 minuten klaar is, gaat naar huis en komt terug zodra hij een nieuwe opdracht krijgt.'],
     ['🧑‍💻', 'Elke developer is een Claude-agent', 'De <b>lead developer</b> is je eigen sessie. Collega\'s eronder zijn helpers die de lead inschakelt; ze staan samen op een gekleurd <b>kleed</b>, met een stippellijn naar hun lead.'],
     ['💬', 'De ballon', 'Bovenaan het doel van de agent, daaronder wat hij nu doet. Klik erop voor de hele gedachtenstroom.'],
     [lampHtml('#f7c948') + lampHtml('#5aa2ff'), 'Het lampje op het bureau', `${lampHtml('#f7c948')} werkt · ${lampHtml('#5aa2ff')} denkt na · ${lampHtml('#ff5a43')} wacht op jou (knippert) · ${lampHtml('#3fd18b')} klaar.`],
@@ -1644,7 +1741,6 @@ function openHelp(first) {
     ['📋', 'Het scorebord aan de muur', 'Cijfers van vandaag voor dat project: opdrachten, afgeronde jobs, wijzigingen, testrondes en tokens. Beweeg erover voor uitleg. De <b>Week</b>-knop toont de afgelopen 14 dagen.'],
     ['🪴', 'De kamerplant', 'Groeit mee met het aantal wijzigingen van vandaag. Bij 150 bloeit hij.'],
     ['🟦', 'De quotumring rechtsboven', 'Hoeveel van je weekquotum en 5-uursvenster op is, en hoe snel tokens nu gaan.'],
-    ['🙋', 'Jouw beurt (links)', 'Alles wat jou nodig heeft op één stapel: toestemming, vragen van Claude, plannen, agents die klaar zijn of vastzitten. Het kantoor kijkt alleen mee: antwoorden en opdrachten geven doe je in Claude zelf.'],
     ['⚠️', 'Fouten', 'Een geel uitroepteken: er mislukte net een stap. Een rood bord: Claude stopte door een fout, zoals een bereikte limiet.'],
     ['🔔', 'Niets missen', 'Bovenin staat hoeveel agents op je wachten: klik erop om ze één voor één te openen. Zet met het belletje 🔕 <b>meldingen</b> aan voor een seintje van je browser, en open het <b>Logboek</b> voor alles wat er gebeurde.'],
     ['🏷️', 'Wie is wie', 'Iedereen aan tafel staat bij naam: een <b>agent</b> of een <b>subagent van …</b>, met de agent voor wie hij werkt. Klik op <b>Team</b> voor het complete overzicht van deze instance: per kamer elke agent met zijn subagents.'],
@@ -1685,77 +1781,19 @@ function afterSync(st, wait) {
   if (hoverId && lastMouse) showHover(workers.get(hoverId), ...lastMouse);
 }
 
-// ───────────────────────── jouw beurt: wat er op jou wacht (antwoorden doe je in Claude zelf) ─────────────────────────
-let turnsWidth = 0;
-const seenDone = new Set(JSON.parse(localStorage.getItem('studio-seen') || '[]'));
-function markSeen(id) { seenDone.add(id); localStorage.setItem('studio-seen', JSON.stringify([...seenDone].slice(-200))); renderTurns(); }
-const agentById = (id) => state.agents.find((a) => a.id === id);
-function waited(t) { const m = Math.floor((serverNow() - t) / 60000); return m < 1 ? 'net' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} u ${m % 60} min`; }
-
-function turnItems() {
-  const items = [];
-  for (const a of state.agents) {
-    if (a.status === 'waiting') items.push({ id: 'w' + a.id + ':' + (a.changed || 0), k: 'wacht', t: a.changed || a.lastSeen, a });
-    else if (a.apiError && a.status === 'idle') items.push({ id: 'e' + a.id + ':' + a.apiError.t, k: 'fout', t: a.apiError.t, a });
-    else if (!a.sub && a.status === 'idle' && a.result && !seenDone.has(a.id + ':' + a.result.end)) items.push({ id: 'k' + a.id + ':' + a.result.end, k: 'klaar', t: a.result.end, a });
-    else if (isSleepy(a)) items.push({ id: 's' + a.id, k: 'stil', t: a.lastSeen, a });
-  }
-  const rank = { wacht: 1, fout: 2, stil: 3, klaar: 4 };
-  return items.sort((x, y) => rank[x.k] - rank[y.k] || (x.k === 'klaar' ? y.t - x.t : x.t - y.t));
-}
+// ───────────────────────── herinneringen: wie al lang op je wacht ─────────────────────────
+// Er staat geen wachtrij meer in beeld; met meldingen aan krijg je nog wel een seintje als iemand al lang wacht.
+const turnsWidth = 0;
 function openAgent(a) { if (!a) return; if (outOfFocus(a.project)) setFocus(null); selected = a.id; renderPanel(); }
-function turnCard(it) {
-  const a = it.a || {}, card = el('div', 'tcard'); card.dataset.k = it.k; card.dataset.id = it.id;
-  const who = el('div', 'who'), name = el('b', '', `${fullName(a)} · ${a.projectName || ''}`);
-  name.title = 'Open de gedachtenstroom'; name.onclick = () => openAgent(a);
-  const tm = el('time'); tm.dataset.t = it.t; who.append(name, tm); card.append(who);
-  if (it.k === 'wacht') {
-    card.append(el('p', 'q', a.short || 'Wacht op jou'), el('p', '', String(a.thought || '').slice(0, 220)));
-    const row = el('div', 'row'), open = el('button', 'btn', 'Bekijken'); open.onclick = () => openAgent(a); row.append(open);
-    card.append(row);
-    card.append(el('div', 'meta', `Antwoord in ${a.engine ? 'Hermes' : 'Claude'} zelf.`));
-  } else if (it.k === 'fout') {
-    card.append(el('p', 'q', `Gestopt door een fout bij ${a.engine ? a.model || 'het model' : 'Claude'}`), el('p', '', a.apiError.text || a.apiError.kind));
-    const row = el('div', 'row'), open = el('button', 'btn', 'Bekijken'); open.onclick = () => openAgent(a); row.append(open); card.append(row);
-  } else if (it.k === 'klaar') {
-    card.append(el('p', 'q', `Klaar: ${a.goal || 'opdracht afgerond'}`));
-    if (a.resultText) card.append(el('div', 'meta', a.resultText));
-    for (const u of (a.result.prs || [])) { const l = el('a', '', u.replace('https://github.com/', '')); l.href = u; l.target = '_blank'; l.rel = 'noopener'; const d = el('div', 'meta'); d.append(l); card.append(d); }
-    const row = el('div', 'row'), open = el('button', 'btn', 'Bekijken'), seen = el('button', 'btn ok', 'Gezien');
-    open.onclick = () => openAgent(a);
-    seen.onclick = () => markSeen(a.id + ':' + a.result.end);
-    row.append(open, seen); card.append(row);
-  } else if (it.k === 'stil') {
-    card.append(el('p', 'q', `Al ${waited(a.lastSeen)} niets gehoord`), el('p', '', 'Misschien vastgelopen, of bezig met een lang commando.'));
-    const row = el('div', 'row'), open = el('button', 'btn', 'Bekijken'); open.onclick = () => openAgent(a); row.append(open); card.append(row);
-  }
-  return card;
-}
+function waited(t) { const m = Math.floor((serverNow() - t) / 60000); return m < 1 ? 'net' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} u ${m % 60} min`; }
 const reminded = new Map();
 function renderTurns() {
-  const box = $('#turns'), items = turnItems();
-  box.classList.toggle('has', items.length > 0);
-  turnsWidth = items.length && innerWidth >= 1000 ? 350 : 0;
-  if (!box.firstChild) box.append(el('h4'));
-  const need = items.filter((x) => x.k !== 'klaar' && x.k !== 'stil').length;
-  setText(box.firstChild, need ? `Jouw beurt · ${need}` : 'Jouw beurt');
-  const have = new Map([...box.querySelectorAll('.tcard')].map((c) => [c.dataset.id, c]));
-  const want = new Set(items.map((x) => x.id));
-  for (const [id, c] of have) if (!want.has(id)) c.remove();
-  let prev = box.firstChild;
-  for (const it of items) {
-    let c = have.get(it.id);
-    if (!c) c = turnCard(it);
-    if (prev.nextSibling !== c) prev.after(c);
-    prev = c;
-    const tm = c.querySelector('.who time'); setText(tm, `wacht ${waited(it.t)}`.replace('wacht net', 'zojuist'));
-    if (it.k === 'klaar') setText(tm, `${waited(it.t)} geleden`.replace('net geleden', 'zojuist'));
-    tm.classList.toggle('long', it.k !== 'klaar' && serverNow() - it.t > 10 * 60000);
-    // Herinnering: wacht iets langer dan 10 minuten, dan hooguit één melding per uur.
-    if (it.k !== 'klaar' && it.k !== 'stil' && notifyOn && document.hidden && serverNow() - it.t > 10 * 60000 && Date.now() - (reminded.get(it.id) || 0) > 36e5) {
-      reminded.set(it.id, Date.now());
-      try { new Notification(`${fullName(it.a || { name: 'Een agent' })} wacht al ${waited(it.t)}`, { body: (it.a || {}).projectName || '', tag: 'herinnering-' + it.id }); } catch { /* geen meldingen */ }
-    }
+  if (!notifyOn || !document.hidden) return;
+  for (const a of state.agents) {
+    const t = a.status === 'waiting' ? a.changed || a.lastSeen : 0, id = a.id + ':' + t;
+    if (!t || serverNow() - t <= 10 * 60000 || Date.now() - (reminded.get(id) || 0) <= 36e5) continue;
+    reminded.set(id, Date.now());
+    try { new Notification(`${fullName(a)} wacht al ${waited(t)}`, { body: a.projectName || '', tag: 'herinnering-' + id }); } catch { /* geen meldingen */ }
   }
 }
 setInterval(() => { if (state.agents) renderTurns(); }, 15000);

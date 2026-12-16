@@ -21,12 +21,13 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
 - Is een lead klaar, dan volgt er confetti. Mijlpalen (eerste testronde, 100 wijzigingen, 1M tokens…) verschijnen als melding onderin.
 - **Logboek** (`L`) toont wat er gebeurde, **Week** (`S`) de cijfers van de afgelopen 14 dagen per project, **Team** (`T`) wie werkt voor wie.
   Met ⤢ op een naambordje (of `F`) zet je één kamer groot in beeld.
-- Iedereen staat bij naam en soort: een **agent** of een **subagent van …**, op zijn naambordje, in het kaartje, in het logboek, op het takenbord en in **Jouw beurt**.
+- Iedereen staat bij naam en soort: een **agent** of een **subagent van …**, op zijn naambordje, in het kaartje, in het logboek, en op het takenbord.
   Het **Team**-overzicht toont de hele instance: per kamer elke agent met de subagents die onder hem werken (ook Hermes-helpers).
 - De ramen volgen de echte klok, en de kamerplant groeit mee met het aantal wijzigingen van vandaag.
-- Links staat **Jouw beurt**: alles waar een agent op jou wacht, het belangrijkste bovenaan, zodat je weet in welke sessie je moet
-  kijken. Klare leads tonen wat ze hebben opgeleverd (bestanden, testrondes, PR's),
-  en een fout bij Claude zelf (zoals een rate limit) zie je direct, met een rood uitroepteken op het bureau.
+- Het scherm is één groot kantoor. Nieuwe agents komen bovenin door de **deur** binnen en lopen naar hun bureau,
+  bij hun opdrachtgever. Wie klaar is, loopt aan het eind de deur weer uit; een lead die al 10 minuten klaar is gaat naar huis
+  en komt terug bij een nieuwe opdracht. Kamers groeien in stapjes en krimpen pas na een tijdje, zodat het beeld rustig blijft.
+- Een fout bij Claude zelf (zoals een rate limit) zie je direct, met een rood uitroepteken op het bureau.
 - Het paneel van een agent toont ook hoe vol zijn geheugen (context) is, mislukte stappen en de bestanden van de laatste opdracht.
 
 Het bestaat uit twee delen: een **plugin** die in Claude Code meldt wat er gebeurt, en een **dashboard** dat het laat zien.
@@ -112,7 +113,7 @@ Start daarna een nieuwe Hermes-sessie (of herstart de gateway). `hermes hooks li
 - Een Hermes-agent krijgt een bureau zoals elke Claude-agent, met **Hermes** voor zijn rol. Op het kaartje staat het model
   (bijvoorbeeld `deepseek-chat`). Helpers die hij met `delegate_task` inzet, schuiven aan als collega's.
 - Opdrachten, wijzigingen, testrondes, tokens, mislukte stappen en fouten bij het model tellen gewoon mee op het scorebord.
-- Toestemming en vragen van Hermes zie je onder **Jouw beurt**; antwoorden doe je in Hermes zelf.
+- Wacht Hermes op toestemming of een antwoord, dan zwaait hij en knippert zijn lampje rood; antwoorden doe je in Hermes zelf.
 - Draait het dashboard ergens anders, vervang dan `127.0.0.1` door dat adres. Hermes waarschuwt bij `http://`; binnen je eigen netwerk kan dat geen kwaad.
 
 ## Dashboard op een thuisserver
