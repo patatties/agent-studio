@@ -7,6 +7,8 @@ const path = require('path');
 const PORT = Number(process.env.AGENT_STUDIO_PORT || 4711);
 const HOST = process.env.AGENT_STUDIO_HOST || '127.0.0.1';
 const TOKEN = process.env.AGENT_STUDIO_TOKEN || '';
+const { makeHermes, signed: hermesSigned } = require('./hermes');
+const hermes = makeHermes();
 const agents = new Map();
 const clients = new Set();
 
@@ -280,7 +282,7 @@ function goalOf(a) {
   const parent = a.sub ? agents.get(a.parent) : null;
   if (parent && !badGoal(parent)) return shortGoal(`Helpt ${parent.name}: ${shortGoal(parent.task)}`);
   // Geen opdracht bekend. Een oude plugin (v1-v3) kan hem na een herstart niet terughalen: zeg dat eerlijk.
-  const old = ((parent || a).hookV || 1) < 4;
+  const old = ((parent || a).hookV || 1) < 4 && !(parent || a).engine;
   if (parent) return old ? `Helpt ${parent.name} · klus onbekend` : `Helpt ${parent.name}`;
   return old ? 'Opdracht onbekend · werk de plugin bij' : `Werkt aan ${displayName(a.projectName)}`;
 }
@@ -663,6 +665,9 @@ function onEvent(body) {
   const a = getAgent(h, named || body.repo || knownRoot(h) || (typeof rawRoot === 'string' ? rawRoot.replace(/\\/g, '/').replace(/\/$/, '') : ''));
   if (!named && a.cwd) { const fromCwd = projectFromPaths([a.cwd]); if (fromCwd && lift(fromCwd) !== a.project) { const proj = touchProject(fromCwd); a.project = proj.id; a.projectName = proj.name; } }
   a.hookV = Number(body.v) || 1;
+  // Een andere agent dan Claude Code (Hermes): welk model hij gebruikt staat op zijn kaartje.
+  if (body.engine) { a.engine = body.engine; if (body.model) a.model = body.model; if (body.provider) a.provider = body.provider; }
+  if (a.engine && a.sub && !a.model) a.model = (agents.get(a.parent) || {}).model || '';
   jobStart(a);
   if (body.v >= 2) countTokens(a, body.transcript);
   if (body.v >= 2 && Array.isArray(body.dirs) && body.dirs[0] && !a.sub) a.cwdIsRepo = (body.dirs[0].names || []).includes('.git');
@@ -741,7 +746,7 @@ function onEvent(body) {
     }
     case 'StopFailure':
       a.apiError = { t: Date.now(), kind: String(h.error || 'unknown'), text: clip(tidy(h.last_assistant_message || h.error_details || ''), 200) };
-      think(a, 'idle', `Gestopt door een fout bij Claude: ${API_ERRORS[a.apiError.kind] || a.apiError.kind}. ${a.apiError.text}`, '');
+      think(a, 'idle', `Gestopt door een fout bij ${a.engine ? a.model || 'het model' : 'Claude'}: ${API_ERRORS[a.apiError.kind] || a.apiError.kind}. ${a.apiError.text}`, '');
       break;
     case 'Interrupt':
       think(a, 'idle', 'Je hebt me onderbroken. Ik wacht op wat je wilt.', '');
@@ -779,7 +784,7 @@ function onEvent(body) {
   fillGoal(a, body, mind);
   saveAgents();
   try { taskEvent(a, h, ev); } catch (e) { console.error('Takenbord:', e.message); }
-  if (body.v >= 3) {
+  if (body.v >= 3 && !a.engine) {
     const inbox = takeMessages(a, ev);
     if (inbox.length) { think(a, a.status, `Ik lees je bericht: “${clip(inbox.map((m) => m.text).join(' / '), 200)}”`, ''); return { context: inboxText(inbox) }; }
   }
@@ -806,7 +811,7 @@ function onEventLogged(body) {
   if (h.hook_event_name === 'PostToolUseFailure' && !h.is_interrupt && a.lastError) logFeed('mislukt', a, `${a.name}: ${a.lastError.tool} mislukte (${clip(a.lastError.text, 90)})`);
   if (a.status !== was) {
     if (a.status === 'waiting') logFeed('wacht', a, `${a.name} wacht op jou`);
-    else if (a.status === 'idle' && !a.sub && was && was !== 'idle' && a.apiError) logFeed('fout', a, `${a.name} stopte door een fout bij Claude: ${API_ERRORS[a.apiError.kind] || a.apiError.kind}`);
+    else if (a.status === 'idle' && !a.sub && was && was !== 'idle' && a.apiError) logFeed('fout', a, `${a.name} stopte door een fout bij ${a.engine ? a.model || 'het model' : 'Claude'}: ${API_ERRORS[a.apiError.kind] || a.apiError.kind}`);
     else if (a.status === 'idle' && !a.sub && was && was !== 'idle' && h.hook_event_name === 'Stop') logFeed('klaar', a, `${a.name} is klaar${a.task ? ' met: ' + a.task : ''}${a.result && resultText(a.result) ? ` (${resultText(a.result)})` : ''}`);
     else if (a.status === 'gone' && a.sub) logFeed('ingeleverd', a, `${a.name} levert in bij ${a.boss || 'de lead'}`);
   }
@@ -1287,12 +1292,43 @@ for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { saveAgents(true
 // De burn zakt ook als er niets gebeurt: ververs elke 15 seconden zolang er recent tokens waren.
 setInterval(() => { for (const log of roomBurn.values()) if (burnOf(log)) return broadcast(); }, 15000).unref();
 
+// ── Hermes Agent: zijn outbound webhooks komen binnen op /hermes en worden vertaald naar hook-events. ──
+function hermesModelCtx(model) { return /deepseek/i.test(model || '') ? 128000 : 0; }
+function onHermes(p) {
+  for (const body of hermes.translate(p)) {
+    const h = body.hook;
+    if (body.quiet) { // alleen tokens tellen bij een agent die er al is
+      const a = agents.get(h.agent_id ? `${h.session_id}:${h.agent_id}` : h.session_id);
+      if (a) { if (body.model) a.model = body.model; countTokens(a, body.transcript); }
+    } else onEventLogged(body);
+    const a = agents.get(h.agent_id ? `${h.session_id}:${h.agent_id}` : h.session_id);
+    // countTokens gaat uit van Claude (200k of 1M); DeepSeek heeft 128k context.
+    if (a && a.ctx && hermesModelCtx(a.model)) a.ctxMax = Math.max(hermesModelCtx(a.model), a.ctx);
+  }
+}
+
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   // Gezondheidscontrole voor Docker: zonder toegangscode, en verraadt alleen aantallen.
   if (url === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
       .end(JSON.stringify({ ok: true, version: VERSION, uptime: Math.round(process.uptime()), agents: agents.size, projects: projects.size, browsers: clients.size }));
+    return;
+  }
+  // Hermes kan geen eigen header meesturen: met een toegangscode tekent hij elk bericht ermee (secret_env).
+  if (req.method === 'POST' && url === '/hermes') {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (d) => { size += d.length; if (size > 16e6) req.destroy(); else chunks.push(d); });
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks);
+      if (!hermesSigned(raw, req.headers['x-hermes-signature-256'], TOKEN)) {
+        res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Ongeldige handtekening: zet secret_env op de variabele met je toegangscode.');
+        return;
+      }
+      try { onHermes(JSON.parse(raw.toString('utf8'))); broadcast(); } catch (e) { console.error('Ongeldig Hermes-event:', e.message); }
+      res.writeHead(204).end();
+    });
     return;
   }
   // Alleen de eigen pagina en lokale scripts mogen iets sturen, geen willekeurige websites.
@@ -1453,4 +1489,4 @@ if (require.main === module) server.listen(PORT, HOST, () => {
 });
 
 // Voor de tests (node --test): de server luistert dan niet.
-module.exports = { asks, settings, listeners, onEvent: onEventLogged, snapshot, history, projectFromPaths, lift, roleFor, TEST_RUN, agents, projects, stats, feed, server };
+module.exports = { asks, settings, listeners, onEvent: onEventLogged, onHermes, snapshot, history, projectFromPaths, lift, roleFor, TEST_RUN, agents, projects, stats, feed, server };

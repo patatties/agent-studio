@@ -98,6 +98,34 @@ Claude Code geeft dat quotum alleen aan de statusregel door, niet aan hooks. Typ
 Claude zet dan de Agent Studio-statusregel aan in `~/.claude/settings.json`. Had je al een statusregel, dan draait die gewoon mee.
 Daarna verschijnt onderin Claude Code `Agent Studio · week 74% · 5u 23%` en vult de ring zich na het eerstvolgende antwoord.
 
+## Hermes Agent erbij (bijvoorbeeld met DeepSeek)
+
+Draait er ook een [Hermes Agent](https://github.com/NousResearch/hermes-agent) (CLI of gateway), dan kan die in hetzelfde kantoor.
+Hermes meldt zich met zijn eigen *outbound webhooks*: geen plugin of script nodig. Zet dit in `~/.hermes/config.yaml`
+(heb je al een blok `hooks:`, voeg dan alleen `outbound:` toe):
+
+```yaml
+hooks:
+  outbound:
+    - name: agent-studio
+      url: http://127.0.0.1:4711/hermes
+      events: [on_session_start, pre_llm_call, post_api_request, pre_tool_call, post_tool_call,
+               on_human_input_request, on_human_input_resolved, subagent_start, subagent_stop,
+               post_llm_call, on_session_end, agent_loop_stopped, on_session_finalize]
+      timeout: 5
+      # Alleen als het dashboard een toegangscode heeft: zet AGENT_STUDIO_TOKEN=dezelfde-code in ~/.hermes/.env
+      # secret_env: AGENT_STUDIO_TOKEN
+```
+
+Start daarna een nieuwe Hermes-sessie (of herstart de gateway). `hermes hooks list` laat zien of het doel er staat.
+
+- Een Hermes-agent krijgt een bureau zoals elke Claude-agent, met **Hermes** voor zijn rol. Op het kaartje staat het model
+  (bijvoorbeeld `deepseek-chat`). Helpers die hij met `delegate_task` inzet, schuiven aan als collega's.
+- Opdrachten, wijzigingen, testrondes, tokens, mislukte stappen en fouten bij het model tellen gewoon mee op het scorebord.
+- Hermes kan alleen melden, niet luisteren: berichten sturen, wekken en goedkeuren vanuit het kantoor werken alleen bij Claude Code.
+  Toestemming en vragen van Hermes zie je wel onder **Jouw beurt**; antwoorden doe je in Hermes zelf.
+- Draait het dashboard ergens anders, vervang dan `127.0.0.1` door dat adres. Hermes waarschuwt bij `http://`; binnen je eigen netwerk kan dat geen kwaad.
+
 ## Dashboard op een thuisserver
 
 Zo kunnen meerdere computers naar hetzelfde kantoor melden.
@@ -128,6 +156,8 @@ komen binnen via de image en de updater, zonder dat je Claude Code opnieuw hoeft
 - `index.html` tekent het kantoor. De developers worden per agent gegenereerd; `/#sprites` toont een galerij.
 - `.github/workflows/image.yml` bouwt bij elke push naar `main` en elke tag `v*` een image voor amd64 en arm64 en zet die op
   `ghcr.io/patatties/agent-studio`, en ook op Docker Hub als de secrets hieronder bestaan. Pull requests worden alleen gebouwd, niet gepubliceerd.
+
+`hermes.js` vertaalt de webhooks van Hermes Agent (op `/hermes`) naar dezelfde events als de Claude Code-hooks.
 
 `/health` geeft de status van het dashboard als JSON (zonder toegangscode; Docker gebruikt het als healthcheck),
 `/stats` de cijfers van de afgelopen 14 dagen. Tests draaien met `npm test` (Node 18 of nieuwer), ook bij elke pull request.

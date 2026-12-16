@@ -726,7 +726,7 @@ function newRoom(p) {
 }
 const HOOK_V = 6; // nieuwste plugin-versie
 function showVersion(st) {
-  const b = st.build || {}, leads = st.agents.filter((a) => !a.sub), old = leads.filter((a) => (a.hookV || 1) < HOOK_V).length;
+  const b = st.build || {}, leads = st.agents.filter((a) => !a.sub && !a.engine), old = leads.filter((a) => (a.hookV || 1) < HOOK_V).length;
   const when = b.time ? new Date(b.time).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   const parts = [b.pr ? `#${b.pr}` : '', b.sha, when].filter(Boolean);
   let html = parts.length ? `versie ${parts.join(' · ')}` : 'versie: eigen build';
@@ -1146,7 +1146,7 @@ function placeDom(t) {
     w.tag.style.display = w.dying ? 'none' : '';
     w.tag.innerHTML = '';
     w.tag.append(a.name + ' ');
-    const role = document.createElement('i'); role.textContent = a.role + ' · ' + (STATUS[a.status] || a.status); w.tag.append(role);
+    const role = document.createElement('i'); role.textContent = (a.engine ? 'Hermes · ' : '') + a.role + ' · ' + (STATUS[a.status] || a.status); w.tag.append(role);
     // Token-burn van deze agent: een meter (logaritmisch, vol bij 50k per minuut) en het getal.
     if (a.burn > 0) {
       const m = document.createElement('span'); m.className = 'burn'; m.title = `Token-burn: ${a.burn.toLocaleString('nl-NL')} tokens per minuut (laatste 5 minuten)`;
@@ -1174,6 +1174,7 @@ function renderPanel() {
   if (!a) return;
   $('#panel-title').textContent = `Gedachtenstroom van ${a.name}`;
   const stream = $('#stream'), key = a.id + ':' + a.history.length + ':' + (a.changed || 0) + ':' + (state.messages || []).filter((x) => x.target === a.id).map((x) => x.id + x.status).join() + a.goal + a.short + a.tech + a.resultText + a.ctxPct + a.errors + a.listening + a.status;
+  $('#say').style.display = a.engine ? 'none' : '';
   $('#say textarea').placeholder = a.listening ? `${a.name} is klaar en luistert: je bericht maakt hem meteen wakker.` : a.status === 'idle' && !a.sub ? `${a.name} is klaar. Met plugin v6 pakt hij je bericht meteen op; anders bij zijn volgende opdracht.` : 'Schrijf iets naar deze agent… (hij leest het bij zijn volgende stap)';
   if (stream.dataset.key === key) return;
   stream.dataset.key = key; stream.textContent = '';
@@ -1526,6 +1527,7 @@ function showHover(w, cx, cy) {
   hoverId = w.id; cv.style.cursor = 'pointer';
   const a = w.a, team = state.agents.filter((o) => o.parent === a.id);
   const rows = [['Rol', a.role], ['Status', STATUS[a.status] || a.status], ['Project', a.projectName], ['Opdracht', a.goal || '–']];
+  if (a.engine) rows.splice(1, 0, ['Draait op', `Hermes${a.model ? ' · ' + a.model : ''}`]);
   if (a.sub) rows.push(['Werkt voor', a.boss || 'de lead']); else if (team.length) rows.push(['Team', team.map((o) => o.name).join(', ')]);
   rows.push(['Aan tafel', mins(serverNow() - (a.since || serverNow()))]);
   rows.push(['Laatste teken', quietFor(a) < 60000 ? 'zojuist' : `${mins(quietFor(a))} geleden`]);
@@ -1539,7 +1541,7 @@ function showHover(w, cx, cy) {
   setText(box.querySelector('h4'), a.name);
   const dts = box.querySelectorAll('dt'), dds = box.querySelectorAll('dd');
   rows.forEach(([k, v], i) => { setText(dts[i], k); setText(dds[i], String(v)); });
-  setText(box.querySelector('.hint'), isSleepy(a) ? `💤 Al ${mins(quietFor(a))} niets gehoord: misschien vastgelopen, of bezig met een lang commando. Klik voor details.` : 'Klik voor de gedachtenstroom en om een bericht te sturen.');
+  setText(box.querySelector('.hint'), isSleepy(a) ? `💤 Al ${mins(quietFor(a))} niets gehoord: misschien vastgelopen, of bezig met een lang commando. Klik voor details.` : a.engine ? 'Klik voor de gedachtenstroom.' : 'Klik voor de gedachtenstroom en om een bericht te sturen.');
   box.style.display = 'block';
   const bw = box.offsetWidth, bh = box.offsetHeight;
   box.style.left = Math.min(innerWidth - bw - 8, cx + 16) + 'px';
@@ -1770,11 +1772,11 @@ function turnCard(it) {
     card.append(el('p', 'q', a.short || 'Wacht op jou'), el('p', '', String(a.thought || '').slice(0, 220)));
     const row = el('div', 'row'), open = el('button', 'btn', 'Bekijken'); open.onclick = () => openAgent(a); row.append(open);
     card.append(row);
-    card.append(el('div', 'meta', (a.hookV || 1) < HOOK_V ? 'Antwoorden kan in Claude zelf. Met plugin v6 kan het ook hier.'
+    card.append(el('div', 'meta', a.engine ? 'Antwoord in Hermes zelf.' : (a.hookV || 1) < HOOK_V ? 'Antwoorden kan in Claude zelf. Met plugin v6 kan het ook hier.'
       : !(state.settings || {}).remoteApprove ? 'Antwoord in Claude zelf, of zet rechts "Goedkeuren via kantoor" aan om het hier te doen.' : 'Antwoord in Claude zelf.'));
   } else if (it.k === 'fout') {
-    card.append(el('p', 'q', 'Gestopt door een fout bij Claude'), el('p', '', a.apiError.text || a.apiError.kind));
-    const row = el('div', 'row'), open = el('button', 'btn', 'Bericht sturen'); open.onclick = () => { openAgent(a); $('#say textarea').focus(); }; row.append(open); card.append(row);
+    card.append(el('p', 'q', `Gestopt door een fout bij ${a.engine ? a.model || 'het model' : 'Claude'}`), el('p', '', a.apiError.text || a.apiError.kind));
+    const row = el('div', 'row'), open = el('button', 'btn', a.engine ? 'Bekijken' : 'Bericht sturen'); open.onclick = () => { openAgent(a); $('#say textarea').focus(); }; row.append(open); card.append(row);
   } else if (it.k === 'klaar') {
     card.append(el('p', 'q', `Klaar: ${a.goal || 'opdracht afgerond'}`));
     if (a.resultText) card.append(el('div', 'meta', a.resultText));
@@ -1782,7 +1784,7 @@ function turnCard(it) {
     const row = el('div', 'row'), next = el('button', 'btn ok', 'Vervolgopdracht'), seen = el('button', 'btn', 'Gezien');
     next.onclick = () => { openAgent(a); $('#say textarea').focus(); };
     seen.onclick = () => markSeen(a.id + ':' + a.result.end);
-    row.append(next, seen); card.append(row);
+    row.append(...(a.engine ? [] : [next]), seen); card.append(row);
   } else if (it.k === 'stil') {
     card.append(el('p', 'q', `Al ${waited(a.lastSeen)} niets gehoord`), el('p', '', 'Misschien vastgelopen, of bezig met een lang commando.'));
     const row = el('div', 'row'), open = el('button', 'btn', 'Bekijken'); open.onclick = () => openAgent(a); row.append(open); card.append(row);
