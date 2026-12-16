@@ -25,8 +25,8 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
   Het **Team**-overzicht toont de hele instance: per kamer elke agent met de subagents die onder hem werken (ook Hermes-helpers).
 - De ramen volgen de echte klok, en de kamerplant groeit mee met het aantal wijzigingen van vandaag.
 - Het scherm is één groot kantoor. Nieuwe agents komen bovenin door de **deur** binnen en lopen naar hun bureau,
-  bij hun opdrachtgever. Wie klaar is, loopt aan het eind de deur weer uit; een lead die al 10 minuten klaar is gaat naar huis
-  en komt terug bij een nieuwe opdracht. Kamers groeien in stapjes en krimpen pas na een tijdje, zodat het beeld rustig blijft.
+  bij hun opdrachtgever. Wie klaar is, loopt aan het eind de deur weer uit; heeft een lead 30 minuten niets te doen,
+  dan wacht hij in de **koffiehoek** en na anderhalf uur gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau. Kamers groeien in stapjes en krimpen pas na een tijdje, zodat het beeld rustig blijft.
 - Een fout bij Claude zelf (zoals een rate limit) zie je direct, met een rood uitroepteken op het bureau.
 - Rechtsboven staat het **Claude**-bord: hoeveel er nog over is van je weekquotum en 5-uursvenster, en tot wanneer.
   Daaronder, als je een OpenRouter-sleutel instelt, het **OpenRouter**-bord: kosten van de laatste 30 dagen (met een staafje per dag),
