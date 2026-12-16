@@ -47,6 +47,8 @@
   .plate button { font: inherit; background: none; border: 0; color: #ff8a75; cursor: pointer; padding: 0 0 0 5px; display: none; }
   .plate.idle:hover button { display: inline; }
 
+  .tag.carry { transform: translateX(-50%); background: var(--paper); color: var(--ink); border: 2px solid var(--ink); font-weight: bold; z-index: 2; }
+  .tag.away, .bubble.away { opacity: .7; }
   .tag { font-size: 10px; color: #fff; background: rgba(29, 23, 48, .82); padding: 1px 5px; white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; transform: translateX(-50%); text-align: center; }
   .tag i { font-style: normal; color: #b9b3d6; }
@@ -416,6 +418,9 @@ function devFrame(id, pose) {
 
   // lang haar achter de schouders
   if (t.style === 3 || t.style === 2) for (let hy = 6; hy <= (t.style === 3 ? 17 : 12); hy++) for (let hx = -2; hx <= 15; hx++) put(hx, hy, t.hair, R_BACK);
+  // Een fantasy-randje, per agent vast: een capeje, een sjaal, een kroontje of schoudertjes.
+  const gear = hash(id + 'uitrusting') % 6, gearCol = ['#c4462f', '#6a5be0', '#2fa59a', '#b05bd0', '#e0564a', '#4a8fe0'][hash(id + 'kleur') % 6];
+  if (gear === 1) for (let hy = 12; hy <= 25; hy++) { const wid = hy < 15 ? 2 : hy < 20 ? 3 : 4; for (let hx = -2 - wid; hx <= 15 + wid; hx++) put(hx, hy, hy === 25 ? tone(gearCol, -1) : gearCol, R_BACK); }
   // romp
   for (let hy = 12; hy <= 24; hy++) {
     const x0 = hy === 12 ? 2 : hy === 13 ? 0 : hy === 14 ? -1 : -2;
@@ -443,6 +448,12 @@ function devFrame(id, pose) {
     else if (h === R_HAT) put(hx, hy, hatCol, R_HAT);
     else if (h === R_CLOTH2) put(hx, hy, t.style === 8 ? tone(hatCol, 2) : hatCol, R_HAT);
   }
+  if (gear === 2) {                                                    // sjaal met een slip
+    for (let hx = 1; hx <= 12; hx++) { put(hx, 12, gearCol, R_CLOTH2); put(hx, 13, tone(gearCol, hx % 3 ? 0 : 1), R_CLOTH2); }
+    for (let hy = 14; hy <= 18; hy++) { put(10, hy, gearCol, R_CLOTH2); put(11, hy, tone(gearCol, -1), R_CLOTH2); }
+  }
+  if (gear === 4) for (const sx of [-3, 13]) for (let hy = 13; hy <= 15; hy++) for (let hx = sx; hx <= sx + 3; hx++) put(hx, hy, hy === 13 ? '#d8dbe6' : '#a7aec2', R_HAT);   // schoudertjes
+  if (gear === 3 && t.style !== 8 && t.style !== 9) for (let hx = 1; hx <= 12; hx++) put(hx, 1, hx === 6 || hx === 7 ? '#e0564a' : '#f2c744', R_HAT);   // kroontje
   // armen en handen
   let lh = 17, rh = 17;
   if (pose.hands === 1) lh = 16; if (pose.hands === 2) rh = 16;
@@ -989,7 +1000,7 @@ function slotsFor(r) {
     for (const b of shelf.blocks) {
       const place = (w, col, row, span) => {
         // Wie koffie drinkt, houdt zijn bureau: dat blijft leeg op dezelfde plek staan tot hij terug is.
-        if (w.lounge) { w.deskX = x0 + (b.x + (b.bw - span) / 2 + col + 0.5) * sw; w.deskY = y0 + (top + row + 1) * sh - 6; w.team = w.a.sub ? w.a.parent : w.id; return; }
+        if (w.lounge) { w.deskX = x0 + (b.x + (b.bw - span) / 2 + col + 0.5) * sw; w.deskY = y0 + (top + row + 1) * sh - 6; w.deskSW = sw; w.deskSH = sh; w.team = w.a.sub ? w.a.parent : w.id; return; }
         w.tx = x0 + (b.x + (b.bw - span) / 2 + col + 0.5) * sw; w.ty = y0 + (top + row + 1) * sh - 6; w.sw = sw; w.sh = sh;
         w.team = w.a.sub ? w.a.parent : w.id; w.row = r.id + ':' + (top + row); w.subRow = row; w.seat = `${r.id}:${top + row}:${b.x + col}`;
       };
@@ -1207,13 +1218,19 @@ function drawEmptyDesk(w, t) {
   if (a <= 0) return;
   ctx.globalAlpha = a; ctx.drawImage(deskFrame(w.id, 'empty'), Math.round(sx - UW / 2), Math.round(sy - UH)); ctx.globalAlpha = 1;
 }
-// Lopen als een knipfiguurtje: het hele poppetje huppelt schokkerig op en neer, de benen blijven stijf.
+// Lopen als een papieren knipfiguurtje: stijf als een plankje, en in twee schokkerige standen heen en weer.
+// Stand 1: even van de vloer en naar achteren gekanteld. Stand 2: terug op de vloer en naar voren gekanteld.
 function drawWalker(w, t) {
-  const ph = t * 9 + w.ph * 3, hop = Math.round(Math.abs(Math.sin(ph)) * 3), shuffle = Math.sin(ph) > 0 ? 1 : -1;
-  const x = Math.round(w.pos.x - UW / 2), y = Math.round(w.pos.y - UH) - 3 - hop;
-  px(x + 10 + (hop > 1 ? 1 : 0), Math.round(w.pos.y) - 2, UW - 20 - (hop > 1 ? 2 : 0), 2, 'rgba(29,23,48,.25)');   // schaduw blijft op de vloer
-  drawLower(w, x, y, shuffle);
+  const f = reduceMotion.matches ? 0 : Math.floor(t * 6 + w.ph) % 2, hop = f ? 4 : 0;
+  const dir = w.dir || 1, ang = (f ? -0.13 : 0.1) * dir;
+  const fx = Math.round(w.pos.x), fy = Math.round(w.pos.y) - 2;
+  px(fx - 7 + (hop ? 1 : 0), fy, 14 - (hop ? 2 : 0), 2, 'rgba(29,23,48,.28)');            // schaduw blijft op de vloer
+  const x = fx - UW / 2, y = Math.round(w.pos.y - UH) - 3;
+  ctx.save();
+  ctx.translate(fx, fy - hop); ctx.rotate(ang); ctx.translate(-fx, -fy);
+  drawLower(w, x, y, 0);
   ctx.drawImage(devFrame(w.id, { blink: 0, hands: 0, mood: w.route === 'out' || w.lounge ? 'happy' : 'n', wave: 0 }), x, y - 3);
+  ctx.restore();
 }
 
 let last = performance.now() / 1000;
@@ -1242,7 +1259,7 @@ function frame() {
   }
   for (const r of rooms.values()) if (r.active && r.x !== null && !outOfFocus(r.id)) slotsFor(r);
   for (const [id, w] of workers) {
-    if (w.dying && (w.route === 'out' ? w.home || t - w.dying > 40 : t - w.dying > 0.45)) { if (w.bubble) w.bubble.remove(); if (w.tag) w.tag.remove(); if (w.sign) w.sign.remove(); workers.delete(id); if (selected === id) { selected = null; renderPanel(); } continue; }
+    if (w.dying && (w.route === 'out' ? w.home || t - w.dying > 40 : t - w.dying > 0.45)) { if (w.bubble) w.bubble.remove(); if (w.tag) w.tag.remove(); if (w.sign) w.sign.remove(); if (w.carry) w.carry.remove(); workers.delete(id); if (selected === id) { selected = null; renderPanel(); } continue; }
     if (w.tx === undefined) continue;
     if (!w.pos) {
       if (w.initial || !canWalk()) { w.pos = { x: w.tx, y: w.ty, vx: 0, vy: 0 }; w.born = t; w.at = w.seat; if (!w.initial) { spawnFx(w); arrived(w); } }
@@ -1268,7 +1285,7 @@ function frame() {
   for (const w of ws) if (w.mini && !w.dying && !w.route && !w.lounge) drawMini(w, t);
   for (const w of ws) if (!w.dying && !w.route) drawSleepy(w, t);
   // gedachtenbolletjes tussen hoofd en ballon
-  for (const w of ws) if (!w.mini && !w.dying) { const x = Math.round(w.pos.x), y = Math.round(w.pos.y) - UH; px(x - 1, y - 1, 3, 3, '#1d1730'); px(x, y, 1, 1, '#fffdf3'); px(x + 2, y - 5, 4, 4, '#1d1730'); px(x + 3, y - 4, 2, 2, '#fffdf3'); }
+  for (const w of ws) if (!w.mini && !w.dying && !w.route && !w.lounge) { const x = Math.round(w.pos.x), y = Math.round(w.pos.y) - UH; px(x - 1, y - 1, 3, 3, '#1d1730'); px(x, y, 1, 1, '#fffdf3'); px(x + 2, y - 5, 4, 4, '#1d1730'); px(x + 3, y - 4, 2, 2, '#fffdf3'); }
 
   couriers = couriers.filter((c) => { c.age += dt; if (c.age >= c.dur) { c.to.hop = t; burst(c.to.pos ? c.to.pos.x : 0, c.to.pos ? c.to.pos.y - 26 : 0, 6, ['#fff7c2', '#ffffff'], 22); return false; } return true; });
   couriers.forEach(drawCourier);
@@ -1307,7 +1324,7 @@ function placeDom(t) {
   if (lounge) { loungePlate.style.left = Math.round(lounge.x + 1) * S + 'px'; loungePlate.style.top = Math.round(lounge.y + lounge.h - 10) * S + 'px'; }
   for (const w of workers.values()) {
     if (!w.pos) continue;
-    if (outOfFocus(w.a.project)) { for (const n of [w.bubble, w.tag, w.sign]) if (n) n.style.display = 'none'; continue; }
+    if (outOfFocus(w.a.project)) { for (const n of [w.bubble, w.tag, w.sign, w.carry]) if (n) n.style.display = 'none'; continue; }
     if (!w.bubble) {
       w.bubble = document.createElement('div'); w.bubble.className = 'bubble';
       w.bubble.innerHTML = '<p class="thought"></p><p class="action"></p><button class="btn" title="Haal deze agent van kantoor. Dit doet niets met Claude zelf.">×</button>';
@@ -1316,9 +1333,23 @@ function placeDom(t) {
       w.tag = document.createElement('div'); w.tag.className = 'tag';
       ui.append(w.bubble, w.tag);
     }
-    const a = w.a, headTop = w.pos.y - UH - 1, slotTop = w.pos.y + 6 - w.sh;
-    const bw = Math.min(300, Math.round(w.sw * S) - 12), availH = Math.round((headTop - 6 - slotTop) * S) - 4;
-    w.mini = bw < 72 || availH < 22 || !!w.dying || !!w.route || !!w.lounge;
+    // Is hij even weg (onderweg of bij de koffie), dan blijft alles bij zijn bureau staan: projectbordje, naam en ballon.
+    // Zelf neemt hij een naamkaartje met zijn functie mee.
+    const away = !!(w.route || w.lounge) && !w.dying;
+    const P = w.lounge ? (w.deskX !== undefined ? { x: w.deskX, y: w.deskY } : null) : w.route ? { x: w.tx, y: w.ty } : w.pos;
+    if (!w.carry) { w.carry = document.createElement('div'); w.carry.className = 'tag carry'; ui.append(w.carry); }
+    const carry = (w.route || w.lounge) && !outOfFocus(w.a.project);
+    w.carry.style.display = carry ? '' : 'none';
+    if (carry) {
+      setText(w.carry, `${w.a.name} · ${w.a.role}`);
+      w.carry.style.left = Math.max(Math.round(w.carry.offsetWidth / 2) + 4, Math.round(w.pos.x * S)) + 'px'; w.carry.style.top = Math.round((w.pos.y + 1) * S) + 'px';
+    }
+    if (!P || P.x === undefined || (w.dying && w.route === 'out')) { for (const n of [w.bubble, w.tag, w.sign]) n && (n.style.display = 'none'); continue; }
+    const SW = w.lounge ? w.deskSW || w.sw : w.sw, SH = w.lounge ? w.deskSH || w.sh : w.sh;
+    const a = w.a, headTop = P.y - UH - 1, slotTop = P.y + 6 - SH;
+    const bw = Math.min(300, Math.round(SW * S) - 12), availH = Math.round((headTop - 6 - slotTop) * S) - 4;
+    w.mini = bw < 72 || availH < 22 || !!w.dying;
+    w.bubble.classList.toggle('away', away);
     w.bubble.style.display = w.mini || performance.now() / 1000 - w.born < 0.3 ? 'none' : '';
     if (!w.mini) {
       const tight = availH < 92;
@@ -1334,11 +1365,12 @@ function placeDom(t) {
       if (a.goal) { setText(th, a.goal); th.style.webkitLineClamp = availH < 56 ? 1 : 2; th.style.fontSize = a.goal.length > 40 ? '12px' : ''; setText(th.nextSibling, availH < 40 ? '' : w.lbl); w.bubble.title = a.goal + (w.lbl ? '\n' + w.lbl : ''); }
       else { setText(th, w.lbl); th.style.webkitLineClamp = a.short ? 1 : Math.min(lines, 3); setText(th.nextSibling, a.short ? '' : a.action || ''); }
       w.bubble.style.width = bw + 'px';
-      w.bubble.style.left = Math.round(w.pos.x * S - bw / 2) + 'px';
+      w.bubble.style.left = Math.round(P.x * S - bw / 2) + 'px';
       w.bubble.style.bottom = Math.round(innerHeight - (headTop - 6) * S) + 'px';
       if (w.popAt) { w.bubble.classList.remove('pop'); void w.bubble.offsetWidth; w.bubble.classList.add('pop'); w.popAt = 0; }
     }
-    w.tag.style.display = w.dying || w.route || w.lounge ? 'none' : '';
+    w.tag.style.display = w.dying ? 'none' : '';
+    w.tag.classList.toggle('away', away);
     w.tag.innerHTML = '';
     w.tag.title = `${fullName(a)} · ${a.role} · ${STATUS[a.status] || a.status}`;
     w.tag.append(a.name + ' ');
@@ -1350,8 +1382,8 @@ function placeDom(t) {
       m.innerHTML = `<span style="width:${Math.round(fill * 100)}%;background:${fill > 0.8 ? '#ff6b57' : fill > 0.55 ? '#f7c948' : '#58d68d'}"></span>`;
       w.tag.append(' ', m, ` ${short(a.burn)}/min`);
     }
-    w.tag.style.left = Math.round(w.pos.x * S) + 'px'; w.tag.style.top = Math.round((w.pos.y + 1) * S) + 'px';
-    w.tag.style.maxWidth = Math.round(w.sw * S) - 4 + 'px';
+    w.tag.style.left = Math.round(P.x * S) + 'px'; w.tag.style.top = Math.round((P.y + 1) * S) + 'px';
+    w.tag.style.maxWidth = Math.round(SW * S) - 4 + 'px';
     // Bordje op het bureau met het project waaraan deze agent werkt.
     if (!w.sign) {
       w.sign = document.createElement('div'); w.sign.className = 'sign'; ui.append(w.sign);
@@ -1364,8 +1396,8 @@ function placeDom(t) {
     }
     { const r = rooms.get(a.project); if (r) w.sign.title = `${r.name}: klik om te hernoemen\n` + statItems(r).map(([, v, l]) => `${l}: ${v}`).join('\n'); }
     setText(w.sign, a.deskLabel || '');
-    w.sign.style.display = w.dying || w.route || w.lounge || !a.deskLabel ? 'none' : '';
-    w.sign.style.left = Math.round(w.pos.x * S) + 'px'; w.sign.style.top = Math.round((w.pos.y - 9) * S) + 'px';
+    w.sign.style.display = w.dying || !a.deskLabel ? 'none' : '';
+    w.sign.style.left = Math.round(P.x * S) + 'px'; w.sign.style.top = Math.round((P.y - 9) * S) + 'px';
     w.sign.style.maxWidth = Math.round((UW + 24) * S) + 'px';
   }
 }
