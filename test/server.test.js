@@ -7,6 +7,8 @@ const path = require('path');
 
 process.env.AGENT_STUDIO_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-test-'));
 delete process.env.ANTHROPIC_API_KEY;
+delete process.env.OPENROUTER_API_KEY;
+delete process.env.OPENROUTER_MANAGEMENT_KEY;
 const S = require('../server.js');
 
 const lead = { session_id: 's1', cwd: '/home/dev/webshop' };
@@ -232,6 +234,18 @@ test('hermes: /hermes neemt events aan over http', async () => {
     assert.strictEqual(r.status, 204);
     assert.ok(S.agents.get('hermes:h2'));
   } finally { S.server.close(); }
+});
+
+test('Claude-kosten uit de statusregel: per sessie de groei, opgeteld per dag', () => {
+  S.onQuota({ cost: { session: 'kost-a', usd: 1.25 } });
+  S.onQuota({ cost: { session: 'kost-a', usd: 2 } });
+  S.onQuota({ cost: { session: 'kost-b', usd: 0.5 } });
+  S.onQuota({ cost: { session: 'kost-b', usd: 0.25 } }); // terug in de tijd telt niet
+  const q = JSON.parse(S.snapshot()).quota;
+  assert.strictEqual(q.cost.today, 2.5);
+  assert.strictEqual(q.cost.month, 2.5);
+  assert.ok(Number.isFinite(q.tokensToday));
+  assert.strictEqual(JSON.parse(S.snapshot()).openrouter.configured, false);
 });
 
 test('meldingen van het systeem tussen blokhaken zijn geen opdracht', () => {

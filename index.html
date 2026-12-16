@@ -166,6 +166,10 @@
   #openrouter .spark i.none { background: #2a2445; }
   #openrouter .hint { margin-top: 5px; font-size: 10px; color: #9d97bd; }
   #openrouter .err { color: #ff8a78; }
+  #openrouter h4 .gear { cursor: pointer; float: right; letter-spacing: 0; color: #9d97bd; }
+  #openrouter h4 .gear:hover { color: #fff; }
+  #or-body label { display: block; margin: 10px 0; }
+  #or-body input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 6px; background: #1a1630; color: #fff; border: 2px solid #3a3358; font: 12px var(--mono); }
   #openrouter .hint code { font: 10px var(--mono); color: var(--gold); }
   /* ── Uitleg, logboek, weekoverzicht, hover-kaartje, mijlpalen, verbinding ── */
   #summary b.jump { cursor: pointer; pointer-events: auto; text-decoration: underline dotted; }
@@ -251,6 +255,7 @@
 <div id="quota"></div>
 <div id="openrouter"></div>
 <div class="modal" id="card-modal"><div class="box"><header><h3 id="card-title"></h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="card-body"></div></div></div>
+<div class="modal" id="or-modal"><div class="box"><header><h3>OpenRouter-sleutel</h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="or-body"></div></div></div>
 <div class="modal" id="help-modal"><div class="box"><header><h3>Wat zie ik hier?</h3><button class="btn" data-close>Begrepen</button></header><div class="body" id="help-body"></div></div></div>
 <div class="modal" id="week-modal"><div class="box"><header><h3>Afgelopen 14 dagen</h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="week-body"></div></div></div>
 <div class="modal" id="team-modal"><div class="box"><header><h3>Wie werkt voor wie</h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="team-body"></div></div></div>
@@ -715,15 +720,21 @@ function showQuota(q) {
   };
   if (week) html += big(week, 'weekquotum');
   else if (five) html += big(five, '5-uursvenster');
-  else html += `<div class="big"><b>${short(q.hour || 0)}</b><small>tokens dit uur</small></div>`;
+  else if (q.cost) html += `<div class="big"><b>${usd(q.cost.month)}</b><small>kosten laatste 30 dagen</small><small>geschat, zoals via de API</small></div>`;
+  else html += `<div class="big"><b>${short(q.tokensToday || 0)}</b><small>tokens vandaag</small></div>`;
   if (week && five) {
     const left = Math.max(0, 100 - five.used);
     html += `<div class="row"><span>5 uur over</span><span>${Math.round(left)}%</span></div><div class="bar"><i style="width:${left}%;background:${leftColor(left)}"></i></div>`
       + `<div class="row"><span>${untilText(five.resets)}</span></div>`;
   }
-  if (week || five) html += `<div class="row" style="margin-top:4px"><span>Laatste uur</span><span>${short(q.hour || 0)}</span></div>`;
+  if (q.cost) html += `<div class="row" style="margin-top:4px"><span>Kosten vandaag</span><span>${usd(q.cost.today)}</span></div>`
+    + `<div class="row"><span>7 dagen</span><span>${usd(q.cost.week)}</span></div>`
+    + ((week || five) ? `<div class="row"><span>30 dagen</span><span>${usd(q.cost.month)}</span></div>` : '');
+  if (week || five || q.cost) html += `<div class="row" style="margin-top:4px"><span>Tokens vandaag</span><span>${short(q.tokensToday || 0)}</span></div>`;
+  html += `<div class="row"><span>Laatste uur</span><span>${short(q.hour || 0)}</span></div>`;
   html += `<div class="row"><span>Burn nu</span><span>${q.burn ? short(q.burn) + '/min' : '–'}</span></div>`;
-  if (!week && !five) html += '<div class="hint">Zien hoeveel je nog hebt: typ <code>/agent-studio:quota</code> in Claude Code.</div>';
+  if (!week && !five && !q.cost) html += '<div class="hint">Zien hoeveel je nog over hebt en wat het kost: typ <code>/agent-studio:quota</code> in Claude Code.</div>';
+  if (!q.tokensToday && state && (state.agents || []).some((a) => !a.sub && !a.engine && (a.hookV || 1) < HOOK_V)) html += '<div class="hint">Tokens komen pas binnen met de nieuwe plugin: start de Claude-app opnieuw.</div>';
   if (stale) html += `<div class="hint">Bijgewerkt ${new Date(q.at).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</div>`;
   const el = $('#quota');
   el.classList.toggle('old', !!stale);
@@ -736,12 +747,15 @@ function orEsc(s) { const d = document.createElement("div"); d.textContent = Str
 function usd(v) { return v == null ? '–' : '$' + (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)); }
 function showOpenRouter(o) {
   const el = $('#openrouter');
-  el.classList.toggle('on', !!o);
-  if (!o) return;
+  o = o || { configured: false };
+  el.classList.add('on');
   const q = $('#quota');
   el.style.top = (q.offsetTop + q.offsetHeight + 8) + 'px';
-  let html = '<h4>OpenRouter</h4>';
-  if (o.error && o.usage == null) html += `<div class="hint err">${orEsc(o.error)}</div>`;
+  let html = '<h4>OpenRouter <span class="gear" data-or-setup title="Sleutel instellen">⚙</span></h4>';
+  if (!o.configured) {
+    html += '<div class="big"><b style="font-size:15px">Niet ingesteld</b><small>geen OpenRouter-sleutel op de server</small></div>'
+      + '<button class="btn" data-or-setup style="width:100%">Sleutel invoeren</button>';
+  } else if (o.error && o.usage == null && o.last30 == null) html += `<div class="hint err">${orEsc(o.error)}</div>`;
   else {
     const cr = o.credits, left = cr ? cr.left : o.limitLeft;
     if (left != null) {
@@ -753,17 +767,35 @@ function showOpenRouter(o) {
     html += `<div class="row"><span>${o.full30 ? '30 dagen' : 'Sinds ' + (o.since ? new Date(o.since).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }) : 'start')}</span><span>${usd(o.last30)}</span></div>`;
     const max = Math.max(0, ...(o.daily || []).map((d) => d.cost || 0));
     if (max > 0) html += '<div class="spark">' + o.daily.map((d) => d.cost == null ? '<i class="none"></i>'
-      : `<i style="height:${Math.max(4, 100 * d.cost / max)}%" title="${new Date(d.day).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' })}: ${usd(d.cost)}"></i>`).join('') + '</div>';
+      : `<i style="height:${Math.max(4, 100 * d.cost / max)}%" title="${new Date(d.day).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' })}: ${usd(d.cost)}${d.tokens != null ? ' · ' + short(d.tokens) + ' tokens' : ''}"></i>`).join('') + '</div>';
+    if (o.tokens30 != null) html += `<div class="row"><span>Tokens 30 d.</span><span>${short(o.tokens30)}</span></div>`;
     html += `<div class="row"><span>Vandaag</span><span>${usd(o.today)}</span></div>`
       + `<div class="row"><span>Deze week</span><span>${usd(o.week)}</span></div>`
       + `<div class="row"><span>Deze maand</span><span>${usd(o.month)}</span></div>`;
-    if (left == null) html += '<div class="hint">Tegoed zien? Zet een management-sleutel in <code>OPENROUTER_MANAGEMENT_KEY</code>.</div>';
-    if (!o.full30) html += '<div class="hint">De 30 dagen vullen zich vanaf vandaag; tot dan telt het vanaf de eerste meting.</div>';
+    if (o.topModel) html += `<div class="hint">Meeste kosten: ${orEsc(o.topModel)}</div>`;
+    if (!o.hasMgmt) html += '<div class="hint">Tegoed en tokens zien? Voeg via ⚙ een management-sleutel toe.</div>';
+    else if (!o.full30) html += '<div class="hint">De 30 dagen vullen zich vanaf vandaag.</div>';
     if (o.error) html += `<div class="hint err">${orEsc(o.error)}</div>`;
   }
-  el.title = `Bijgewerkt ${new Date(o.at).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}. Bedragen in dollars; dag, week en maand in UTC.`;
+  el.title = o.at ? `Bijgewerkt ${new Date(o.at).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}. Bedragen in dollars; dag, week en maand in UTC.` : '';
   if (el.innerHTML !== html) el.innerHTML = html;
 }
+// Sleutels invoeren: ze gaan naar de server en komen nooit terug naar deze pagina.
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-or-setup]')) return;
+  const o = (state && state.openrouter) || {};
+  $('#or-body').innerHTML = '<p>De sleutels worden op de server bewaard (in de datamap) en nooit meer aan deze pagina getoond. Leeg laten houdt de huidige sleutel; typ <code>-</code> om hem weg te halen.</p>'
+    + (o.env ? '<p class="hint">Er staat ook een sleutel in <code>OPENROUTER_API_KEY</code> op de server; die gaat voor.</p>' : '')
+    + `<label>API-sleutel <small>(voor kosten per dag, week en maand)</small><input id="or-key" type="password" autocomplete="off" placeholder="${o.configured ? 'ingesteld, leeg laten om te houden' : 'sk-or-v1-...'}"></label>`
+    + `<label>Management-sleutel <small>(optioneel: tegoed, tokens en kosten per model)</small><input id="or-mgmt" type="password" autocomplete="off" placeholder="${o.hasMgmt ? 'ingesteld, leeg laten om te houden' : 'sk-or-v1-...'}"></label>`
+    + '<p><a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener">Sleutels maken op openrouter.ai</a></p>'
+    + '<button class="btn" id="or-save">Opslaan</button>';
+  $('#or-modal').classList.add('open');
+  $('#or-save').onclick = async () => {
+    await fetch('/openrouter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: $('#or-key').value, mgmt: $('#or-mgmt').value }) });
+    $('#or-modal').classList.remove('open');
+  };
+});
 // Wie is wie: elke agent en subagent staat bij naam, met de agent voor wie hij werkt.
 // Geldt voor de hele instance: elke kamer en elke engine (Claude Code en Hermes).
 function parentNameOf(a) { return a && a.sub ? (a.parentName || a.boss || 'de lead') : ''; }
