@@ -176,11 +176,36 @@ function installStatusline() {
     const file = path.join(dir, 'config.json');
     let cfg = {};
     try { cfg = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* nieuw */ }
-    if (cfg.server !== SERVER || cfg.token !== TOKEN) {
-      cfg.server = SERVER; cfg.token = TOKEN;
-      fs.writeFileSync(file, JSON.stringify(cfg, null, 2), { mode: 0o600 });
-    }
+    const before = JSON.stringify(cfg);
+    cfg.server = SERVER; cfg.token = TOKEN;
+    enableStatusline(dir, cfg);
+    if (JSON.stringify(cfg) !== before) fs.writeFileSync(file, JSON.stringify(cfg, null, 2), { mode: 0o600 });
   } catch { /* niets */ }
+}
+
+// Het plan-quotum (hoeveel je over hebt en wanneer het reset) krijgt alleen de statusregel. Zet die dus zelf aan,
+// één keer: staat er nog geen statusregel, dan wordt het de onze; staat er al een, dan draait die gewoon mee
+// (config.next) en zie je onderin Claude Code precies wat je had, met ons quotum erachter.
+// Een backup van settings.json komt ernaast. Haal je onze regel later weg, dan zetten we hem niet opnieuw.
+function enableStatusline(dir, cfg) {
+  if (cfg.autoStatusline) return;
+  const settingsFile = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'settings.json');
+  let text = '{}';
+  try { text = fs.readFileSync(settingsFile, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') return; }
+  let settings;
+  try { settings = JSON.parse(text); } catch { return; } // onleesbaar: niet aankomen
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return;
+  const script = path.join(dir, 'statusline.js').replace(/\\/g, '/');
+  const ours = `node "${script}"`;
+  const cur = settings.statusLine;
+  cfg.autoStatusline = Date.now();
+  if (cur && typeof cur.command === 'string' && cur.command.includes('statusline.js') && cur.command.includes(path.basename(dir))) return;
+  if (cur && typeof cur.command === 'string' && cur.command.trim()) { if (!cfg.next) cfg.next = cur.command; }
+  else if (cur) return; // een ander soort statusregel: niet aankomen
+  try { fs.mkdirSync(path.dirname(settingsFile), { recursive: true }); } catch { /* bestaat */ }
+  try { fs.writeFileSync(settingsFile + '.agent-studio.bak', text, { flag: 'wx' }); } catch { /* er is al een backup */ }
+  settings.statusLine = { ...(cur || {}), type: 'command', command: ours };
+  fs.writeFileSync(settingsFile, JSON.stringify(settings, null, 2) + '\n');
 }
 
 let raw = '';

@@ -187,7 +187,11 @@ nieuwe `compose.yaml` op, of gebruik de knop in het dashboard.
 
 ## Claude-bord
 
-Het **Claude**-bord toont wat er over is van je weekquotum en 5-uursvenster, tot wanneer, en de kosten van je sessies
-(vandaag, 7 en 30 dagen; op een abonnement is dat een schatting van wat het via de API zou kosten).
-Die cijfers geeft Claude Code alleen aan de statusregel: typ één keer `/agent-studio:quota` in Claude Code.
-Zonder statusregel zie je de tokens van vandaag; die komen binnen zodra je plugin bij is (start de Claude-app opnieuw).
+Het **Claude**-bord rechtsboven toont vooral hoeveel quotum je nog over hebt, voor de week en het 5-uursvenster,
+en wanneer het weer vol is. Daaronder klein de kosten van je sessies (op een abonnement een schatting van wat het via de API
+zou kosten) en de tokens van vandaag.
+
+Dat quotum geeft Claude Code alleen aan de statusregel. De plugin zet die bij de start van een sessie daarom zelf aan
+(één keer; een backup van `settings.json` komt ernaast). Had je al een eigen statusregel, dan draait die gewoon mee.
+Na het eerste antwoord van Claude in die sessie staat het quotum op het bord. Met de hand kan het ook: `/agent-studio:quota`.
+Het quotum bestaat alleen voor Pro-, Max- en Ultra-abonnementen.
