@@ -20,6 +20,10 @@ services:
       AGENT_STUDIO_MODEL: ${AGENT_STUDIO_MODEL:-claude-opus-5-5}
       # Optioneel: een dagbudget in tokens; het scorebord toont dan ook het percentage.
       AGENT_STUDIO_TOKEN_BUDGET: ${AGENT_STUDIO_TOKEN_BUDGET:-}
+      # Optioneel: OpenRouter-statusbord (kosten 30 dagen, tegoed). Zet de sleutel in .env, nooit in dit bestand.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      # Optioneel: alleen een management-sleutel mag het tegoed van je account opvragen.
+      OPENROUTER_MANAGEMENT_KEY: ${OPENROUTER_MANAGEMENT_KEY:-}
     volumes:
       - studio-data:/data
     healthcheck:

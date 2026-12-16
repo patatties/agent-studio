@@ -27,6 +27,9 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
 - Links staat **Jouw beurt**: alles waar een agent op jou wacht, het belangrijkste bovenaan, zodat je weet in welke sessie je moet
   kijken. Klare leads tonen wat ze hebben opgeleverd (bestanden, testrondes, PR's),
   en een fout bij Claude zelf (zoals een rate limit) zie je direct, met een rood uitroepteken op het bureau.
+- Rechtsboven staat het **Claude**-bord: hoeveel er nog over is van je weekquotum en 5-uursvenster, en tot wanneer.
+  Daaronder, als je een OpenRouter-sleutel instelt, het **OpenRouter**-bord: kosten van de laatste 30 dagen (met een staafje per dag),
+  vandaag, deze week, deze maand en het tegoed dat over is (zie [OpenRouter-statusbord](#openrouter-statusbord)).
 - Het paneel van een agent toont ook hoe vol zijn geheugen (context) is, mislukte stappen en de bestanden van de laatste opdracht.
 
 Het bestaat uit twee delen: een **plugin** die in Claude Code meldt wat er gebeurt, en een **dashboard** dat het laat zien.
@@ -166,3 +169,20 @@ De workflow publiceert altijd naar GitHub Container Registry. Docker Hub komt er
 
 Elke merge naar `main` wordt vanzelf een release (de volgende minor-versie, bijvoorbeeld `v1.3.0`), met images `1.3.0` en `1.3`.
 Met de hand kan ook: `git tag v1.2.0 && git push --tags`.
+
+## OpenRouter-statusbord
+
+Zet je OpenRouter-sleutel in het bestand `.env` naast `compose.yaml` (dat bestand gaat niet mee in git) en herstart:
+
+    OPENROUTER_API_KEY=sk-or-v1-...
+
+    docker compose up -d
+
+Zonder Docker: `OPENROUTER_API_KEY=sk-or-v1-... npm start` (in PowerShell eerst `$env:OPENROUTER_API_KEY="sk-or-v1-..."`).
+De sleutel blijft op de server; de browser krijgt alleen de bedragen. Het bord ververst elke 5 minuten.
+
+- **30 dagen**: OpenRouter geeft zelf alleen dag, week en kalendermaand (UTC). Het dashboard bewaart daarom elke dag het totaal
+  en rekent zelf 30 dagen terug. De eerste 30 dagen telt het vanaf de eerste meting.
+- **Tegoed over**: het tegoed van je account mag OpenRouter alleen aan een *management-sleutel* geven. Maak er een op
+  openrouter.ai onder Settings → Management Keys en zet die in `OPENROUTER_MANAGEMENT_KEY`. Zonder die sleutel zie je
+  het bedrag dat nog over is op de limiet van je gewone sleutel, als je daar een limiet op hebt gezet.
