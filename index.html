@@ -794,7 +794,7 @@ function refreshPresence() {
 setInterval(refreshPresence, 3000);
 function leave(w, now) {
   w.dying = now;
-  if (w.pos && canWalk()) { w.route = 'out'; w.leg = 0; w.outX = w.pos.x; w.seatX = w.pos.x; w.seatY = w.pos.y; w.atLounge = w.lounge; }
+  if (w.pos && canWalk()) { w.route = 'out'; w.leg = 0; w.outX = w.pos.x; w.seatX = w.lounge ? w.deskX : w.pos.x; w.seatY = w.lounge ? w.deskY : w.pos.y; }
   else if (w.pos) despawnFx(w);
 }
 const canWalk = () => !!door && !reduceMotion.matches;
@@ -852,7 +852,7 @@ function splitRects(list, x, y, w, h) {
 }
 function layout(t) {
   for (const r of rooms.values()) r.n = 0;
-  for (const w of workers.values()) { const r = rooms.get(w.a.project); if (r && !w.lounge) r.n++; }
+  for (const w of workers.values()) { const r = rooms.get(w.a.project); if (r) r.n++; }
   const active = [], idle = [];
   if (focusRoom && !(rooms.get(focusRoom) || {}).n) setFocus(null);
   const nowMs = performance.now();
@@ -937,7 +937,7 @@ function pyramid(teams, C) {
   return { shelves, rows: shelves.reduce((n, sh) => n + sh.h, 0), cols: Math.max(1, ...shelves.map((sh) => sh.w)) };
 }
 function slotsFor(r) {
-  const list = [...workers.values()].filter((w) => w.a.project === r.id && !w.dying && !w.lounge);
+  const list = [...workers.values()].filter((w) => w.a.project === r.id && !w.dying);
   const leads = list.filter((w) => !w.a.sub).sort((a, b) => a.a.since - b.a.since);
   const teams = leads.map((l) => [l, ...list.filter((s) => s.a.parent === l.id).sort((a, b) => a.a.since - b.a.since)]);
   for (const s of list) if (!teams.some((t) => t.includes(s))) teams.push([s]);
@@ -956,6 +956,8 @@ function slotsFor(r) {
     const x0 = ax + (aw - sw * shelf.w) / 2;
     for (const b of shelf.blocks) {
       const place = (w, col, row, span) => {
+        // Wie koffie drinkt, houdt zijn bureau: dat blijft leeg op dezelfde plek staan tot hij terug is.
+        if (w.lounge) { w.deskX = x0 + (b.x + (b.bw - span) / 2 + col + 0.5) * sw; w.deskY = y0 + (top + row + 1) * sh - 6; w.team = w.a.sub ? w.a.parent : w.id; return; }
         w.tx = x0 + (b.x + (b.bw - span) / 2 + col + 0.5) * sw; w.ty = y0 + (top + row + 1) * sh - 6; w.sw = sw; w.sh = sh;
         w.team = w.a.sub ? w.a.parent : w.id; w.row = r.id + ':' + (top + row); w.subRow = row; w.seat = `${r.id}:${top + row}:${b.x + col}`;
       };
@@ -1102,13 +1104,33 @@ function drawLounge(t) {
   // plantje in de hoek
   drawRoomPlant(x + w - 10, y + h - 2, 60, t);
 }
+// Onderkant van een staand poppetje: elk heeft zijn eigen broek, rok of korte broek, riem, sokken en schoenen.
+const PANTS = ['#3a5a8c', '#2f3550', '#6b4a35', '#4f6b45', '#8c8f99', '#5a3e6e', '#c9b48a'];
+const SHOES = ['#1d1730', '#f1ede4', '#c4462f', '#4a8fe0', '#6b4a35', '#f2c744'];
+function outfit(id) {
+  const r = rng(hash(id + 'kast')), t = traits(id), pick = (a) => a[Math.floor(r() * a.length)];
+  return { kind: Math.floor(r() * 5), pants: pick(PANTS), shoe: pick(SHOES), sock: r() < 0.4 ? pick(CLOTH) : '#f1ede4', belt: r() < 0.5, skin: t.skin, skirt: pick([t.cloth2, '#3b3f58', '#c2707f', '#2fa59a']) };
+}
+function drawLower(w, x, y, shuffle) {
+  const o = outfit(w.id), top = y + 29, lx = x + OX + 3, rx = x + OX + 8, L = 7;
+  const legCol = (dy) => (o.kind === 2 || o.kind === 3) && dy >= (o.kind === 3 ? 3 : 2) ? o.skin : o.pants;
+  if (o.kind === 2) { px(x + OX + 1, top - 1, 12, 4, o.skirt); px(x + OX + 1, top + 2, 12, 1, tone(o.skirt, -1)); }   // rok
+  for (let dy = 0; dy < L; dy++) {
+    if (o.kind === 2 && dy < 3) continue;
+    px(lx, top + dy, 3, 1, legCol(dy)); px(rx, top + dy, 3, 1, legCol(dy));
+  }
+  if (o.kind === 4) { px(lx, top + 4, 3, 1, tone(o.pants, 1)); px(rx, top + 4, 3, 1, tone(o.pants, 1)); }               // omgeslagen pijpen
+  if (o.kind === 3 || o.kind === 2) { px(lx, top + L - 2, 3, 1, o.sock); px(rx, top + L - 2, 3, 1, o.sock); }           // sokken
+  if (o.belt && o.kind !== 2) { px(x + OX + 2, top - 1, 10, 1, '#1d1730'); px(x + OX + 6, top - 1, 2, 1, '#f2c744'); }
+  px(lx - 1 + (shuffle > 0 ? 1 : 0), top + L, 4, 2, o.shoe); px(rx + (shuffle < 0 ? -1 : 0), top + L, 4, 2, o.shoe);   // schoenen
+  px(lx - 1 + (shuffle > 0 ? 1 : 0), top + L + 1, 4, 1, tone(o.shoe, -2)); px(rx + (shuffle < 0 ? -1 : 0), top + L + 1, 4, 1, tone(o.shoe, -2));
+}
 // Wie koffie drinkt, staat met een beker in de hand bij de bar.
 function drawLounger(w, t) {
-  const x = Math.round(w.pos.x - UW / 2), y = Math.round(w.pos.y - UH), pants = tone(traits(w.id).cloth2, -2);
-  px(x + 10, y + UH - 2, UW - 20, 2, 'rgba(29,23,48,.25)');
-  const top = y + 29, sip = Math.floor(t * 0.4 + w.ph) % 4 === 0;
-  px(x + OX + 3, top, 3, 7, pants); px(x + OX + 8, top, 3, 7, pants);
-  px(x + OX + 2, top + 7, 4, 1, '#1d1730'); px(x + OX + 8, top + 7, 4, 1, '#1d1730');
+  const x = Math.round(w.pos.x - UW / 2), y = Math.round(w.pos.y - UH) - 3;
+  px(x + 10, y + UH + 1, UW - 20, 2, 'rgba(29,23,48,.25)');
+  const sip = Math.floor(t * 0.4 + w.ph) % 4 === 0;
+  drawLower(w, x, y, 0);
   ctx.drawImage(devFrame(w.id, { blink: 0, hands: 0, mood: 'happy', wave: 0 }), x, y - 3);
   const mx = x + OX + 13, my = y + (sip ? 17 : 21);                                                        // beker
   px(mx, my, 4, 4, '#1d1730'); px(mx + 1, my + 1, 2, 2, '#f1ede4'); px(mx + 4, my + 1, 1, 2, '#1d1730');
@@ -1147,21 +1169,19 @@ function arrived(w) {
 }
 function drawEmptyDesk(w, t) {
   // Het bureau staat al klaar als je binnenkomt, en verdwijnt rustig als je vertrekt.
-  const sx = w.route === 'out' ? w.seatX : w.tx, sy = w.route === 'out' ? w.seatY : w.ty;
+  const sx = w.route === 'out' ? w.seatX : w.lounge ? w.deskX : w.tx, sy = w.route === 'out' ? w.seatY : w.lounge ? w.deskY : w.ty;
   if (sx === undefined) return;
   const a = w.route === 'out' ? clamp(1 - (t - w.dying) / 2, 0, 1) : 1;
   if (a <= 0) return;
   ctx.globalAlpha = a; ctx.drawImage(deskFrame(w.id, 'empty'), Math.round(sx - UW / 2), Math.round(sy - UH)); ctx.globalAlpha = 1;
 }
+// Lopen als een knipfiguurtje: het hele poppetje huppelt schokkerig op en neer, de benen blijven stijf.
 function drawWalker(w, t) {
-  const x = Math.round(w.pos.x - UW / 2), y = Math.round(w.pos.y - UH);
-  const f = Math.floor(t * 7 + w.ph) % 2, bob = f ? -1 : 0, pants = tone(traits(w.id).cloth2, -2), shoe = '#1d1730';
-  px(x + 10, y + UH - 2, UW - 20, 2, 'rgba(29,23,48,.25)');                            // schaduw
-  // benen: om en om een stap
-  const lx = x + OX + 3, rx = x + OX + 8, top = y + 29;
-  px(lx, top, 3, f ? 6 : 7, pants); px(rx, top, 3, f ? 7 : 6, pants);
-  px(lx - 1, top + (f ? 6 : 7), 4, 1, shoe); px(rx, top + (f ? 7 : 6), 4, 1, shoe);
-  ctx.drawImage(devFrame(w.id, { blink: 0, hands: f + 1, mood: w.route === 'out' ? 'happy' : 'n', wave: 0 }), x, y - 3 + bob);
+  const ph = t * 9 + w.ph * 3, hop = Math.round(Math.abs(Math.sin(ph)) * 3), shuffle = Math.sin(ph) > 0 ? 1 : -1;
+  const x = Math.round(w.pos.x - UW / 2), y = Math.round(w.pos.y - UH) - 3 - hop;
+  px(x + 10 + (hop > 1 ? 1 : 0), Math.round(w.pos.y) - 2, UW - 20 - (hop > 1 ? 2 : 0), 2, 'rgba(29,23,48,.25)');   // schaduw blijft op de vloer
+  drawLower(w, x, y, shuffle);
+  ctx.drawImage(devFrame(w.id, { blink: 0, hands: 0, mood: w.route === 'out' || w.lounge ? 'happy' : 'n', wave: 0 }), x, y - 3);
 }
 
 let last = performance.now() / 1000;
@@ -1209,7 +1229,7 @@ function frame() {
   }
   const ws = [...workers.values()].filter((w) => w.pos && !outOfFocus(w.a.project)).sort((a, b) => a.pos.y - b.pos.y);
   drawRugs(ws);
-  for (const w of ws) if (w.route && !(w.route === 'move' && w.lounge) && !(w.route === 'out' && w.atLounge)) drawEmptyDesk(w, t);
+  for (const w of ws) if (w.route || w.lounge) drawEmptyDesk(w, t);
   for (const w of ws) { const p = workers.get(w.a.parent); if (p && p.pos && !p.route && !w.route && !p.lounge && !w.lounge && !w.dying && w.a.status !== 'gone' && (w.subRow || 1) <= 1) drawLink(p, w, t); }
   for (const w of ws) if (w.route) drawWalker(w, t); else if (w.lounge) drawLounger(w, t); else drawWorker(w, t);
   for (const r of order) dimRoom(r);
