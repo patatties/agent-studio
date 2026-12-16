@@ -159,6 +159,9 @@ function countTokens(a, lines) {
     const m = row && row.type === 'assistant' && row.message, u = m && m.usage;
     if (!u || !m.id) continue;
     const total = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.output_tokens || 0);
+    // Contextmeter: hoeveel het laatste antwoord meestuurde (invoer + cache); boven 200k is het een 1M-model.
+    const ctxNow = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
+    if (ctxNow > 0) { a.ctx = ctxNow; a.ctxMax = ctxNow > 200000 || (a.ctxMax || 0) > 200000 ? 1000000 : 200000; }
     const before = msgTokens.get(m.id) || 0;
     if (total > before) { bump(room, 'tokens', total - before); msgTokens.set(m.id, total); burnAdd(a, room, total - before); }
     if (msgTokens.size > 20000) msgTokens.delete(msgTokens.keys().next().value);
@@ -677,12 +680,15 @@ function onEvent(body) {
     }
   }
 
+  if (ev !== 'PermissionRequest' && ev !== 'Notification') settleAsks(a, ev, h);
+  if (ev !== 'Stop' && ev !== 'Notification' && !a.sub) endListen(a.session, ev);
+  if (ev === 'UserPromptSubmit' || ev === 'PreToolUse') a.apiError = null;
   switch (ev) {
     case 'SessionStart':
       if (!a.thought) think(a, 'idle', 'Ik ben binnen. Even kijken wat er vandaag ligt.', '');
       break;
     case 'UserPromptSubmit':
-      if (!isSystemPrompt(h.prompt)) { bump(statRoom(a), 'opdrachten'); a.task = promptTitle(h.prompt); a.taskSrc = 'prompt'; a.prompt = clip(tidy(h.prompt), 800); a.mission = ''; wantSummary(a); }
+      if (!isSystemPrompt(h.prompt)) { newTurn(a); bump(statRoom(a), 'opdrachten'); a.task = promptTitle(h.prompt); a.taskSrc = 'prompt'; a.prompt = clip(tidy(h.prompt), 800); a.mission = ''; wantSummary(a); }
       a.label = 'Denkt na';
       think(a, 'thinking', `Nieuwe opdracht: “${clip(tidy(h.prompt), 260)}” Even bedenken hoe ik dit aanpak.`, '');
       break;
@@ -701,6 +707,7 @@ function onEvent(body) {
         if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tn)) bump(room, 'wijzigingen');
         if (tn === 'Bash' && TEST_RUN.test(String((h.tool_input || {}).command || ''))) bump(room, 'tests');
       }
+      trackTurn(a, h);
       a.label = workLabel(h.tool_name, h.tool_input, a);
       a.recent = (a.recent || []).concat(a.tech).slice(-8);
       if (mind) a.lastMind = clip(mind, 300);
@@ -712,7 +719,32 @@ function onEvent(body) {
       if (a.status !== 'gone') a.status = 'thinking';
       break;
     case 'Notification':
+      // "Klaar sinds een minuut" (idle_prompt) en andere mededelingen zijn geen wachten op jou.
+      if (h.notification_type && !/^(permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input)$/.test(h.notification_type)) break;
+      if (a.status === 'idle' && h.notification_type !== 'permission_prompt') break;
       think(a, 'waiting', `Ik kan niet verder zonder jou: ${clip(tidy(h.message), 220)}`, '');
+      break;
+    case 'PermissionRequest': {
+      const i = h.tool_input || {};
+      const kind = h.tool_name === 'AskUserQuestion' ? 'vraag' : h.tool_name === 'ExitPlanMode' ? 'plan' : 'akkoord';
+      a.label = kind === 'vraag' ? 'Heeft een vraag voor je' : kind === 'plan' ? 'Plan klaar, wacht op jou' : 'Wacht op jouw akkoord';
+      think(a, 'waiting', kind === 'akkoord' ? `Mag ik dit doen? ${describe(h.tool_name, i, a.cwd)}` : describe(h.tool_name, i, a.cwd), '');
+      break;
+    }
+    case 'PostToolUseFailure': {
+      if (h.is_interrupt) break;
+      a.errors = (a.errors || 0) + 1;
+      a.lastError = { t: Date.now(), tool: h.tool_name, text: clip(String(h.error || '').split('\n').slice(0, 3).join(' · '), 200) };
+      if (a.turn) a.turn.fails = (a.turn.fails || 0) + 1;
+      if (a.status !== 'gone') a.status = 'thinking';
+      break;
+    }
+    case 'StopFailure':
+      a.apiError = { t: Date.now(), kind: String(h.error || 'unknown'), text: clip(tidy(h.last_assistant_message || h.error_details || ''), 200) };
+      think(a, 'idle', `Gestopt door een fout bij Claude: ${API_ERRORS[a.apiError.kind] || a.apiError.kind}. ${a.apiError.text}`, '');
+      break;
+    case 'Interrupt':
+      think(a, 'idle', 'Je hebt me onderbroken. Ik wacht op wat je wilt.', '');
       break;
     case 'PreCompact':
       a.label = 'Vat het werk tot nu toe samen';
@@ -722,6 +754,8 @@ function onEvent(body) {
       // Klaar met de beurt: collega's die al even niets doen, zijn dan ook klaar (oude plugins melden dat niet altijd).
       if (!a.sub) for (const o of agents.values()) if (o.parent === a.id && o.status !== 'gone' && Date.now() - o.lastSeen > 15000) { o.status = 'gone'; o.goneAt = Date.now(); jobDone(o); }
       think(a, 'idle', `Klaar. ${clip(tidy(h.last_assistant_message) || mind || 'Ik wacht op de volgende opdracht.', 380)}`, '');
+      if (!a.sub) finishTurn(a, [...(Array.isArray(body.transcript) ? body.transcript : []), String(h.last_assistant_message || '')]);
+      a.apiError = null;
       break;
     case 'SubagentStart': {
       const parent = agents.get(h.session_id);
@@ -769,9 +803,11 @@ function onEventLogged(body) {
   const was = before.get(a.id);
   if (h.hook_event_name === 'UserPromptSubmit' && !a.sub && !isSystemPrompt(h.prompt)) logFeed('opdracht', a, a.task || 'Nieuwe opdracht');
   if (!before.has(a.id) && a.sub) logFeed('collega', a, `${a.boss || 'De lead'} zet ${a.name} in${a.task ? ': ' + a.task : ''}`);
+  if (h.hook_event_name === 'PostToolUseFailure' && !h.is_interrupt && a.lastError) logFeed('mislukt', a, `${a.name}: ${a.lastError.tool} mislukte (${clip(a.lastError.text, 90)})`);
   if (a.status !== was) {
     if (a.status === 'waiting') logFeed('wacht', a, `${a.name} wacht op jou`);
-    else if (a.status === 'idle' && !a.sub && was && was !== 'idle') logFeed('klaar', a, `${a.name} is klaar${a.task ? ' met: ' + a.task : ''}`);
+    else if (a.status === 'idle' && !a.sub && was && was !== 'idle' && a.apiError) logFeed('fout', a, `${a.name} stopte door een fout bij Claude: ${API_ERRORS[a.apiError.kind] || a.apiError.kind}`);
+    else if (a.status === 'idle' && !a.sub && was && was !== 'idle' && h.hook_event_name === 'Stop') logFeed('klaar', a, `${a.name} is klaar${a.task ? ' met: ' + a.task : ''}${a.result && resultText(a.result) ? ` (${resultText(a.result)})` : ''}`);
     else if (a.status === 'gone' && a.sub) logFeed('ingeleverd', a, `${a.name} levert in bij ${a.boss || 'de lead'}`);
   }
   return out;
@@ -787,6 +823,161 @@ function history() {
     return { day: d, rooms };
   });
   return { today: today(), days, names };
+}
+
+// ── Jouw beurt: toestemming geven, vragen beantwoorden en klare agents wekken, vanuit het kantoor. ──
+const API_ERRORS = { rate_limit: 'limiet bereikt', authentication_failed: 'niet ingelogd', billing_error: 'betaling', server_error: 'Claude is overbelast',
+  max_output_tokens: 'antwoord te lang', invalid_request: 'ongeldig verzoek', model_not_found: 'model niet gevonden', account_on_hold: 'account geblokkeerd', unknown: 'onbekende fout' };
+const SETTINGS_FILE = path.join(path.dirname(DATA), 'settings.json');
+let settings = { remoteApprove: false };
+try { settings = { ...settings, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; } catch { /* standaard */ }
+function saveSettings() { try { fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true }); fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings)); } catch (e) { console.error('Instellingen:', e.message); } }
+const ASK_WAIT = Math.min(580, Math.max(10, Number(process.env.AGENT_STUDIO_APPROVE_WAIT) || 300)) * 1000; // de hook zelf stopt na 590 s
+
+// Een open vraag van een agent aan jou. De hook wacht op het antwoord (res), tot hij het zelf aan je vraagt.
+const asks = new Map();
+let askSeq = 0;
+function askKey(h) { return h.agent_id ? `${h.session_id}:${h.agent_id}` : h.session_id; }
+function publicAsk(q) { const { res, timer, ...rest } = q; return rest; }
+function openAsk(body, res) {
+  const h = body.hook || {}, key = askKey(h), a = agents.get(key);
+  for (const q of asks.values()) if (q.agent === key && q.status === 'open') closeAsk(q, 'vervangen');
+  const i = h.tool_input || {};
+  const q = {
+    id: ++askSeq, t: Date.now(), agent: key, session: h.session_id, name: a ? a.name : '', status: 'open',
+    kind: h.tool_name === 'AskUserQuestion' ? 'vraag' : h.tool_name === 'ExitPlanMode' ? 'plan' : 'akkoord',
+    tool: h.tool_name, what: describe(h.tool_name, i, a ? a.cwd : ''),
+    command: typeof i.command === 'string' ? clip(i.command, 600) : '', file: i.file_path || i.notebook_path || '',
+    questions: Array.isArray(i.questions) ? i.questions.slice(0, 4).map((x) => ({ question: clip(x.question, 300), header: clip(x.header, 40), multiSelect: !!x.multiSelect,
+      options: (x.options || []).slice(0, 6).map((o) => ({ label: clip(o.label, 80), description: clip(o.description, 160) })) })) : [],
+    plan: typeof i.plan === 'string' ? i.plan.slice(0, 1500) : '',
+    always: (Array.isArray(h.permission_suggestions) ? h.permission_suggestions : []).filter((x) => x && x.type === 'addRules' && x.behavior === 'allow').slice(0, 3),
+    res,
+  };
+  q.timer = setTimeout(() => closeAsk(q, 'verlopen'), ASK_WAIT);
+  asks.set(q.id, q);
+  if (asks.size > 100) for (const [id, x] of asks) { if (x.status !== 'open') asks.delete(id); if (asks.size <= 100) break; }
+  if (a) logFeed('vraag', a, `${a.name} vraagt: ${q.kind === 'vraag' ? clip((q.questions[0] || {}).question, 120) : q.kind === 'plan' ? 'keur je mijn plan goed?' : q.what}`);
+  return q;
+}
+// Sluit een vraag. Met een besluit krijgt de hook dat mee; zonder besluit vraagt Claude het je gewoon zelf.
+function closeAsk(q, status, decision) {
+  if (!q || q.status !== 'open') return;
+  clearTimeout(q.timer);
+  q.status = status; q.closedAt = Date.now();
+  if (decision) q.decision = { behavior: decision.behavior, always: !!decision.always, answers: decision.answers || null };
+  const res = q.res; q.res = null;
+  if (res && !res.writableEnded) {
+    if (decision) res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ decision }));
+    else res.writeHead(204).end();
+  }
+}
+// Gaat de agent verder (zelf beantwoord in Claude, of een nieuwe stap), dan is de open vraag voorbij.
+// Een stap die klaar is, sluit alleen de vraag over diezelfde stap (parallelle stappen lopen door elkaar).
+function settleAsks(a, ev, h) {
+  const post = ev === 'PostToolUse' || ev === 'PostToolUseFailure';
+  if (!post && !/^(Stop|SubagentStop|UserPromptSubmit|StopFailure|Interrupt)$/.test(ev)) return;
+  const i = (h && h.tool_input) || {};
+  for (const q of asks.values()) {
+    if (q.agent !== a.id || q.status !== 'open') continue;
+    if (post && (q.tool !== h.tool_name || (q.command && clip(String(i.command || ''), 600) !== q.command) || (q.file && (i.file_path || i.notebook_path || '') !== q.file))) continue;
+    closeAsk(q, 'elders');
+  }
+}
+function answerAsk({ id, behavior, answers, message, always }) {
+  const q = asks.get(Number(id));
+  if (!q || q.status !== 'open') return null;
+  const a = agents.get(q.agent);
+  if (q.kind === 'vraag' && behavior === 'allow') {
+    const clean = {};
+    for (const [k, v] of Object.entries(answers || {})) if (typeof v === 'string' && v.trim()) clean[String(k)] = v.trim().slice(0, 500);
+    if (!Object.keys(clean).length) return null;
+    closeAsk(q, 'beantwoord', { behavior: 'allow', answers: clean });
+    if (a) { logFeed('antwoord', a, `Jij antwoordde ${a.name}: ${Object.values(clean).join(', ')}`); think(a, 'thinking', `Je antwoord: “${clip(Object.values(clean).join(', '), 200)}”. Ik ga verder.`, ''); }
+  } else if (behavior === 'allow') {
+    closeAsk(q, 'toegestaan', { behavior: 'allow', always: !!always && q.always.length > 0, permissions: always ? q.always : undefined, echo: q.kind === 'plan' });
+    if (a) { logFeed('antwoord', a, `Jij gaf ${a.name} toestemming${always ? ' (altijd)' : ''}: ${q.kind === 'plan' ? 'plan goedgekeurd' : clip(q.what, 120)}`); think(a, 'working', q.kind === 'plan' ? 'Plan goedgekeurd. Aan de slag.' : 'Toestemming gekregen. Ik ga door.', ''); }
+  } else {
+    const msg = clip(String(message || ''), 500) || (q.kind === 'plan' ? 'De gebruiker keurde het plan niet goed via Agent Studio. Vraag wat er anders moet.' : 'De gebruiker weigerde dit via Agent Studio.');
+    closeAsk(q, 'geweigerd', { behavior: 'deny', message: msg });
+    if (a) { logFeed('antwoord', a, `Jij weigerde ${a.name}: ${q.kind === 'plan' ? 'plan afgekeurd' : clip(q.what, 120)}`); think(a, 'thinking', `Niet toegestaan${message ? `: “${clip(message, 160)}”` : ''}. Ik zoek een andere weg.`, ''); }
+  }
+  return q;
+}
+
+// Wekken: na elke beurt luistert de plugin op de achtergrond (asyncRewake). Een bericht maakt Claude meteen wakker.
+const listeners = new Map(); // sessie -> { res, t, timer }
+function endListen(session, why) {
+  const l = listeners.get(session);
+  if (!l) return;
+  listeners.delete(session);
+  clearTimeout(l.timer);
+  if (!l.res.writableEnded) l.res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ stop: true, why }));
+  const a = agents.get(session); if (a) a.listening = false;
+}
+function listen(session, res) {
+  endListen(session, 'nieuw');
+  const a = agents.get(session);
+  if (!a || a.sub) return res.writeHead(204).end();
+  // Lag er al een bericht klaar? Dan meteen wekken.
+  const ready = messages.filter((m) => m.status === 'wacht' && m.session === session && (m.target === session || !agents.has(m.target)));
+  if (ready.length) return wake(a, ready, res);
+  const l = { res, t: Date.now() };
+  l.timer = setTimeout(() => { if (listeners.get(session) === l) { listeners.delete(session); a.listening = false; } if (!res.writableEnded) res.writeHead(204).end(); }, 50000);
+  res.on('close', () => { if (listeners.get(session) === l) { listeners.delete(session); clearTimeout(l.timer); a.listening = false; } });
+  listeners.set(session, l);
+  a.listening = true; a.listenSince = a.listenSince || Date.now();
+}
+function wake(a, list, res) {
+  for (const m of list) { m.status = 'afgeleverd'; m.deliveredAt = Date.now(); m.deliveredTo = a.name; m.woke = true; }
+  a.listening = false;
+  const text = 'Je gebruiker stuurde je via Agent Studio (het dashboard) een nieuw bericht terwijl je klaar was. Pak het nu op:\n'
+    + list.map((m) => `- ${m.cardTitle ? `Over de taak "${m.cardTitle}": ` : ''}${m.text}`).join('\n');
+  a.label = 'Pakt je bericht op'; newTurn(a);
+  think(a, 'thinking', `Wakker gemaakt door je bericht: “${clip(list.map((m) => m.text).join(' / '), 200)}”`, '');
+  logFeed('gewekt', a, `${a.name} pakt je bericht op: ${clip(list[0].text, 120)}`);
+  res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ message: text }));
+}
+// Nieuw bericht voor een klare, luisterende lead? Dan direct wekken.
+function wakeIfListening(m) {
+  const l = listeners.get(m.session), a = agents.get(m.session);
+  if (!l || !a || (m.target !== m.session && agents.has(m.target))) return;
+  listeners.delete(m.session); clearTimeout(l.timer);
+  if (l.res.writableEnded) return;
+  wake(a, [m], l.res);
+}
+
+// Resultaat per opdracht: wat er is opgeleverd, zonder het gesprek terug te lezen.
+function newTurn(a) { a.turn = { start: Date.now(), files: [], edits: 0, tests: 0, commits: 0, fails: 0, prs: [], helpers: 0 }; a.result = null; }
+function turnOf(a) { const lead = a.sub ? agents.get(a.parent) : a; if (lead && !lead.turn) newTurn(lead); return lead && lead.turn; }
+function trackTurn(a, h) {
+  const t = turnOf(a), i = h.tool_input || {};
+  if (!t) return;
+  const f = i.file_path || i.notebook_path;
+  if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(h.tool_name)) { t.edits++; if (f) { const b = base(f); if (!t.files.includes(b)) t.files.push(b); if (t.files.length > 40) t.files.shift(); } }
+  if (h.tool_name === 'Bash') {
+    const c = String(i.command || '');
+    if (TEST_RUN.test(c)) t.tests++;
+    if (/\bgit\s+commit\b/.test(c)) t.commits++;
+  }
+  if (h.tool_name === 'Agent' || h.tool_name === 'Task') t.helpers++;
+}
+const PR_URL = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g;
+function finishTurn(a, lines) {
+  const t = a.turn;
+  if (!t) return;
+  if (Array.isArray(lines)) for (const l of lines) for (const u of l.match(PR_URL) || []) if (!t.prs.includes(u)) t.prs.push(u);
+  a.result = { ...t, end: Date.now(), files: t.files.slice(-12), prs: t.prs.slice(-5) };
+}
+function resultText(r) {
+  if (!r) return '';
+  const parts = [];
+  if (r.edits) parts.push(`${r.files.length || r.edits} ${r.files.length === 1 ? 'bestand' : 'bestanden'} aangepast`);
+  if (r.tests) parts.push(`${r.tests} testronde${r.tests === 1 ? '' : 's'}`);
+  if (r.commits) parts.push(`${r.commits} commit${r.commits === 1 ? '' : 's'}`);
+  if (r.prs.length) parts.push(r.prs.map((u) => 'PR #' + u.split('/').pop()).join(', '));
+  if (r.helpers) parts.push(`${r.helpers} collega${r.helpers === 1 ? '' : "'s"} ingezet`);
+  return parts.join(' · ');
 }
 
 // Een paar woorden voor in de ballon: in één oogopslag zien wat een agent doet.
@@ -953,6 +1144,8 @@ function snapshot() {
     statsInfo: { day: today(), budget: Number(process.env.AGENT_STUDIO_TOKEN_BUDGET) || 0, samenvatter: ((stats[today()] || {})._samenvatter || {}).tokens || 0 },
     messages: messages.slice(-100),
     feed: feed.slice(-60),
+    asks: [...asks.values()].filter((q) => q.status === 'open' || Date.now() - (q.closedAt || 0) < 15000).map(publicAsk),
+    settings: { remoteApprove: !!settings.remoteApprove, approveWait: ASK_WAIT / 1000 },
     tasks: [...tasks.values()].sort((x, y) => y.updated - x.updated).slice(0, 300).map((t) => ({ ...t, projectName: displayName(t.projectName) })),
     agents: [...agents.values()].map(({ pending, tokLog, ...rest }) => ({
       ...rest,
@@ -964,6 +1157,8 @@ function snapshot() {
       burn: burnOf(tokLog), tokSrc: (rest.hookV || 1) >= 2 || (rest.sub && ((agents.get(rest.parent) || {}).hookV || 1) >= 2),
       goal: rest.mission || goalOf(rest),
       deskLabel: (projects.get(rest.project) || {}).alias || displayName(rest.projectName),
+      resultText: resultText(rest.result), turn: undefined,
+      ctxPct: rest.ctx ? Math.min(100, Math.round(100 * rest.ctx / (rest.ctxMax || 200000))) : null,
     })),
   });
 }
@@ -1120,12 +1315,46 @@ const server = http.createServer((req, res) => {
       return;
     }
   }
+  if (req.method === 'POST' && (url === '/ask' || url === '/listen')) {
+    let raw = '';
+    req.on('data', (d) => { raw += d; if (raw.length > 2e6) req.destroy(); });
+    req.on('end', () => {
+      let body = null;
+      try { body = JSON.parse(raw); } catch { /* negeren */ }
+      const h = body && body.hook;
+      if (!h || !h.session_id) return res.writeHead(400).end();
+      if (url === '/listen') { listen(h.session_id, res); broadcast(); return; }
+      try { onEventLogged(body); } catch (e) { console.error('Ongeldig event:', e.message); }
+      // Alleen wachten als je goedkeuren-via-kantoor aanzette en er een dashboard openstaat; anders vraagt Claude het zelf.
+      if (!settings.remoteApprove || !clients.size) { broadcast(); return res.writeHead(204).end(); }
+      openAsk(body, res);
+      res.on('close', () => { for (const q of asks.values()) if (q.res === res) closeAsk(q, 'elders'); broadcast(); });
+      broadcast();
+    });
+    return;
+  }
+  if (req.method === 'POST' && (url === '/answer' || url === '/settings')) {
+    let raw = '';
+    req.on('data', (d) => { raw += d; if (raw.length > 20000) req.destroy(); });
+    req.on('end', () => {
+      let out = null;
+      try {
+        const b = JSON.parse(raw);
+        if (url === '/answer') out = answerAsk(b);
+        else { if (typeof b.remoteApprove === 'boolean') settings.remoteApprove = b.remoteApprove; saveSettings(); out = settings;
+          if (!settings.remoteApprove) for (const q of asks.values()) closeAsk(q, 'uitgezet'); }
+      } catch { /* negeren */ }
+      broadcast();
+      res.writeHead(out ? 200 : 409, { 'Content-Type': 'application/json' }).end(JSON.stringify(out ? (url === '/answer' ? publicAsk(out) : out) : { error: 'deze vraag is al voorbij' }));
+    });
+    return;
+  }
   if (req.method === 'POST' && url === '/message') {
     let raw = '';
     req.on('data', (d) => { raw += d; if (raw.length > 8000) req.destroy(); });
     req.on('end', () => {
       let m = null;
-      try { m = addMessage(JSON.parse(raw)); } catch { /* negeren */ }
+      try { m = addMessage(JSON.parse(raw)); if (m) wakeIfListening(m); } catch { /* negeren */ }
       if (m) broadcast();
       res.writeHead(m ? 200 : 400, { 'Content-Type': 'application/json' }).end(JSON.stringify(m || { error: 'onbekende agent of kaart' }));
     });
@@ -1224,4 +1453,4 @@ if (require.main === module) server.listen(PORT, HOST, () => {
 });
 
 // Voor de tests (node --test): de server luistert dan niet.
-module.exports = { onEvent: onEventLogged, snapshot, history, projectFromPaths, lift, roleFor, TEST_RUN, agents, projects, stats, feed, server };
+module.exports = { asks, settings, listeners, onEvent: onEventLogged, snapshot, history, projectFromPaths, lift, roleFor, TEST_RUN, agents, projects, stats, feed, server };
