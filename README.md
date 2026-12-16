@@ -19,8 +19,10 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
 - Bovenin staat hoeveel agents op je wachten: klik erop (of druk op `W`) en je springt naar de eerstvolgende.
   Met het belletje krijg je een melding van je browser, en het tabblad-icoon krijgt een rood bolletje.
 - Is een lead klaar, dan volgt er confetti. Mijlpalen (eerste testronde, 100 wijzigingen, 1M tokens…) verschijnen als melding onderin.
-- **Logboek** (`L`) toont wat er gebeurde, **Week** (`S`) de cijfers van de afgelopen 14 dagen per project.
+- **Logboek** (`L`) toont wat er gebeurde, **Week** (`S`) de cijfers van de afgelopen 14 dagen per project, **Team** (`T`) wie werkt voor wie.
   Met ⤢ op een naambordje (of `F`) zet je één kamer groot in beeld.
+- Iedereen staat bij naam en soort: een **agent** of een **subagent van …**, op zijn naambordje, in het kaartje, in het logboek, op het takenbord en in **Jouw beurt**.
+  Het **Team**-overzicht toont de hele instance: per kamer elke agent met de subagents die onder hem werken (ook Hermes-helpers).
 - De ramen volgen de echte klok, en de kamerplant groeit mee met het aantal wijzigingen van vandaag.
 - Links staat **Jouw beurt**: alles waar een agent op jou wacht, het belangrijkste bovenaan, zodat je weet in welke sessie je moet
   kijken. Klare leads tonen wat ze hebben opgeleverd (bestanden, testrondes, PR's),
