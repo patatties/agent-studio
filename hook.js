@@ -3,8 +3,7 @@
 // niet kan zien (het hook-event, het einde van het transcript, mapinhoud, je recente projecten) en
 // stuurt die door. Alle logica zit in de server, zodat nieuwe functies via de Docker-image binnenkomen
 // en je Claude Code niet opnieuw hoeft te starten.
-// Faalt altijd stil, zodat een sessie er nooit last van heeft. Alleen als je in het dashboard een bericht
-// voor deze agent hebt geschreven, geeft hij dat via stdout aan Claude door.
+// Faalt altijd stil, zodat een sessie er nooit last van heeft. Hij kijkt alleen mee: hij geeft Claude nooit iets terug.
 const http = require('http');
 const https = require('https');
 const fs = require('fs');
@@ -18,9 +17,9 @@ const TOKEN = process.env.AGENT_STUDIO_TOKEN || process.env.CLAUDE_PLUGIN_OPTION
 const MAX_FIELD = 1500;
 
 function done() { process.exit(0); }
-// Gewone events: binnen anderhalve seconde klaar. Een vraag om toestemming of het luisteren na een beurt mag langer duren.
-const LISTEN = process.argv.includes('--listen');
-let guard = setTimeout(done, LISTEN ? 3590 * 1000 : 1500);
+// Binnen anderhalve seconde klaar. Een oude hooks.json start na een beurt nog een luisteraar (--listen): die stopt meteen.
+if (process.argv.includes('--listen')) done();
+const guard = setTimeout(done, 1500);
 guard.unref();
 
 function tail(file, bytes) {
@@ -151,69 +150,19 @@ function shrink(obj) {
   return out;
 }
 
-// Berichten uit het dashboard aan Claude geven: als extra context, of bij Stop als reden om door te gaan.
-let EVENT = '';
-function deliver(data) {
-  let out;
-  try { out = JSON.parse(data); } catch { return done(); }
-  const text = out && typeof out.context === 'string' && out.context.slice(0, 4000);
-  if (!text) return done();
-  const json = EVENT === 'Stop' || EVENT === 'SubagentStop' ? { decision: 'block', reason: text }
-    : { hookSpecificOutput: { hookEventName: EVENT, additionalContext: text } };
-  process.stdout.write(JSON.stringify(json), done);
-}
-
-function post(pathname, body, wait = 800, then = deliver, fail = done) {
+function post(pathname, body, wait = 800) {
   let url;
-  try { url = new URL(pathname, SERVER); } catch { return fail(); }
+  try { url = new URL(pathname, SERVER); } catch { return done(); }
   const headers = { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) };
   if (TOKEN) headers['X-Studio-Token'] = TOKEN;
   const req = (url.protocol === 'https:' ? https : http).request(url, { method: 'POST', timeout: wait, headers },
     (res) => {
-      let data = '';
-      res.setEncoding('utf8');
-      res.on('data', (d) => { data += d; });
-      res.on('end', () => then(data, res.statusCode));
+      res.resume();
+      res.on('end', done);
     });
-  req.on('error', () => fail());
-  req.on('timeout', () => { req.destroy(); fail(); });
+  req.on('error', done);
+  req.on('timeout', () => { req.destroy(); done(); });
   req.end(body);
-}
-
-// Toestemming, een meerkeuzevraag of een plan: het dashboard mag antwoorden. Geen antwoord = Claude vraagt het je zelf.
-// Het antwoord bouwen we hier, met de volledige oorspronkelijke invoer (het dashboard krijgt alleen een ingekorte versie).
-function decide(input, data) {
-  let d;
-  try { d = JSON.parse(data).decision; } catch { return done(); }
-  if (!d || (d.behavior !== 'allow' && d.behavior !== 'deny')) return done();
-  const decision = { behavior: d.behavior };
-  if (d.behavior === 'allow') {
-    if (d.answers && typeof d.answers === 'object') decision.updatedInput = { ...(input.tool_input || {}), answers: d.answers };
-    else if (d.echo) decision.updatedInput = { ...(input.tool_input || {}) };
-    if (Array.isArray(d.permissions) && d.permissions.length) decision.updatedPermissions = d.permissions;
-  } else {
-    decision.message = String(d.message || 'De gebruiker weigerde dit via Agent Studio.').slice(0, 1000);
-  }
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision } }), done);
-}
-
-// Na een beurt: op de achtergrond luisteren (asyncRewake). Een bericht uit het kantoor maakt Claude meteen wakker:
-// exitcode 2 en de tekst op stderr. Een nieuwe beurt of een uur stilte: stil stoppen.
-function listen(input) {
-  const until = Date.now() + 3540 * 1000;
-  const body = JSON.stringify({ v: 6, hook: { session_id: input.session_id, hook_event_name: 'Listen', cwd: input.cwd } });
-  const again = (ms) => (Date.now() + ms < until ? setTimeout(round, ms) : done());
-  function round() {
-    post('/listen', body, 60000, (data, code) => {
-      if (code === 204) return again(200);
-      let out = {};
-      try { out = JSON.parse(data); } catch { return again(10000); }
-      if (out.stop) return done();
-      if (typeof out.message === 'string' && out.message) { process.stderr.write(out.message.slice(0, 4000), () => process.exit(2)); return; }
-      again(10000);
-    }, () => again(15000));
-  }
-  round();
 }
 
 // Zet de statusregel en zijn instellingen in de vaste datamap van de plugin. Het pad van de plugin zelf
@@ -241,16 +190,9 @@ process.stdin.on('end', () => {
   let input;
   try { input = JSON.parse(raw); } catch { return done(); }
   delete input.tool_response;
-  EVENT = input.hook_event_name || '';
-  if (LISTEN) return EVENT === 'Stop' && !input.agent_id ? listen(input) : done();
-  if (EVENT === 'SessionStart') installStatusline();
+  if (input.hook_event_name === 'SessionStart') installStatusline();
   const body = { v: 6, hook: shrink(input), transcript: transcriptLines(input), dirs: dirs(input), repo: repoOf(input), first: firstPrompt(input) };
   if (input.hook_event_name === 'SessionStart') body.projects = projects();
-  if (EVENT === 'PermissionRequest') {
-    clearTimeout(guard);
-    guard = setTimeout(done, 590 * 1000); guard.unref();
-    return post('/ask', JSON.stringify(body), 590 * 1000, (data, code) => (code === 200 ? decide(input, data) : done()));
-  }
   post('/event', JSON.stringify(body));
 });
 process.stdin.on('error', done);

@@ -609,44 +609,6 @@ function mergeProjects(list) {
   if (changed) saveProjects();
 }
 
-// ── Berichten vanuit het kantoor naar een agent. De hook haalt ze op bij de volgende stap van die agent. ──
-const messages = [];
-let msgSeq = 0;
-const DELIVER_ON = new Set(['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop', 'SubagentStop', 'SessionStart', 'SubagentStart']);
-function addMessage({ agent, card, text }) {
-  text = String(text || '').trim().slice(0, 2000);
-  if (!text) return null;
-  const t = card && tasks.get(card);
-  const target = agent ? agents.get(agent) : t ? agents.get(t.session) : null;
-  if (!target && !t) return null;
-  const m = {
-    id: ++msgSeq, t: Date.now(), text, card: t ? t.id : null, cardTitle: t ? t.title : '',
-    target: target ? target.id : t.session, session: target ? target.session : t.session,
-    agentName: target ? target.name : t.agent || '', status: 'wacht',
-  };
-  messages.push(m);
-  if (messages.length > 200) messages.shift();
-  if (t) { t.comments.push({ t: m.t, text, from: 'jij', msg: m.id }); t.updated = Date.now(); }
-  return m;
-}
-// Welke berichten mag deze agent nu lezen? Ook berichten voor een collega die al weg is, gaan naar de lead.
-function takeMessages(a, ev) {
-  if (!DELIVER_ON.has(ev)) return [];
-  const out = [];
-  for (const m of messages) {
-    if (m.status !== 'wacht' || m.session !== a.session) continue;
-    const forMe = m.target === a.id || (!a.sub && !agents.has(m.target));
-    if (!forMe) continue;
-    m.status = 'afgeleverd'; m.deliveredAt = Date.now(); m.deliveredTo = a.name;
-    out.push(m);
-  }
-  return out;
-}
-function inboxText(list) {
-  return 'Berichten van je gebruiker via Agent Studio (het dashboard dat meekijkt). Neem ze mee in je werk:\n' +
-    list.map((m) => `- ${m.cardTitle ? `Over de taak "${m.cardTitle}": ` : ''}${m.text}`).join('\n');
-}
-
 function onEvent(body) {
   const h = body && body.hook;
   if (!h || !h.session_id) return;
@@ -685,8 +647,6 @@ function onEvent(body) {
     }
   }
 
-  if (ev !== 'PermissionRequest' && ev !== 'Notification') settleAsks(a, ev, h);
-  if (ev !== 'Stop' && ev !== 'Notification' && !a.sub) endListen(a.session, ev);
   if (ev === 'UserPromptSubmit' || ev === 'PreToolUse') a.apiError = null;
   switch (ev) {
     case 'SessionStart':
@@ -784,10 +744,6 @@ function onEvent(body) {
   fillGoal(a, body, mind);
   saveAgents();
   try { taskEvent(a, h, ev); } catch (e) { console.error('Takenbord:', e.message); }
-  if (body.v >= 3 && !a.engine) {
-    const inbox = takeMessages(a, ev);
-    if (inbox.length) { think(a, a.status, `Ik lees je bericht: “${clip(inbox.map((m) => m.text).join(' / '), 200)}”`, ''); return { context: inboxText(inbox) }; }
-  }
 }
 
 // ── Logboek: wat er gebeurde, als korte regels. Kijkt alleen naar de toestand voor en na een event. ──
@@ -830,128 +786,9 @@ function history() {
   return { today: today(), days, names };
 }
 
-// ── Jouw beurt: toestemming geven, vragen beantwoorden en klare agents wekken, vanuit het kantoor. ──
+// ── Fouten bij Claude zelf, in gewone woorden. ──
 const API_ERRORS = { rate_limit: 'limiet bereikt', authentication_failed: 'niet ingelogd', billing_error: 'betaling', server_error: 'Claude is overbelast',
   max_output_tokens: 'antwoord te lang', invalid_request: 'ongeldig verzoek', model_not_found: 'model niet gevonden', account_on_hold: 'account geblokkeerd', unknown: 'onbekende fout' };
-const SETTINGS_FILE = path.join(path.dirname(DATA), 'settings.json');
-let settings = { remoteApprove: false };
-try { settings = { ...settings, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; } catch { /* standaard */ }
-function saveSettings() { try { fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true }); fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings)); } catch (e) { console.error('Instellingen:', e.message); } }
-const ASK_WAIT = Math.min(580, Math.max(10, Number(process.env.AGENT_STUDIO_APPROVE_WAIT) || 300)) * 1000; // de hook zelf stopt na 590 s
-
-// Een open vraag van een agent aan jou. De hook wacht op het antwoord (res), tot hij het zelf aan je vraagt.
-const asks = new Map();
-let askSeq = 0;
-function askKey(h) { return h.agent_id ? `${h.session_id}:${h.agent_id}` : h.session_id; }
-function publicAsk(q) { const { res, timer, ...rest } = q; return rest; }
-function openAsk(body, res) {
-  const h = body.hook || {}, key = askKey(h), a = agents.get(key);
-  for (const q of asks.values()) if (q.agent === key && q.status === 'open') closeAsk(q, 'vervangen');
-  const i = h.tool_input || {};
-  const q = {
-    id: ++askSeq, t: Date.now(), agent: key, session: h.session_id, name: a ? a.name : '', status: 'open',
-    kind: h.tool_name === 'AskUserQuestion' ? 'vraag' : h.tool_name === 'ExitPlanMode' ? 'plan' : 'akkoord',
-    tool: h.tool_name, what: describe(h.tool_name, i, a ? a.cwd : ''),
-    command: typeof i.command === 'string' ? clip(i.command, 600) : '', file: i.file_path || i.notebook_path || '',
-    questions: Array.isArray(i.questions) ? i.questions.slice(0, 4).map((x) => ({ question: clip(x.question, 300), header: clip(x.header, 40), multiSelect: !!x.multiSelect,
-      options: (x.options || []).slice(0, 6).map((o) => ({ label: clip(o.label, 80), description: clip(o.description, 160) })) })) : [],
-    plan: typeof i.plan === 'string' ? i.plan.slice(0, 1500) : '',
-    always: (Array.isArray(h.permission_suggestions) ? h.permission_suggestions : []).filter((x) => x && x.type === 'addRules' && x.behavior === 'allow').slice(0, 3),
-    res,
-  };
-  q.timer = setTimeout(() => closeAsk(q, 'verlopen'), ASK_WAIT);
-  asks.set(q.id, q);
-  if (asks.size > 100) for (const [id, x] of asks) { if (x.status !== 'open') asks.delete(id); if (asks.size <= 100) break; }
-  if (a) logFeed('vraag', a, `${a.name} vraagt: ${q.kind === 'vraag' ? clip((q.questions[0] || {}).question, 120) : q.kind === 'plan' ? 'keur je mijn plan goed?' : q.what}`);
-  return q;
-}
-// Sluit een vraag. Met een besluit krijgt de hook dat mee; zonder besluit vraagt Claude het je gewoon zelf.
-function closeAsk(q, status, decision) {
-  if (!q || q.status !== 'open') return;
-  clearTimeout(q.timer);
-  q.status = status; q.closedAt = Date.now();
-  if (decision) q.decision = { behavior: decision.behavior, always: !!decision.always, answers: decision.answers || null };
-  const res = q.res; q.res = null;
-  if (res && !res.writableEnded) {
-    if (decision) res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ decision }));
-    else res.writeHead(204).end();
-  }
-}
-// Gaat de agent verder (zelf beantwoord in Claude, of een nieuwe stap), dan is de open vraag voorbij.
-// Een stap die klaar is, sluit alleen de vraag over diezelfde stap (parallelle stappen lopen door elkaar).
-function settleAsks(a, ev, h) {
-  const post = ev === 'PostToolUse' || ev === 'PostToolUseFailure';
-  if (!post && !/^(Stop|SubagentStop|UserPromptSubmit|StopFailure|Interrupt)$/.test(ev)) return;
-  const i = (h && h.tool_input) || {};
-  for (const q of asks.values()) {
-    if (q.agent !== a.id || q.status !== 'open') continue;
-    if (post && (q.tool !== h.tool_name || (q.command && clip(String(i.command || ''), 600) !== q.command) || (q.file && (i.file_path || i.notebook_path || '') !== q.file))) continue;
-    closeAsk(q, 'elders');
-  }
-}
-function answerAsk({ id, behavior, answers, message, always }) {
-  const q = asks.get(Number(id));
-  if (!q || q.status !== 'open') return null;
-  const a = agents.get(q.agent);
-  if (q.kind === 'vraag' && behavior === 'allow') {
-    const clean = {};
-    for (const [k, v] of Object.entries(answers || {})) if (typeof v === 'string' && v.trim()) clean[String(k)] = v.trim().slice(0, 500);
-    if (!Object.keys(clean).length) return null;
-    closeAsk(q, 'beantwoord', { behavior: 'allow', answers: clean });
-    if (a) { logFeed('antwoord', a, `Jij antwoordde ${a.name}: ${Object.values(clean).join(', ')}`); think(a, 'thinking', `Je antwoord: “${clip(Object.values(clean).join(', '), 200)}”. Ik ga verder.`, ''); }
-  } else if (behavior === 'allow') {
-    closeAsk(q, 'toegestaan', { behavior: 'allow', always: !!always && q.always.length > 0, permissions: always ? q.always : undefined, echo: q.kind === 'plan' });
-    if (a) { logFeed('antwoord', a, `Jij gaf ${a.name} toestemming${always ? ' (altijd)' : ''}: ${q.kind === 'plan' ? 'plan goedgekeurd' : clip(q.what, 120)}`); think(a, 'working', q.kind === 'plan' ? 'Plan goedgekeurd. Aan de slag.' : 'Toestemming gekregen. Ik ga door.', ''); }
-  } else {
-    const msg = clip(String(message || ''), 500) || (q.kind === 'plan' ? 'De gebruiker keurde het plan niet goed via Agent Studio. Vraag wat er anders moet.' : 'De gebruiker weigerde dit via Agent Studio.');
-    closeAsk(q, 'geweigerd', { behavior: 'deny', message: msg });
-    if (a) { logFeed('antwoord', a, `Jij weigerde ${a.name}: ${q.kind === 'plan' ? 'plan afgekeurd' : clip(q.what, 120)}`); think(a, 'thinking', `Niet toegestaan${message ? `: “${clip(message, 160)}”` : ''}. Ik zoek een andere weg.`, ''); }
-  }
-  return q;
-}
-
-// Wekken: na elke beurt luistert de plugin op de achtergrond (asyncRewake). Een bericht maakt Claude meteen wakker.
-const listeners = new Map(); // sessie -> { res, t, timer }
-function endListen(session, why) {
-  const l = listeners.get(session);
-  if (!l) return;
-  listeners.delete(session);
-  clearTimeout(l.timer);
-  if (!l.res.writableEnded) l.res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ stop: true, why }));
-  const a = agents.get(session); if (a) a.listening = false;
-}
-function listen(session, res) {
-  endListen(session, 'nieuw');
-  const a = agents.get(session);
-  if (!a || a.sub) return res.writeHead(204).end();
-  // Lag er al een bericht klaar? Dan meteen wekken.
-  const ready = messages.filter((m) => m.status === 'wacht' && m.session === session && (m.target === session || !agents.has(m.target)));
-  if (ready.length) return wake(a, ready, res);
-  const l = { res, t: Date.now() };
-  l.timer = setTimeout(() => { if (listeners.get(session) === l) { listeners.delete(session); a.listening = false; } if (!res.writableEnded) res.writeHead(204).end(); }, 50000);
-  res.on('close', () => { if (listeners.get(session) === l) { listeners.delete(session); clearTimeout(l.timer); a.listening = false; } });
-  listeners.set(session, l);
-  a.listening = true; a.listenSince = a.listenSince || Date.now();
-}
-function wake(a, list, res) {
-  for (const m of list) { m.status = 'afgeleverd'; m.deliveredAt = Date.now(); m.deliveredTo = a.name; m.woke = true; }
-  a.listening = false;
-  const text = 'Je gebruiker stuurde je via Agent Studio (het dashboard) een nieuw bericht terwijl je klaar was. Pak het nu op:\n'
-    + list.map((m) => `- ${m.cardTitle ? `Over de taak "${m.cardTitle}": ` : ''}${m.text}`).join('\n');
-  a.label = 'Pakt je bericht op'; newTurn(a);
-  think(a, 'thinking', `Wakker gemaakt door je bericht: “${clip(list.map((m) => m.text).join(' / '), 200)}”`, '');
-  logFeed('gewekt', a, `${a.name} pakt je bericht op: ${clip(list[0].text, 120)}`);
-  res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ message: text }));
-}
-// Nieuw bericht voor een klare, luisterende lead? Dan direct wekken.
-function wakeIfListening(m) {
-  const l = listeners.get(m.session), a = agents.get(m.session);
-  if (!l || !a || (m.target !== m.session && agents.has(m.target))) return;
-  listeners.delete(m.session); clearTimeout(l.timer);
-  if (l.res.writableEnded) return;
-  wake(a, [m], l.res);
-}
-
 // Resultaat per opdracht: wat er is opgeleverd, zonder het gesprek terug te lezen.
 function newTurn(a) { a.turn = { start: Date.now(), files: [], edits: 0, tests: 0, commits: 0, fails: 0, prs: [], helpers: 0 }; a.result = null; }
 function turnOf(a) { const lead = a.sub ? agents.get(a.parent) : a; if (lead && !lead.turn) newTurn(lead); return lead && lead.turn; }
@@ -1147,10 +984,7 @@ function snapshot() {
     projects: rooms(),
     quota: { ...(quota || {}), hour: hourTokens(), burn: [...roomBurn.values()].reduce((s, l) => s + burnOf(l), 0) },
     statsInfo: { day: today(), budget: Number(process.env.AGENT_STUDIO_TOKEN_BUDGET) || 0, samenvatter: ((stats[today()] || {})._samenvatter || {}).tokens || 0 },
-    messages: messages.slice(-100),
     feed: feed.slice(-60),
-    asks: [...asks.values()].filter((q) => q.status === 'open' || Date.now() - (q.closedAt || 0) < 15000).map(publicAsk),
-    settings: { remoteApprove: !!settings.remoteApprove, approveWait: ASK_WAIT / 1000 },
     tasks: [...tasks.values()].sort((x, y) => y.updated - x.updated).slice(0, 300).map((t) => ({ ...t, projectName: displayName(t.projectName) })),
     agents: [...agents.values()].map(({ pending, tokLog, ...rest }) => ({
       ...rest,
@@ -1351,48 +1185,15 @@ const server = http.createServer((req, res) => {
       return;
     }
   }
+  // Het kantoor kijkt alleen mee: het stuurt niets naar je agents. Oudere plugins vragen nog om toestemming (/ask)
+  // en luisteren na een beurt (/listen); die krijgen meteen "niets" terug, zodat Claude het je gewoon zelf vraagt.
   if (req.method === 'POST' && (url === '/ask' || url === '/listen')) {
     let raw = '';
     req.on('data', (d) => { raw += d; if (raw.length > 2e6) req.destroy(); });
     req.on('end', () => {
-      let body = null;
-      try { body = JSON.parse(raw); } catch { /* negeren */ }
-      const h = body && body.hook;
-      if (!h || !h.session_id) return res.writeHead(400).end();
-      if (url === '/listen') { listen(h.session_id, res); broadcast(); return; }
-      try { onEventLogged(body); } catch (e) { console.error('Ongeldig event:', e.message); }
-      // Alleen wachten als je goedkeuren-via-kantoor aanzette en er een dashboard openstaat; anders vraagt Claude het zelf.
-      if (!settings.remoteApprove || !clients.size) { broadcast(); return res.writeHead(204).end(); }
-      openAsk(body, res);
-      res.on('close', () => { for (const q of asks.values()) if (q.res === res) closeAsk(q, 'elders'); broadcast(); });
-      broadcast();
-    });
-    return;
-  }
-  if (req.method === 'POST' && (url === '/answer' || url === '/settings')) {
-    let raw = '';
-    req.on('data', (d) => { raw += d; if (raw.length > 20000) req.destroy(); });
-    req.on('end', () => {
-      let out = null;
-      try {
-        const b = JSON.parse(raw);
-        if (url === '/answer') out = answerAsk(b);
-        else { if (typeof b.remoteApprove === 'boolean') settings.remoteApprove = b.remoteApprove; saveSettings(); out = settings;
-          if (!settings.remoteApprove) for (const q of asks.values()) closeAsk(q, 'uitgezet'); }
-      } catch { /* negeren */ }
-      broadcast();
-      res.writeHead(out ? 200 : 409, { 'Content-Type': 'application/json' }).end(JSON.stringify(out ? (url === '/answer' ? publicAsk(out) : out) : { error: 'deze vraag is al voorbij' }));
-    });
-    return;
-  }
-  if (req.method === 'POST' && url === '/message') {
-    let raw = '';
-    req.on('data', (d) => { raw += d; if (raw.length > 8000) req.destroy(); });
-    req.on('end', () => {
-      let m = null;
-      try { m = addMessage(JSON.parse(raw)); if (m) wakeIfListening(m); } catch { /* negeren */ }
-      if (m) broadcast();
-      res.writeHead(m ? 200 : 400, { 'Content-Type': 'application/json' }).end(JSON.stringify(m || { error: 'onbekende agent of kaart' }));
+      if (url === '/listen') return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ stop: true }));
+      try { onEventLogged(JSON.parse(raw)); broadcast(); } catch (e) { console.error('Ongeldig event:', e.message); }
+      res.writeHead(204).end();
     });
     return;
   }
@@ -1489,4 +1290,4 @@ if (require.main === module) server.listen(PORT, HOST, () => {
 });
 
 // Voor de tests (node --test): de server luistert dan niet.
-module.exports = { asks, settings, listeners, onEvent: onEventLogged, onHermes, snapshot, history, projectFromPaths, lift, roleFor, TEST_RUN, agents, projects, stats, feed, server };
+module.exports = { onEvent: onEventLogged, onHermes, snapshot, history, projectFromPaths, lift, roleFor, TEST_RUN, agents, projects, stats, feed, server };
