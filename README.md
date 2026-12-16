@@ -173,17 +173,22 @@ Met de hand kan ook: `git tag v1.2.0 && git push --tags`.
 
 ## OpenRouter-statusbord
 
-Zet je OpenRouter-sleutel in het bestand `.env` naast `compose.yaml` (dat bestand gaat niet mee in git) en herstart:
+Rechtsboven staat altijd een **OpenRouter**-bord. Zonder sleutel zegt het "Niet ingesteld". Klik op **Sleutel invoeren** (of later op ⚙)
+en plak je sleutel. Die wordt op de server bewaard in de datamap (`openrouter-keys.json`) en nooit meer aan de browser getoond.
+Het bord ververst elke 5 minuten.
 
-    OPENROUTER_API_KEY=sk-or-v1-...
+- **API-sleutel**: kosten vandaag, deze week en deze maand (UTC). Voor de 30 dagen bewaart het dashboard elke dag het totaal
+  en rekent zelf terug; de eerste 30 dagen telt het vanaf de eerste meting.
+- **Management-sleutel** (optioneel, maak je op openrouter.ai bij de sleutels): het tegoed van je account, en via
+  OpenRouter's activiteitenoverzicht meteen de echte kosten en tokens van de laatste 30 dagen, per dag en met het duurste model.
 
-    docker compose up -d
+Liever via de omgeving? Zet `OPENROUTER_API_KEY` en eventueel `OPENROUTER_MANAGEMENT_KEY` in het bestand `.env` naast
+`compose.yaml`. Let op: een `compose.yaml` van vóór deze versie geeft die variabelen niet door aan de container. Haal dan de
+nieuwe `compose.yaml` op, of gebruik de knop in het dashboard.
 
-Zonder Docker: `OPENROUTER_API_KEY=sk-or-v1-... npm start` (in PowerShell eerst `$env:OPENROUTER_API_KEY="sk-or-v1-..."`).
-De sleutel blijft op de server; de browser krijgt alleen de bedragen. Het bord ververst elke 5 minuten.
+## Claude-bord
 
-- **30 dagen**: OpenRouter geeft zelf alleen dag, week en kalendermaand (UTC). Het dashboard bewaart daarom elke dag het totaal
-  en rekent zelf 30 dagen terug. De eerste 30 dagen telt het vanaf de eerste meting.
-- **Tegoed over**: het tegoed van je account mag OpenRouter alleen aan een *management-sleutel* geven. Maak er een op
-  openrouter.ai onder Settings → Management Keys en zet die in `OPENROUTER_MANAGEMENT_KEY`. Zonder die sleutel zie je
-  het bedrag dat nog over is op de limiet van je gewone sleutel, als je daar een limiet op hebt gezet.
+Het **Claude**-bord toont wat er over is van je weekquotum en 5-uursvenster, tot wanneer, en de kosten van je sessies
+(vandaag, 7 en 30 dagen; op een abonnement is dat een schatting van wat het via de API zou kosten).
+Die cijfers geeft Claude Code alleen aan de statusregel: typ één keer `/agent-studio:quota` in Claude Code.
+Zonder statusregel zie je de tokens van vandaag; die komen binnen zodra je plugin bij is (start de Claude-app opnieuw).

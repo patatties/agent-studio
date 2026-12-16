@@ -33,14 +33,21 @@ process.stdin.on('end', () => {
   }
   const ours = parts.length ? 'Agent Studio · ' + parts.join(' · ') : '';
   process.stdout.write([line, ours].filter(Boolean).join('  │  ') + '\n');
-  if (rl.seven_day || rl.five_hour) send({ rate_limits: rl });
+  // Ook de kosten van deze sessie (op een abonnement: wat het via de API zou kosten), voor het Claude-bord.
+  const usd = Number(input.cost && input.cost.total_cost_usd);
+  const cost = input.session_id && Number.isFinite(usd) ? { session: input.session_id, usd } : null;
+  if (rl.seven_day || rl.five_hour || cost) send({ rate_limits: rl, cost }, input.session_id);
 });
 process.stdin.on('error', () => process.exit(0));
 
-function send(body) {
+function send(body, session) {
+  // Hooguit eens per 30 seconden, behalve als een andere sessie iets te melden heeft.
   const stamp = path.join(HERE, '.quota-sent');
-  try { if (Date.now() - fs.statSync(stamp).mtimeMs < EVERY) return; } catch { /* eerste keer */ }
-  try { fs.writeFileSync(stamp, ''); } catch { /* niets */ }
+  try {
+    const st = fs.statSync(stamp);
+    if (Date.now() - st.mtimeMs < EVERY && fs.readFileSync(stamp, 'utf8') === String(session || '')) return;
+  } catch { /* eerste keer */ }
+  try { fs.writeFileSync(stamp, String(session || '')); } catch { /* niets */ }
   let url;
   try { url = new URL('/quota', SERVER); } catch { return; }
   const data = JSON.stringify(body);

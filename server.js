@@ -141,8 +141,8 @@ if (!stats._v) {
   stats._v = 2;
 }
 const TZ = process.env.AGENT_STUDIO_TZ || process.env.TZ || 'Europe/Amsterdam';
-function today() {
-  try { return new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(new Date()); } catch { return new Date().toISOString().slice(0, 10); }
+function today(t = Date.now()) {
+  try { return new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(new Date(t)); } catch { return new Date(t).toISOString().slice(0, 10); }
 }
 let statsTimer = null;
 function saveStats() {
@@ -204,9 +204,38 @@ const QUOTA_FILE = path.join(path.dirname(DATA), 'quota.json');
 let quota = null;
 try { quota = JSON.parse(fs.readFileSync(QUOTA_FILE, 'utf8')); } catch { /* nog niets */ }
 // OpenRouter-statusbord: alleen met OPENROUTER_API_KEY in .env. De sleutel blijft op de server.
-const openrouter = makeOpenRouter({ file: path.join(path.dirname(DATA), 'openrouter.json'), onChange: () => broadcast() });
-if (require.main === module) openrouter.start();
+const openrouter = makeOpenRouter({ file: path.join(path.dirname(DATA), 'openrouter.json'), keyFile: path.join(path.dirname(DATA), 'openrouter-keys.json'), onChange: () => broadcast() });
+// Claude-kosten: de statusregel geeft per sessie het lopende bedrag (cost.total_cost_usd). Op een abonnement
+// is dat wat het via de API zou kosten. Per dag tellen we de groei op, zodat een sessie over middernacht klopt.
+const COST_FILE = path.join(path.dirname(DATA), 'claude-cost.json');
+let claudeCost = { days: {}, sessions: {} };
+try { claudeCost = { days: {}, sessions: {}, ...JSON.parse(fs.readFileSync(COST_FILE, 'utf8')) }; } catch { /* nog niets */ }
+function onCost(c) {
+  const id = c && String(c.session || '').slice(0, 100), usd = Number(c && c.usd);
+  if (!id || !Number.isFinite(usd) || usd < 0) return;
+  const before = claudeCost.sessions[id] || { usd: 0 };
+  const delta = usd - before.usd;
+  claudeCost.sessions[id] = { usd: Math.max(usd, before.usd), at: Date.now() };
+  if (delta > 0) { const d = today(); claudeCost.days[d] = (claudeCost.days[d] || 0) + delta; }
+  const old = Date.now() - 60 * 864e5;
+  for (const [k, v] of Object.entries(claudeCost.sessions)) if (v.at < old) delete claudeCost.sessions[k];
+  const oldDay = new Date(old).toISOString().slice(0, 10);
+  for (const d of Object.keys(claudeCost.days)) if (d < oldDay) delete claudeCost.days[d];
+  try { fs.writeFileSync(COST_FILE, JSON.stringify(claudeCost)); } catch { /* niets */ }
+}
+function costSince(days) {
+  const from = today(Date.now() - (days - 1) * 864e5);
+  let sum = 0, any = false;
+  for (const [d, v] of Object.entries(claudeCost.days)) if (d >= from) { sum += v; any = true; }
+  return any ? sum : null;
+}
+function tokensToday() {
+  let n = 0;
+  for (const [room, r] of Object.entries(stats[today()] || {})) if (!room.startsWith('_')) n += (r && r.tokens) || 0;
+  return n;
+}
 function onQuota(body) {
+  if (body && body.cost) onCost(body.cost);
   const rl = body && body.rate_limits;
   if (!rl || typeof rl !== 'object') return;
   const win = (w) => w && Number.isFinite(Number(w.used_percentage))
@@ -1025,8 +1054,9 @@ function snapshot() {
     now: Date.now(), version: VERSION,
     build: { sha: (process.env.AGENT_STUDIO_SHA || '').slice(0, 7), pr: process.env.AGENT_STUDIO_PR || '', time: process.env.AGENT_STUDIO_BUILT || '' },
     projects: rooms(),
-    quota: { ...(quota || {}), hour: hourTokens(), burn: [...roomBurn.values()].reduce((s, l) => s + burnOf(l), 0) },
-    openrouter: openrouter.state,
+    quota: { ...(quota || {}), hour: hourTokens(), tokensToday: tokensToday(),
+      cost: Object.keys(claudeCost.days).length ? { today: costSince(1) || 0, week: costSince(7) || 0, month: costSince(30) || 0 } : null, burn: [...roomBurn.values()].reduce((s, l) => s + burnOf(l), 0) },
+    openrouter: openrouter.state || { configured: false },
     statsInfo: { day: today(), budget: Number(process.env.AGENT_STUDIO_TOKEN_BUDGET) || 0, samenvatter: ((stats[today()] || {})._samenvatter || {}).tokens || 0 },
     feed: feed.slice(-60),
     teams: teamsSnapshot(),
@@ -1304,6 +1334,15 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
+  if (req.method === 'POST' && url === '/openrouter') {
+    let raw = '';
+    req.on('data', (d) => { raw += d; if (raw.length > 4000) req.destroy(); });
+    req.on('end', async () => {
+      try { await openrouter.setKeys(JSON.parse(raw)); } catch (e) { console.error('Ongeldige OpenRouter-sleutel:', e.message); }
+      res.writeHead(204).end();
+    });
+    return;
+  }
   if (req.method === 'POST' && url === '/quota') {
     let raw = '';
     req.on('data', (d) => { raw += d; if (raw.length > 2e5) req.destroy(); });
@@ -1350,8 +1389,9 @@ const server = http.createServer((req, res) => {
 
 if (require.main === module) server.listen(PORT, HOST, () => {
   console.log(`Agent Studio draait op http://localhost:${PORT}`);
+  openrouter.start();
   if (HOST !== '127.0.0.1' && !TOKEN) console.log('Luistert op alle netwerkadressen zonder toegangscode. Stel AGENT_STUDIO_TOKEN in als de poort buiten deze computer bereikbaar is.');
 });
 
 // Voor de tests (node --test): de server luistert dan niet.
-module.exports = { onEvent: onEventLogged, onHermes, snapshot, history, projectFromPaths, lift, roleFor, TEST_RUN, agents, projects, stats, feed, server };
+module.exports = { openrouter, onQuota, onEvent: onEventLogged, onHermes, snapshot, history, projectFromPaths, lift, roleFor, TEST_RUN, agents, projects, stats, feed, server };
