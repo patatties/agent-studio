@@ -191,7 +191,7 @@ Het **Claude**-bord rechtsboven toont vooral hoeveel quotum je nog over hebt, vo
 en wanneer het weer vol is. Daaronder klein de kosten van je sessies (op een abonnement een schatting van wat het via de API
 zou kosten) en de tokens van vandaag.
 
-Dat quotum geeft Claude Code alleen aan de statusregel. De plugin zet die bij de start van een sessie daarom zelf aan
-(één keer; een backup van `settings.json` komt ernaast). Had je al een eigen statusregel, dan draait die gewoon mee.
-Na het eerste antwoord van Claude in die sessie staat het quotum op het bord. Met de hand kan het ook: `/agent-studio:quota`.
+De plugin haalt dat quotum zelf op, ook in de desktopapp: bij je acties in Claude, hooguit eens per 2 minuten, met de login
+die Claude Code al op je computer heeft (hetzelfde als `/usage`). Die login gaat alleen naar api.anthropic.com; het dashboard
+krijgt alleen de percentages en resettijden. Draait er een statusregel, dan komt het quotum daar ook vandaan.
 Het quotum bestaat alleen voor Pro-, Max- en Ultra-abonnementen.

@@ -13,7 +13,7 @@ function start(settings) {
   if (settings !== undefined) fs.writeFileSync(path.join(cfgDir, 'settings.json'), typeof settings === 'string' ? settings : JSON.stringify(settings));
   const run = () => spawnSync(process.execPath, [path.join(__dirname, '..', 'hook.js')], {
     input: JSON.stringify({ hook_event_name: 'SessionStart', session_id: 's', cwd: root }),
-    env: { ...process.env, CLAUDE_CONFIG_DIR: cfgDir, CLAUDE_PLUGIN_DATA: data, AGENT_STUDIO_URL: 'http://127.0.0.1:9' }, timeout: 10000,
+    env: { ...process.env, AGENT_STUDIO_NO_QUOTA: '1', CLAUDE_CONFIG_DIR: cfgDir, CLAUDE_PLUGIN_DATA: data, AGENT_STUDIO_URL: 'http://127.0.0.1:9' }, timeout: 10000,
   });
   run();
   const read = () => fs.readFileSync(path.join(cfgDir, 'settings.json'), 'utf8');
