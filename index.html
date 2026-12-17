@@ -1131,7 +1131,7 @@ function floorGrid(self) {
   for (let cy = 0; cy <= Math.floor(wallBottom / CELL); cy++) for (let cx = Math.floor((door.x - 6) / CELL); cx <= Math.floor((door.x + 6) / CELL); cx++) if (cx >= 0 && cx < cols) g[cy * cols + cx] = 0;
   if (lounge) block(lounge.x + 3, lounge.y, lounge.x + lounge.w - 3, lounge.y + 26);                 // de koffiebar
   const G = games();
-  if (G) { block(G.fx - 18, G.ftop - 3, G.fx + 18, G.ftop + 14); block(G.board.x - 6, G.board.y - 6, G.board.x + 6, G.board.y + 28); }   // tafelvoetbal en dartbord
+  if (G) { block(G.fx - 9, G.ftop - 3, G.fx + 9, G.ftop + 37); block(G.board.x - 6, G.board.y - 6, G.board.x + 6, G.board.y + 28); }   // tafelvoetbal en dartbord
   // elk bureau dat er staat, behalve dat van jezelf
   for (const o2 of workers.values()) {
     if (o2 === self || !o2.pos || (o2.dying && o2.route === 'out')) continue;
@@ -1218,10 +1218,11 @@ function loungeSlots() {
 // Waar het tafelvoetbal en het dartbord staan, en waar de spelers staan (alleen als de koffiehoek hoog genoeg is).
 function games() {
   const L = lounge; if (!L || L.h < 130) return null;
-  const fx = Math.round(L.x + L.w / 2), ftop = Math.round(L.y + L.h - 30), dartsY = Math.round(L.y + L.h * 0.66);
+  const fx = Math.round(L.x + L.w / 2), ftop = Math.round(L.y + L.h - 42), dartsY = Math.round(L.y + L.h * 0.6);
   return {
     fx, ftop, dartsY, board: { x: Math.round(L.x + 9), y: dartsY - 30 },
-    voetbal: [{ x: fx - 23, y: ftop + 14 }, { x: fx + 23, y: ftop + 14 }],
+    // de tafel staat in de lengte; de spelers staan elk aan een lange zijde
+    voetbal: [{ x: fx - 21, y: ftop + 30 }, { x: fx + 21, y: ftop + 30 }],
     darts: [{ x: L.x + L.w - 34, y: dartsY }, { x: L.x + L.w - 14, y: dartsY + 3 }],
   };
 }
@@ -1235,14 +1236,15 @@ function drawGames(t) {
   px(b.x - 3, b.y - 3, 6, 7, '#e0564a'); px(b.x - 2, b.y - 4, 4, 9, '#e0564a');
   px(b.x - 2, b.y - 2, 4, 5, '#58b368'); px(b.x - 1, b.y - 1, 2, 2, '#1d1730');
   px(G.darts[1].x - 10, G.dartsY + 4, 20, 1, '#f2c744');                                                  // werplijn
-  // tafelvoetbal
-  const x = G.fx - 17, y = G.ftop;
-  px(x - 1, y - 1, 36, 13, '#1d1730'); px(x, y, 34, 11, '#7a5236'); px(x + 2, y + 2, 30, 7, '#3f8a4a');
-  px(x + 16, y + 2, 1, 7, '#e9f5e2'); px(x + 2, y + 4, 1, 3, '#f1ede4'); px(x + 31, y + 4, 1, 3, '#f1ede4');
-  for (let i = 0; i < 4; i++) { const rx = x + 6 + i * 7; px(rx, y - 2, 1, 15, '#c8cad8'); px(rx - 1, y + 3 + (i % 2) * 2, 3, 2, i < 2 ? '#e0564a' : '#4a8fe0'); }
-  px(x + 2, y + 11, 2, 4, '#5a3e2b'); px(x + 30, y + 11, 2, 4, '#5a3e2b');
+  // tafelvoetbal, in de lengte: doelen boven en onder, stangen dwars eroverheen naar de lange zijden
+  const x = G.fx - 7, y = G.ftop;
+  px(x - 1, y - 1, 16, 36, '#1d1730'); px(x, y, 14, 34, '#7a5236'); px(x + 2, y + 2, 10, 30, '#3f8a4a');
+  px(x + 2, y + 17, 10, 1, '#e9f5e2'); px(x + 5, y + 2, 4, 1, '#f1ede4'); px(x + 5, y + 31, 4, 1, '#f1ede4');
+  for (let i = 0; i < 4; i++) { const ry = y + 6 + i * 7; px(x - 3, ry, 20, 1, '#c8cad8'); px(x + 3 + (i % 2) * 5, ry - 1, 2, 3, i < 2 ? '#e0564a' : '#4a8fe0'); }
+  px(x - 4, y + 6, 1, 22, '#1d1730'); px(x + 17, y + 6, 1, 22, '#1d1730');                                 // handvatten
+  px(x + 1, y + 34, 2, 3, '#5a3e2b'); px(x + 11, y + 34, 2, 3, '#5a3e2b');
   const players = [...workers.values()].filter((w) => w.act === 'voetbal' && w.lounge && !w.route).length === 2;
-  if (players && !reduceMotion.matches) { const bx = x + 17 + Math.round(Math.sin(t * 2.3) * 12), by = y + 5 + Math.round(Math.sin(t * 3.7) * 2); px(bx, by, 2, 2, '#ffffff'); }
+  if (players && !reduceMotion.matches) { const bx = x + 6 + Math.round(Math.sin(t * 3.7) * 3), by = y + 16 + Math.round(Math.sin(t * 2.3) * 12); px(bx, by, 2, 2, '#ffffff'); }
 }
 // Een pijltje vliegt om de beurt van een van de twee darters naar het bord.
 function drawDarts(t) {
