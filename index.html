@@ -639,7 +639,7 @@ function dimRoom(r) {
 // ───────────────────────── toestand ─────────────────────────
 let S = 3, W = 0, H = 0, TOP = 13;
 // Het kantoor: muur bovenin met de deur, een gang eronder. Poppetjes lopen in canvas-pixels per seconde.
-const OFFICE_WALL = 24, HALL = 16, WALK = 46, SHRINK_MS = 45000, LINGER_MS = 20000;
+const OFFICE_WALL = 24, HALL = 16, WALK = 46, SHRINK_MS = 45000, LINGER_MS = 1500;
 // Niets te doen: na 30 seconden naar de koffiehoek, na 15 minuten naar huis.
 const LOUNGE_MS = 30 * 1000, AWAY_MS = 15 * 60 * 1000, LOUNGE_W = 80;
 let lounge = null, loungePlate = null;
@@ -843,7 +843,7 @@ function refreshPresence() {
 setInterval(refreshPresence, 3000);
 function leave(w, now) {
   w.dying = now;
-  if (w.pos && canWalk()) { w.route = 'out'; w.leg = 0; w.outX = w.pos.x; w.seatX = w.lounge ? w.deskX : w.pos.x; w.seatY = w.lounge ? w.deskY : w.pos.y; }
+  if (w.pos && canWalk()) { w.route = 'out'; w.leg = 0; w.outX = w.pos.x; w.seatX = w.lounge ? w.deskX : w.pos.x; w.seatY = w.lounge ? w.deskY : w.pos.y; if (w.seatX !== undefined) burst(w.seatX, w.seatY - 8, 10, ['#d8d2c4', '#ffffff', '#b9b3a6'], 22, 10); }
   else if (w.pos) despawnFx(w);
 }
 const canWalk = () => !!door && !reduceMotion.matches;
@@ -1220,7 +1220,7 @@ function drawEmptyDesk(w, t) {
   // Het bureau staat al klaar als je binnenkomt, en verdwijnt rustig als je vertrekt.
   const sx = w.route === 'out' ? w.seatX : w.lounge ? w.deskX : w.tx, sy = w.route === 'out' ? w.seatY : w.lounge ? w.deskY : w.ty;
   if (sx === undefined) return;
-  const a = w.route === 'out' ? clamp(1 - (t - w.dying) / 2, 0, 1) : 1;
+  const a = w.route === 'out' ? clamp(1 - (t - w.dying) / 0.6, 0, 1) : 1;   // wie naar huis gaat, neemt zijn bureau mee
   if (a <= 0) return;
   ctx.globalAlpha = a; ctx.drawImage(deskFrame(w.id, 'empty'), Math.round(sx - UW / 2), Math.round(sy - UH)); ctx.globalAlpha = 1;
 }
@@ -1280,7 +1280,6 @@ function frame() {
   const order = [...rooms.values()].filter((r) => r.x !== null).sort((a, b) => a.active - b.active);
   for (const r of order) {
     drawRoom(r, t);
-    if (!r.active) { const x = Math.round(r.x + r.w / 2 - UW / 2), y = Math.round(r.y + r.h - 4 - UH); if (r.w > 30) ctx.drawImage(deskFrame(r.id, 'empty'), x, y); }
   }
   const ws = [...workers.values()].filter((w) => w.pos && !outOfFocus(w.a.project)).sort((a, b) => a.pos.y - b.pos.y);
   drawRugs(ws);
@@ -1882,7 +1881,7 @@ function openHelp(first) {
   localStorage.setItem('studio-help-seen', '1');
   const items = [
     ['🏢', 'Eén open kantoor', 'Elk project dat bezig is, is een groepje bureaus op een eigen vloerkleed. Het bordje op het bureau zegt aan welk project iemand werkt: klik erop om het project te hernoemen. Met <kbd>F</kbd> zet je één project groot in beeld.'],
-    ['🚪', 'Eén groot kantoor met een deur', 'Nieuwe agents komen bovenin door de deur binnen en lopen naar hun bureau, bij hun opdrachtgever. Wie klaar is, loopt aan het eind weer de deur uit. Heeft een agent 30 seconden niets te doen, dan wacht hij in de <b>koffiehoek</b> links; na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau.'],
+    ['🚪', 'Eén groot kantoor met een deur', 'Nieuwe agents komen bovenin door de deur binnen en lopen naar hun bureau, bij hun opdrachtgever. Wie klaar is, loopt aan het eind weer de deur uit en zijn bureau verdwijnt. Heeft een agent 30 seconden niets te doen, dan wacht hij in de <b>koffiehoek</b> links; na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau.'],
     ['🧑‍💻', 'Elke developer is een Claude-agent', 'De <b>lead developer</b> is je eigen sessie. Collega\'s eronder zijn helpers die de lead inschakelt; ze staan samen op een gekleurd <b>kleed</b>, met een stippellijn naar hun lead.'],
     ['💬', 'De ballon', 'Bovenaan het doel van de agent, daaronder wat hij nu doet. Klik erop voor de hele gedachtenstroom.'],
     [lampHtml('#f7c948') + lampHtml('#5aa2ff'), 'Het lampje op het bureau', `${lampHtml('#f7c948')} werkt · ${lampHtml('#5aa2ff')} denkt na · ${lampHtml('#ff5a43')} wacht op jou (knippert) · ${lampHtml('#3fd18b')} klaar.`],
