@@ -843,7 +843,7 @@ function refreshPresence() {
 setInterval(refreshPresence, 3000);
 function leave(w, now) {
   w.dying = now;
-  if (w.pos && canWalk()) { w.route = 'out'; w.leg = 0; w.outX = w.pos.x; w.seatX = w.lounge ? w.deskX : w.pos.x; w.seatY = w.lounge ? w.deskY : w.pos.y; if (w.seatX !== undefined) burst(w.seatX, w.seatY - 8, 10, ['#d8d2c4', '#ffffff', '#b9b3a6'], 22, 10); }
+  if (w.pos && canWalk()) { w.route = 'out'; w.leg = 0; w.path = null; w.outX = w.pos.x; w.seatX = w.lounge ? w.deskX : w.pos.x; w.seatY = w.lounge ? w.deskY : w.pos.y; if (w.seatX !== undefined) burst(w.seatX, w.seatY - 8, 10, ['#d8d2c4', '#ffffff', '#b9b3a6'], 22, 10); }
   else if (w.pos) despawnFx(w);
 }
 const canWalk = () => !!door && !reduceMotion.matches;
@@ -868,7 +868,7 @@ function sync(st) {
       w = { id: a.id, a, pos: null, vx: 0, vy: 0, born: now, dying: 0, hop: 0, ph: (hash(a.id) % 100) / 10, fresh: true, popAt: now, initial: first };
       workers.set(a.id, w);
     } else {
-      if (w.dying && w.route === 'out') { w.route = 'move'; w.leg = 0; }   // toch terug: loop weer naar je plek
+      if (w.dying && w.route === 'out') { w.route = 'move'; w.leg = 0; w.path = null; }   // toch terug: loop weer naar je plek
       w.dying = 0;
       const room = rooms.get(a.project);
       if (a.lastSeen !== w.a.lastSeen && room && a.status === 'working') room.pulse = Math.min(5, room.pulse + 1);
@@ -1117,11 +1117,76 @@ function drawDoor(t) {
   px(dx + 1, dy - 7, 14, 5, '#1d1730'); px(dx + 2, dy - 6, 12, 3, '#3fd18b');
 }
 // Lopen langs vaste punten: door de deur, de gang in, dan recht naar je bureau (en andersom naar huis).
+// Rechtstreeks lopen, maar netjes om de bureaus van anderen heen: een kortste pad over een raster van de vloer.
+const CELL = 5;
+function floorGrid(self) {
+  const cols = Math.ceil(W / CELL), rows = Math.ceil(H / CELL), g = new Uint8Array(cols * rows);
+  const block = (x0, y0, x1, y1) => {
+    for (let cy = Math.max(0, Math.floor(y0 / CELL)); cy <= Math.min(rows - 1, Math.floor(y1 / CELL)); cy++)
+      for (let cx = Math.max(0, Math.floor(x0 / CELL)); cx <= Math.min(cols - 1, Math.floor(x1 / CELL)); cx++) g[cy * cols + cx] = 1;
+  };
+  // buiten het kantoor en de muur bovenin zijn dicht, behalve de deur
+  const o = office, wallBottom = o.y + 2 + OFFICE_WALL;
+  block(0, 0, W, wallBottom - 1); block(0, 0, o.x + 3, H); block(o.x + o.w - 3, 0, W, H); block(0, o.y + o.h - 3, W, H);
+  for (let cy = 0; cy <= Math.floor(wallBottom / CELL); cy++) for (let cx = Math.floor((door.x - 6) / CELL); cx <= Math.floor((door.x + 6) / CELL); cx++) if (cx >= 0 && cx < cols) g[cy * cols + cx] = 0;
+  if (lounge) block(lounge.x + 3, lounge.y, lounge.x + lounge.w - 3, lounge.y + 26);                 // de koffiebar
+  // elk bureau dat er staat, behalve dat van jezelf
+  for (const o2 of workers.values()) {
+    if (o2 === self || !o2.pos || (o2.dying && o2.route === 'out')) continue;
+    const d = o2.lounge ? (o2.deskX !== undefined ? { x: o2.deskX, y: o2.deskY } : null) : o2.route ? { x: o2.tx, y: o2.ty } : o2.pos;
+    if (d && d.x !== undefined) block(d.x - UW / 2 + 1, d.y - 22, d.x + UW / 2 - 1, d.y + 3);
+  }
+  return { g, cols, rows };
+}
+function findPath(from, to, self) {
+  const { g, cols, rows } = floorGrid(self);
+  const cell = (p) => [clamp(Math.floor(p.x / CELL), 0, cols - 1), clamp(Math.floor(p.y / CELL), 0, rows - 1)];
+  const [sx, sy] = cell(from), [tx, ty] = cell(to), S0 = sy * cols + sx, T = ty * cols + tx;
+  g[S0] = 0; g[T] = 0;
+  // A* met 8 richtingen
+  const gs = new Float32Array(cols * rows).fill(Infinity), came = new Int32Array(cols * rows).fill(-1), shut = new Uint8Array(cols * rows);
+  const open = [S0]; gs[S0] = 0;
+  const hfun = (i) => { const dx = Math.abs(i % cols - tx), dy = Math.abs(Math.floor(i / cols) - ty); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };
+  let found = false, guard = 0;
+  while (open.length && guard++ < 20000) {
+    let bi = 0; for (let k = 1; k < open.length; k++) if (gs[open[k]] + hfun(open[k]) < gs[open[bi]] + hfun(open[bi])) bi = k;
+    const cur = open[bi]; open[bi] = open[open.length - 1]; open.pop();
+    if (cur === T) { found = true; break; }
+    if (shut[cur]) continue; shut[cur] = 1;
+    const cx = cur % cols, cy = Math.floor(cur / cols);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const nx = cx + dx, ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+      const n = ny * cols + nx;
+      if (g[n] || shut[n] || (dx && dy && (g[cy * cols + nx] || g[ny * cols + cx]))) continue;
+      const cost = gs[cur] + (dx && dy ? 1.414 : 1);
+      if (cost < gs[n]) { gs[n] = cost; came[n] = cur; open.push(n); }
+    }
+  }
+  if (!found) return [{ x: to.x, y: to.y }];
+  const cells = []; for (let i = T; i !== -1; i = came[i]) cells.push(i);
+  cells.reverse();
+  const pts = cells.map((i) => ({ x: (i % cols) * CELL + CELL / 2, y: Math.floor(i / cols) * CELL + CELL / 2 }));
+  pts[0] = { x: from.x, y: from.y }; pts[pts.length - 1] = { x: to.x, y: to.y };
+  // Rechte stukken waar het kan: sla tussenpunten over zolang de lijn vrij blijft.
+  const clear = (a, b) => {
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2);
+    for (let k = 1; k < n; k++) { const x = a.x + (b.x - a.x) * k / n, y = a.y + (b.y - a.y) * k / n; const c = clamp(Math.floor(y / CELL), 0, rows - 1) * cols + clamp(Math.floor(x / CELL), 0, cols - 1); if (g[c]) return false; }
+    return true;
+  };
+  const out = [];
+  for (let i = 0; i < pts.length - 1;) {
+    let j = pts.length - 1;
+    while (j > i + 1 && !clear(pts[i], pts[j])) j--;
+    out.push(pts[j]); i = j;
+  }
+  return out;
+}
 function legs(w) {
-  if (w.route === 'in') return [{ x: door.x, y: door.hall }, { x: w.tx, y: door.hall }, { x: w.tx, y: w.ty }];
-  if (w.route === 'out') return [{ x: w.outX, y: door.hall }, { x: door.x, y: door.hall }, { x: door.x, y: door.y - 2 }];
-  if (w.via) return [{ x: w.fromX, y: door.hall }, { x: w.tx, y: door.hall }, { x: w.tx, y: w.ty }];
-  return [{ x: w.tx, y: w.ty }];
+  const to = w.route === 'out' ? { x: door.x, y: door.y - 2 } : { x: w.tx, y: w.ty };
+  if (!w.path || Math.hypot(w.pathTo.x - to.x, w.pathTo.y - to.y) > 6) { w.path = findPath(w.pos, to, w); w.pathTo = to; w.leg = 0; }
+  return w.path;
 }
 // Plekken in de koffiehoek: in rijtjes rond de koffiebar.
 function loungeSlots() {
@@ -1188,7 +1253,7 @@ function drawLounger(w, t) {
 function walk(w, t, dt) {
   if (!w.route && !w.dying && w.at && w.seat && w.at !== w.seat && canWalk()) {
     // Naar de koffie of terug naar je bureau gaat via de gang; binnen een kamer loop je recht naar je nieuwe plek.
-    w.route = 'move'; w.leg = 0; w.fromX = w.pos.x; w.via = w.at.split(':')[0] !== w.seat.split(':')[0];
+    w.route = 'move'; w.leg = 0; w.path = null; w.fromX = w.pos.x; w.via = w.at.split(':')[0] !== w.seat.split(':')[0];
   }
   if (!w.route) {
     if (w.dying) return;
@@ -1204,7 +1269,7 @@ function walk(w, t, dt) {
     if (d <= step) { w.pos.x = p.x; w.pos.y = p.y; step -= d; w.leg++; }
     else { w.pos.x += dx / d * step; w.pos.y += dy / d * step; w.dir = Math.abs(dx) > 0.5 ? Math.sign(dx) : w.dir; step = 0; }
   }
-  if (w.route === 'out' && w.leg >= pts.length - 1 && Math.abs(w.pos.y - door.hall) < 1) doorOpen = t;
+  if (w.route === 'out' && Math.hypot(w.pos.x - door.x, w.pos.y - door.y) < 14) doorOpen = t;
   if (w.leg < pts.length) return;
   if (w.route === 'out') { w.home = true; doorOpen = t; SFX.out(); return; }
   const fresh = w.route === 'in';
@@ -1269,7 +1334,7 @@ function frame() {
     if (w.tx === undefined) continue;
     if (!w.pos) {
       if (w.initial || !canWalk()) { w.pos = { x: w.tx, y: w.ty, vx: 0, vy: 0 }; w.born = t; w.at = w.seat; if (!w.initial) { spawnFx(w); arrived(w); } }
-      else { w.pos = { x: door.x, y: door.y - 2, vx: 0, vy: 0 }; w.born = t - 1; w.route = 'in'; w.leg = 0; doorOpen = t; SFX.in(); }
+      else { w.pos = { x: door.x, y: door.y - 2, vx: 0, vy: 0 }; w.born = t - 1; w.route = 'in'; w.leg = 0; w.path = null; doorOpen = t; SFX.in(); }
     }
     walk(w, t, dt);
   }
