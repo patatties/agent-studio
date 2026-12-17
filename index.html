@@ -416,7 +416,7 @@ function hairAt(st, hx, hy) {
 
 const devCache = new Map();
 function devFrame(id, pose) {
-  const key = id + '|' + pose.blink + pose.hands + pose.mood + pose.wave;
+  const key = id + '|' + pose.blink + pose.hands + pose.mood + pose.wave + (pose.emo || '') + (pose.yawn || '');
   let cvs = devCache.get(key);
   if (cvs) return cvs;
   const t = traits(id), P = new Pix(UW, UH);
@@ -482,17 +482,61 @@ function devFrame(id, pose) {
   for (const [hx, hy] of [[3, 0], [4, 0], [5, 0], [2, 1], [3, 1], [4, -1]]) if (regAt(hx, hy) === R_HAIR) feat(hx, hy, tone(t.hair, 2));
   for (let hy = 3; hy <= 9; hy++) if (regAt(12, hy) === R_SKIN) feat(12, hy, tone(t.skin, -1));
   // gezicht
-  const dark = '#2b2238', up = pose.mood === 'think' ? -1 : 0;
-  for (const ex of [3, 9]) {
-    if (pose.mood === 'happy') { feat(ex - 0, 6, dark); feat(ex + 1, 5, dark); feat(ex + 2, 6, dark); }
-    else if (pose.blink) { feat(ex, 7, dark); feat(ex + 1, 7, dark); }
-    else { for (let j = 0; j < 3; j++) { feat(ex, 5 + j + up, dark); feat(ex + 1, 5 + j + up, dark); } feat(ex, 5 + up, '#ffffff'); }
+  // gezicht: elke emotie heeft eigen ogen, wenkbrauwen en mond (zie EMOTIES)
+  const dark = '#2b2238', lip = mix(tone(t.skin, -3), '#b0303f', 0.45), brow = tone(t.hair, -1), lid = tone(t.skin, -2);
+  const emo = pose.emo || { think: 'denkt', wave: 'wacht', happy: 'blij' }[pose.mood] || 'kalm';
+  const skin = (hx, hy, col) => { if (regAt(hx, hy) === R_SKIN) feat(hx, hy, col); };
+  const eyes = (rows, dx = 0, shine = 0) => { for (const ex of [3, 9]) { for (const r of rows) { feat(ex + dx, r, dark); feat(ex + 1 + dx, r, dark); } if (shine >= 0) feat(ex + dx + shine, rows[0], '#ffffff'); } };
+  const arcs = () => { for (const ex of [3, 9]) { feat(ex, 6, dark); feat(ex + 1, 5, dark); feat(ex + 2, 6, dark); } };
+  const brows = (pts) => { for (const [hx, hy] of pts) skin(hx, hy, brow); };
+  const closed = pose.blink && !['blij', 'trots', 'moe'].includes(emo);
+  if (closed) for (const ex of [3, 9]) { feat(ex, 7, dark); feat(ex + 1, 7, dark); }
+  if (emo === 'zone') {                     // in de zone: smalle, scherpe ogen, platte wenkbrauwen, strak mondje
+    if (!closed) eyes([6, 7]);
+    brows([[2, 4], [3, 4], [4, 4], [9, 4], [10, 4], [11, 4]]);
+    feat(6, 9, lip); feat(7, 9, lip); feat(8, 9, lip);
+  } else if (emo === 'denkt') {             // nadenken: blik schuin omhoog, één wenkbrauw op, mondje opzij
+    if (!closed) eyes([4, 5, 6], 1, 1);
+    brows([[10, 2], [11, 2], [12, 3]]);
+    feat(7, 9, lip); feat(8, 9, lip); feat(9, 8, lip);
+  } else if (emo === 'leest') {             // lezen: oogleden half dicht, blik omlaag
+    if (!closed) { eyes([7, 8], 0, -1); for (const ex of [3, 9]) { feat(ex, 6, lid); feat(ex + 1, 6, lid); } }
+    feat(6, 10, lip); feat(7, 10, lip);
+  } else if (emo === 'wacht') {             // wachten op jou: wenkbrauwen omhoog, mondje "o"
+    if (!closed) eyes([5, 6, 7]);
+    brows([[3, 3], [4, 3], [9, 3], [10, 3]]);
+    feat(6, 9, dark); feat(7, 9, dark); feat(6, 10, dark); feat(7, 10, dark);
+  } else if (emo === 'blij') {              // blij: ^^ en een lach
+    arcs();
+    for (let hx = 5; hx <= 8; hx++) feat(hx, 9, dark); feat(6, 10, '#ff8fa0'); feat(7, 10, '#ff8fa0');
+  } else if (emo === 'trots') {             // trots na een klus: ^^, brede grijns en rode wangen
+    arcs();
+    for (let hx = 4; hx <= 9; hx++) feat(hx, 9, dark); for (let hx = 5; hx <= 8; hx++) feat(hx, 10, hx === 5 || hx === 8 ? dark : '#ff8fa0');
+    for (const bx of [1, 2, 11, 12]) skin(bx, 8, mix(t.skin, '#ff5d73', 0.6));
+  } else if (emo === 'boos') {              // gefrustreerd na een mislukte stap: V-wenkbrauwen, mond omlaag
+    if (!closed) eyes([6, 7]);
+    brows([[2, 3], [3, 4], [4, 5], [11, 3], [10, 4], [9, 5]]);
+    feat(6, 9, dark); feat(7, 9, dark); feat(5, 10, dark); feat(8, 10, dark);
+    for (const [hx, hy] of [[12, 1], [13, 2], [12, 2], [13, 1]]) feat(hx, hy, '#e0564a');
+  } else if (emo === 'stress') {            // gestrest (geheugen bijna vol): bezorgde wenkbrauwen, bibbermond, zweetdruppel
+    if (!closed) eyes([5, 6, 7]);
+    brows([[2, 4], [3, 4], [4, 3], [9, 3], [10, 4], [11, 4]]);
+    feat(5, 9, lip); feat(6, 10, lip); feat(7, 9, lip); feat(8, 10, lip);
+    feat(13, 2, '#d8f2ff'); for (const [hx, hy] of [[12, 3], [13, 3], [12, 4], [13, 4]]) feat(hx, hy, '#6cc4ff');
+  } else if (emo === 'moe') {               // slaperig: oogleden half dicht, af en toe een gaap
+    for (const ex of [3, 9]) { feat(ex, 6, lid); feat(ex + 1, 6, lid); feat(ex, 7, dark); feat(ex + 1, 7, dark); }
+    if (pose.yawn) { for (const hy of [9, 10, 11]) { feat(6, hy, dark); feat(7, hy, dark); } feat(6, 10, '#c0405a'); feat(7, 10, '#c0405a'); }
+    else { feat(6, 9, lip); feat(7, 9, lip); }
+  } else if (emo === 'sip') {               // verdrietig (gestopt door een fout): wenkbrauwen schuin omhoog, traantje
+    if (!closed) eyes([5, 6, 7]);
+    brows([[2, 4], [3, 4], [4, 3], [9, 3], [10, 4], [11, 4]]);
+    feat(6, 9, lip); feat(7, 9, lip); feat(5, 10, lip); feat(8, 10, lip);
+    feat(3, 8, '#6cc4ff'); feat(3, 9, '#6cc4ff'); feat(3, 10, '#d8f2ff');
+  } else {                                  // kalm (onderweg, aan de koffie)
+    if (!closed) eyes([5, 6, 7]);
+    feat(6, 9, lip); feat(7, 9, lip); feat(5, 8, lip); feat(8, 8, lip);
   }
-  if (t.blush && !t.beard) for (const bx of [1, 2, 11, 12]) if (regAt(bx, 8) === R_SKIN) feat(bx, 8, mix(t.skin, '#ff5d73', 0.38));
-  const lip = mix(tone(t.skin, -3), '#b0303f', 0.45);
-  if (pose.mood === 'happy') { for (let hx = 5; hx <= 8; hx++) feat(hx, 9, dark); feat(6, 10, '#ff8fa0'); feat(7, 10, '#ff8fa0'); }
-  else if (pose.mood === 'think') { feat(6, 9, lip); }
-  else { feat(6, 9, lip); feat(7, 9, lip); if (pose.mood !== 'wave') { feat(5, 8, lip); feat(8, 8, lip); } }
+  if (t.blush && !t.beard && emo !== 'trots') for (const bx of [1, 2, 11, 12]) if (regAt(bx, 8) === R_SKIN && !(emo === 'sip' && bx === 2)) feat(bx, 8, mix(t.skin, '#ff5d73', 0.38));
   if (t.glasses) {                                 // halve rand, zodat de ogen zichtbaar blijven
     const g = hash(id + 'g') % 3 ? '#2b2238' : tone(t.cloth2, -2), soft = mix(t.skin, g, 0.45);
     for (let hx = 1; hx <= 12; hx++) feat(hx, 4, g);
@@ -1034,12 +1078,26 @@ function drawRugs(ws) {
 function spring(o, key, vkey, target, k, c, dt) { o[vkey] += (k * (target - o[key]) - c * o[vkey]) * dt; o[key] += o[vkey] * dt; }
 
 // ───────────────────────── tekenen ─────────────────────────
+// Tien emoties, afgeleid van wat de agent doet: zie ook de uitleg (?) en de #sprites-galerij.
+const EMOTIES = ['zone', 'denkt', 'leest', 'wacht', 'blij', 'trots', 'boos', 'stress', 'moe', 'sip'];
+function emotion(w, t) {
+  const a = w.a, st = a.status, busy = st === 'working' || st === 'thinking', now = serverNow();
+  if (busy && isSleepy(a)) return 'moe';
+  if (a.apiError && st === 'idle') return 'sip';
+  if (a.lastError && now - a.lastError.t < 45000 && st !== 'idle') return 'boos';
+  if (busy && a.ctxPct >= 85) return 'stress';
+  if (st === 'working') return /^(Leest|Bestudeert|Bekijkt|Zoekt)/.test(a.action || '') ? 'leest' : 'zone';
+  if (st === 'thinking') return 'denkt';
+  if (st === 'waiting') return 'wacht';
+  return w.doneAt && Date.now() - w.doneAt < 25000 ? 'trots' : 'blij';
+}
 function poseFor(w, t) {
-  const st = w.a.status, blink = ((t * 10 + w.ph * 7) % 37) < 1.3 ? 1 : 0;
-  if (st === 'working') return { blink, hands: 1 + (Math.floor(t * 9 + w.ph) % 2), mood: 'n', wave: 0 };
-  if (st === 'thinking') return { blink, hands: 0, mood: 'think', wave: 0 };
-  if (st === 'waiting') return { blink, hands: 0, mood: 'wave', wave: Math.floor(t * 5) % 2 };
-  return { blink: 0, hands: 0, mood: 'happy', wave: 0 };
+  const st = w.a.status, blink = ((t * 10 + w.ph * 7) % 37) < 1.3 ? 1 : 0, emo = emotion(w, t);
+  const yawn = emo === 'moe' && ((t * 0.35 + w.ph) % 4) < 0.6 ? 1 : 0;
+  if (st === 'working') return { blink, hands: emo === 'moe' ? 0 : 1 + (Math.floor(t * (emo === 'zone' ? 11 : 5) + w.ph) % 2), mood: 'n', wave: 0, emo, yawn };
+  if (st === 'thinking') return { blink, hands: 0, mood: emo === 'moe' ? 'n' : 'think', wave: 0, emo, yawn };
+  if (st === 'waiting') return { blink, hands: 0, mood: 'wave', wave: Math.floor(t * 5) % 2, emo };
+  return { blink: 0, hands: 0, mood: emo === 'sip' ? 'n' : 'happy', wave: 0, emo };
 }
 function drawWorker(w, t) {
   const now = t, x = Math.round(w.pos.x - UW / 2), y = Math.round(w.pos.y - UH);
@@ -1781,6 +1839,7 @@ function onStatusChange(w, prev, a) {
   if (!a.sub && a.status === 'idle' && ['working', 'thinking', 'waiting'].includes(prev.status)) {
     celebrate(w); toast(`🎉 ${a.name} is klaar in ${a.projectName}`);
   }
+  if (a.status === 'idle' && ['working', 'thinking'].includes(prev.status)) w.doneAt = Date.now();
   if (a.status === 'waiting' && prev.status !== 'waiting') notifyWait(a);
 }
 
@@ -2017,6 +2076,7 @@ function openHelp(first) {
     ['🧑‍💻', 'Elke developer is een Claude-agent', 'De <b>lead developer</b> is je eigen sessie. Collega\'s eronder zijn helpers die de lead inschakelt; ze staan samen op een gekleurd <b>kleed</b>, met een stippellijn naar hun lead.'],
     ['💬', 'De ballon', 'Bovenaan het doel van de agent, daaronder wat hij nu doet. Klik erop voor de hele gedachtenstroom.'],
     [lampHtml('#f7c948') + lampHtml('#5aa2ff'), 'Het lampje op het bureau', `${lampHtml('#f7c948')} werkt · ${lampHtml('#5aa2ff')} denkt na · ${lampHtml('#ff5a43')} wacht op jou (knippert) · ${lampHtml('#3fd18b')} klaar.`],
+    ['😤', 'Tien gezichtjes', 'Je ziet aan het gezicht hoe het gaat: <b>in de zone</b> (smalle ogen, typt snel), <b>nadenken</b> (kijkt schuin omhoog), <b>lezen</b> (kijkt omlaag), <b>wacht op jou</b> (wenkbrauwen op, mondje open), <b>blij</b> (klaar), <b>trots</b> (net klaar, rode wangen), <b>gefrustreerd</b> (een stap mislukte), <b>gestrest</b> (geheugen bijna vol, zweetdruppel), <b>slaperig</b> (al minuten stil, gaapt) en <b>verdrietig</b> (gestopt door een fout).'],
     ['✉️', 'Enveloppen', 'Een witte envelop is een klus van de lead naar een collega; een groene met vinkje is het resultaat dat terugkomt.'],
     ['☕', 'Koffie en Zzz', 'Wie klaar is, krijgt koffie. Zie je <b>Zzz</b>, dan heeft die agent al minuten niets gemeld: misschien zit hij vast, of draait er een lang commando.'],
     ['📋', 'Cijfers van vandaag', 'Beweeg over het bordje op een bureau voor de cijfers van dat project: opdrachten, afgeronde jobs, wijzigingen, testrondes en tokens. De <b>Week</b>-knop toont de afgelopen 14 dagen.'],
@@ -2101,10 +2161,11 @@ if (location.hash === '#sprites') {               // galerij om de poppetjes te 
   const Z = 4, cols = Math.floor(innerWidth / ((UW + 4) * Z));
   cv.width = innerWidth; cv.height = innerHeight; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
   ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#c79a68'; ctx.fillRect(0, 0, cv.width, cv.height);
-  const moods = [{ blink: 0, hands: 1, mood: 'n', wave: 0 }, { blink: 0, hands: 0, mood: 'think', wave: 0 }, { blink: 0, hands: 0, mood: 'wave', wave: 0 }, { blink: 0, hands: 0, mood: 'happy', wave: 0 }];
+  const arm = { denkt: 'think', wacht: 'wave', blij: 'happy', trots: 'happy' };
+  const moods = EMOTIES.map((emo) => ({ blink: 0, hands: emo === 'zone' ? 1 : 0, mood: arm[emo] || 'n', wave: 0, emo, yawn: emo === 'moe' ? 1 : 0 }));
   for (let i = 0; i < cols * 4; i++) {
     const id = 'dev' + i, x = (i % cols) * (UW + 4) * Z + 8, y = Math.floor(i / cols) * (UH + 4) * Z + 8;
-    ctx.drawImage(devFrame(id, moods[i % 4]), x, y, UW * Z, UH * Z); ctx.drawImage(deskFrame(id, 'on'), x, y, UW * Z, UH * Z);
+    ctx.drawImage(devFrame(id, moods[i % moods.length]), x, y, UW * Z, UH * Z); ctx.drawImage(deskFrame(id, 'on'), x, y, UW * Z, UH * Z);
   }
 } else {
   // Live verbinding. Valt die weg, dan wordt het kantoor grijs en proberen we het steeds opnieuw (tot elke 30 s).
