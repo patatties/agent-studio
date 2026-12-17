@@ -15,6 +15,7 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
 - Beweeg over een developer voor een kaartje met rol, project, team, hoe lang hij al bezig is en zijn tokens.
 - Het lampje op elk bureau zegt hoe het gaat: geel werkt, blauw denkt na, rood (knipperend) wacht op jou, groen klaar.
   Wie klaar is krijgt koffie; wie al minuten niets meldt krijgt **Zzz**.
+- **Tien gezichtjes**: in de zone, nadenken (blik schuin omhoog), lezen, wacht op jou, blij, trots, gefrustreerd, gestrest, slaperig en verdrietig. Het gezicht volgt wat de agent doet.
 - Bovenin staat hoeveel agents op je wachten: klik erop (of druk op `W`) en je springt naar de eerstvolgende.
   Met het belletje krijg je een melding van je browser, en het tabblad-icoon krijgt een rood bolletje.
 - Is een lead klaar, dan volgt er confetti. Mijlpalen (eerste testronde, 100 wijzigingen, 1M tokens…) verschijnen als melding onderin.
