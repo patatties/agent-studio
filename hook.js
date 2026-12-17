@@ -208,6 +208,17 @@ function enableStatusline(dir, cfg) {
   fs.writeFileSync(settingsFile, JSON.stringify(settings, null, 2) + '\n');
 }
 
+// Plan-quotum ophalen zonder statusregel (de desktopapp heeft er geen): quota.js los op de achtergrond,
+// hooguit eens per 2 minuten, zodat deze hook er niet op wacht.
+function refreshQuota() {
+  try {
+    const stamp = path.join(process.env.CLAUDE_PLUGIN_DATA || os.tmpdir(), '.agent-studio-quota');
+    try { if (Date.now() - fs.statSync(stamp).mtimeMs < 120000) return; } catch { /* eerste keer */ }
+    fs.writeFileSync(stamp, '');
+    require('child_process').spawn(process.execPath, [path.join(__dirname, 'quota.js')], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  } catch { /* niets */ }
+}
+
 let raw = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (d) => { raw += d; });
@@ -216,6 +227,7 @@ process.stdin.on('end', () => {
   try { input = JSON.parse(raw); } catch { return done(); }
   delete input.tool_response;
   if (input.hook_event_name === 'SessionStart') installStatusline();
+  if (!process.env.AGENT_STUDIO_NO_QUOTA) refreshQuota();
   const body = { v: 6, hook: shrink(input), transcript: transcriptLines(input), dirs: dirs(input), repo: repoOf(input), first: firstPrompt(input) };
   if (input.hook_event_name === 'SessionStart') body.projects = projects();
   post('/event', JSON.stringify(body));

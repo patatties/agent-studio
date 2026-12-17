@@ -744,8 +744,7 @@ function showQuota(q) {
     if (week) html += quotaWin(week, 'Week');
     if (five) html += quotaWin(five, '5 uur');
   } else {
-    html += '<div class="big"><b style="font-size:15px">Nog onbekend</b><small>Claude Code meldt je quotum alleen via de statusregel.</small></div>'
-      + '<div class="hint">Start een nieuwe Claude Code-sessie: de plugin zet de statusregel nu zelf aan. Na het eerste antwoord staat hier wat je over hebt en wanneer het reset. Lukt het niet? Typ <code>/agent-studio:quota</code>.</div>';
+    html += '<div class="big"><b style="font-size:15px">Even geduld</b><small>wordt opgehaald bij je volgende actie in Claude</small></div>';
   }
   html += '<div class="qmore">';
   if (q.cost) html += `<div class="row"><span>Kosten vandaag</span><span>${usd(q.cost.today)}</span></div>`
