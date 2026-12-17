@@ -931,7 +931,7 @@ function layout(t) {
   const top = office.y + 2 + OFFICE_WALL + HALL;
   // Links de koffiehoek (als het scherm breed genoeg is); de afdelingen krijgen de rest.
   const lw = office.w > 360 ? LOUNGE_W : 0;
-  lounge = lw ? { x: office.x + 6, y: top, w: lw, h: Math.min(office.y + office.h - 6 - top, 150) } : null;
+  lounge = lw ? { x: office.x + 6, y: top, w: lw, h: Math.min(office.y + office.h - 6 - top, 175) } : null;
   const main = { x: office.x + 6 + (lw ? lw + 6 : 0), y: top, w: office.w - 12 - qw - (lw ? lw + 6 : 0), h: office.y + office.h - 6 - top };
   loungeSlots();
   if (active.length) {
@@ -1130,6 +1130,8 @@ function floorGrid(self) {
   block(0, 0, W, wallBottom - 1); block(0, 0, o.x + 3, H); block(o.x + o.w - 3, 0, W, H); block(0, o.y + o.h - 3, W, H);
   for (let cy = 0; cy <= Math.floor(wallBottom / CELL); cy++) for (let cx = Math.floor((door.x - 6) / CELL); cx <= Math.floor((door.x + 6) / CELL); cx++) if (cx >= 0 && cx < cols) g[cy * cols + cx] = 0;
   if (lounge) block(lounge.x + 3, lounge.y, lounge.x + lounge.w - 3, lounge.y + 26);                 // de koffiebar
+  const G = games();
+  if (G) { block(G.fx - 18, G.ftop - 3, G.fx + 18, G.ftop + 14); block(G.board.x - 6, G.board.y - 6, G.board.x + 6, G.board.y + 28); }   // tafelvoetbal en dartbord
   // elk bureau dat er staat, behalve dat van jezelf
   for (const o2 of workers.values()) {
     if (o2 === self || !o2.pos || (o2.dying && o2.route === 'out')) continue;
@@ -1192,13 +1194,65 @@ function legs(w) {
 function loungeSlots() {
   if (!lounge) return;
   const list = [...workers.values()].filter((w) => w.lounge && !w.dying).sort((a, b) => (idleSince.get(a.id) || 0) - (idleSince.get(b.id) || 0));
-  const cols = Math.max(1, Math.floor((lounge.w - 8) / 24)), sx = (lounge.w - 8) / cols;
-  list.forEach((w, i) => {
+  const cols = Math.max(1, Math.floor((lounge.w - 8) / 24)), sx = (lounge.w - 8) / cols, G = games();
+  // Twee mensen bij de koffie gaan samen iets doen: tafelvoetbal of darten, per paartje willekeurig gekozen.
+  // Een tweede paartje neemt wat er nog vrij is; wie overblijft, drinkt gewoon koffie.
+  const free = ['voetbal', 'darts'], playing = new Set();
+  for (let k = 0; k + 1 < list.length && free.length && G; k += 2) {
+    const pair = [list[k], list[k + 1]], pick = free.length === 2 ? free[hash(pair[0].id + pair[1].id) % 2] : free[0];
+    free.splice(free.indexOf(pick), 1);
+    pair.forEach((w, side) => {
+      const spot = G[pick][side];
+      w.tx = spot.x; w.ty = spot.y; w.act = pick; w.side = side; w.seat = 'koffie:' + pick + side; w.sw = 40; w.sh = 40; w.team = w.id;
+      playing.add(w);
+    });
+  }
+  list.filter((w) => !playing.has(w)).forEach((w, i) => {
+    w.act = 'koffie';
     const row = Math.floor(i / cols), col = i % cols;
     w.tx = lounge.x + 4 + (col + 0.5) * sx + (row % 2 ? sx / 4 : 0);
-    w.ty = Math.min(lounge.y + lounge.h - 4, lounge.y + 62 + row * 22);
+    w.ty = Math.min(G ? G.dartsY - 8 : lounge.y + lounge.h - 4, lounge.y + 56 + row * 20);
     w.seat = 'koffie:' + i; w.sw = sx; w.sh = 40; w.team = w.id;
   });
+}
+// Waar het tafelvoetbal en het dartbord staan, en waar de spelers staan (alleen als de koffiehoek hoog genoeg is).
+function games() {
+  const L = lounge; if (!L || L.h < 130) return null;
+  const fx = Math.round(L.x + L.w / 2), ftop = Math.round(L.y + L.h - 30), dartsY = Math.round(L.y + L.h * 0.66);
+  return {
+    fx, ftop, dartsY, board: { x: Math.round(L.x + 9), y: dartsY - 30 },
+    voetbal: [{ x: fx - 23, y: ftop + 14 }, { x: fx + 23, y: ftop + 14 }],
+    darts: [{ x: L.x + L.w - 34, y: dartsY }, { x: L.x + L.w - 14, y: dartsY + 3 }],
+  };
+}
+function drawGames(t) {
+  const G = games(); if (!G) return;
+  // dartbord op een standaard
+  const b = G.board;
+  px(b.x - 1, b.y + 5, 2, 22, '#5a3e2b'); px(b.x - 4, b.y + 26, 8, 2, '#5a3e2b');
+  px(b.x - 6, b.y - 5, 12, 11, '#1d1730'); px(b.x - 5, b.y - 6, 10, 13, '#1d1730');
+  px(b.x - 5, b.y - 4, 10, 9, '#f1ede4'); px(b.x - 4, b.y - 5, 8, 11, '#f1ede4');
+  px(b.x - 3, b.y - 3, 6, 7, '#e0564a'); px(b.x - 2, b.y - 4, 4, 9, '#e0564a');
+  px(b.x - 2, b.y - 2, 4, 5, '#58b368'); px(b.x - 1, b.y - 1, 2, 2, '#1d1730');
+  px(G.darts[1].x - 10, G.dartsY + 4, 20, 1, '#f2c744');                                                  // werplijn
+  // tafelvoetbal
+  const x = G.fx - 17, y = G.ftop;
+  px(x - 1, y - 1, 36, 13, '#1d1730'); px(x, y, 34, 11, '#7a5236'); px(x + 2, y + 2, 30, 7, '#3f8a4a');
+  px(x + 16, y + 2, 1, 7, '#e9f5e2'); px(x + 2, y + 4, 1, 3, '#f1ede4'); px(x + 31, y + 4, 1, 3, '#f1ede4');
+  for (let i = 0; i < 4; i++) { const rx = x + 6 + i * 7; px(rx, y - 2, 1, 15, '#c8cad8'); px(rx - 1, y + 3 + (i % 2) * 2, 3, 2, i < 2 ? '#e0564a' : '#4a8fe0'); }
+  px(x + 2, y + 11, 2, 4, '#5a3e2b'); px(x + 30, y + 11, 2, 4, '#5a3e2b');
+  const players = [...workers.values()].filter((w) => w.act === 'voetbal' && w.lounge && !w.route).length === 2;
+  if (players && !reduceMotion.matches) { const bx = x + 17 + Math.round(Math.sin(t * 2.3) * 12), by = y + 5 + Math.round(Math.sin(t * 3.7) * 2); px(bx, by, 2, 2, '#ffffff'); }
+}
+// Een pijltje vliegt om de beurt van een van de twee darters naar het bord.
+function drawDarts(t) {
+  const G = games(); if (!G || reduceMotion.matches) return;
+  const ds = [...workers.values()].filter((w) => w.act === 'darts' && w.lounge && !w.route && !w.dying);
+  if (ds.length < 2) return;
+  const turn = Math.floor(t / 2.4) % 2, p = (t % 2.4) / 0.45, w = ds.find((d) => d.side === turn) || ds[0];
+  if (p > 1) return;
+  const hx = w.pos.x - 6, hy = w.pos.y - UH + 6, x = Math.round(lerp(hx, G.board.x + 2, p)), y = Math.round(lerp(hy, G.board.y, p) - Math.sin(Math.PI * p) * 6);
+  px(x, y, 3, 1, '#1d1730'); px(x + 3, y, 1, 1, '#e0564a');
 }
 function drawLounge(t) {
   const L = lounge; if (!L) return;
@@ -1217,6 +1271,7 @@ function drawLounge(t) {
   px(cx + 1, y + 13, 7, 12, '#e4e6ef'); px(cx + 1, y + 13, 7, 1, '#ffffff'); px(cx + 3, y + 17, 3, 1, '#4a8fe0');
   // plantje in de hoek
   drawRoomPlant(x + w - 10, y + h - 2, 60, t);
+  drawGames(t);
 }
 // Onderkant van een staand poppetje: elk heeft zijn eigen broek, rok of korte broek, riem, sokken en schoenen.
 const PANTS = ['#3a5a8c', '#2f3550', '#6b4a35', '#4f6b45', '#8c8f99', '#5a3e6e', '#c9b48a'];
@@ -1239,12 +1294,22 @@ function drawLower(w, x, y, shuffle) {
   px(lx - 1 + (shuffle > 0 ? 1 : 0), top + L, 4, 2, o.shoe); px(rx + (shuffle < 0 ? -1 : 0), top + L, 4, 2, o.shoe);   // schoenen
   px(lx - 1 + (shuffle > 0 ? 1 : 0), top + L + 1, 4, 1, tone(o.shoe, -2)); px(rx + (shuffle < 0 ? -1 : 0), top + L + 1, 4, 1, tone(o.shoe, -2));
 }
-// Wie koffie drinkt, staat met een beker in de hand bij de bar.
+// Wie koffie drinkt, staat met een beker in de hand bij de bar. Wie speelt, voetbalt of gooit pijltjes.
 function drawLounger(w, t) {
   const x = Math.round(w.pos.x - UW / 2), y = Math.round(w.pos.y - UH) - 3;
   px(x + 10, y + UH + 1, UW - 20, 2, 'rgba(29,23,48,.25)');
   const sip = Math.floor(t * 0.4 + w.ph) % 4 === 0;
   drawLower(w, x, y, 0);
+  if (w.act === 'voetbal') {                                    // handen aan de stangen, fanatiek heen en weer
+    const k = reduceMotion.matches ? 0 : Math.round(Math.sin(t * 9 + w.side * 2) * 1);
+    ctx.drawImage(devFrame(w.id, { blink: 0, hands: 1 + (Math.floor(t * 6 + w.side) % 2), mood: 'n', wave: 0 }), x + k, y - 3);
+    return;
+  }
+  if (w.act === 'darts') {                                      // even de arm omhoog als het jouw beurt is
+    const turn = Math.floor(t / 2.4) % 2 === w.side, p = (t % 2.4) / 0.45, throwing = turn && p < 0.6 && !reduceMotion.matches;
+    ctx.drawImage(devFrame(w.id, { blink: 0, hands: 0, mood: throwing ? 'wave' : 'happy', wave: 0 }), x, y - 3);
+    return;
+  }
   ctx.drawImage(devFrame(w.id, { blink: 0, hands: 0, mood: 'happy', wave: 0 }), x, y - 3);
   const mx = x + OX + 13, my = y + (sip ? 17 : 21);                                                        // beker
   px(mx, my, 4, 4, '#1d1730'); px(mx + 1, my + 1, 2, 2, '#f1ede4'); px(mx + 4, my + 1, 1, 2, '#1d1730');
@@ -1351,6 +1416,7 @@ function frame() {
   for (const w of ws) if (w.route || w.lounge) drawEmptyDesk(w, t);
   for (const w of ws) { const p = workers.get(w.a.parent); if (p && p.pos && !p.route && !w.route && !p.lounge && !w.lounge && !w.dying && w.a.status !== 'gone' && (w.subRow || 1) <= 1) drawLink(p, w, t); }
   for (const w of ws) if (w.route) drawWalker(w, t); else if (w.lounge) drawLounger(w, t); else drawWorker(w, t);
+  drawDarts(t);
   for (const r of order) dimRoom(r);
   for (const w of ws) if (w.mini && !w.dying && !w.route && !w.lounge) drawMini(w, t);
   for (const w of ws) if (!w.dying && !w.route) drawSleepy(w, t);
@@ -1946,7 +2012,7 @@ function openHelp(first) {
   localStorage.setItem('studio-help-seen', '1');
   const items = [
     ['🏢', 'Eén open kantoor', 'Elk project dat bezig is, is een groepje bureaus op een eigen vloerkleed. Het bordje op het bureau zegt aan welk project iemand werkt: klik erop om het project te hernoemen. Met <kbd>F</kbd> zet je één project groot in beeld.'],
-    ['🚪', 'Eén groot kantoor met een deur', 'Nieuwe agents komen bovenin door de deur binnen en lopen naar hun bureau, bij hun opdrachtgever. Wie klaar is, loopt aan het eind weer de deur uit en zijn bureau verdwijnt. Heeft een agent 30 seconden niets te doen, dan wacht hij in de <b>koffiehoek</b> links; na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau.'],
+    ['🚪', 'Eén groot kantoor met een deur', 'Nieuwe agents komen bovenin door de deur binnen en lopen naar hun bureau, bij hun opdrachtgever. Wie klaar is, loopt aan het eind weer de deur uit en zijn bureau verdwijnt. Heeft een agent 30 seconden niets te doen, dan wacht hij in de <b>koffiehoek</b> links. Staan er twee, dan gaan ze tafelvoetballen of darten; na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau.'],
     ['🧑‍💻', 'Elke developer is een Claude-agent', 'De <b>lead developer</b> is je eigen sessie. Collega\'s eronder zijn helpers die de lead inschakelt; ze staan samen op een gekleurd <b>kleed</b>, met een stippellijn naar hun lead.'],
     ['💬', 'De ballon', 'Bovenaan het doel van de agent, daaronder wat hij nu doet. Klik erop voor de hele gedachtenstroom.'],
     [lampHtml('#f7c948') + lampHtml('#5aa2ff'), 'Het lampje op het bureau', `${lampHtml('#f7c948')} werkt · ${lampHtml('#5aa2ff')} denkt na · ${lampHtml('#ff5a43')} wacht op jou (knippert) · ${lampHtml('#3fd18b')} klaar.`],
