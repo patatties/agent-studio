@@ -1110,7 +1110,7 @@ let SLOT_W = 86, SLOT_H = 84;
 function resize() {
   S = innerWidth >= 2300 ? 4 : innerWidth < 900 ? 2 : 3;
   W = Math.ceil(innerWidth / S); H = Math.ceil(innerHeight / S); TOP = Math.ceil((38 + (document.body.classList.contains('has-board') ? 149 : 0)) / S);
-  cv.width = W; cv.height = H; cv.style.width = W * S + 'px'; cv.style.height = H * S + 'px';
+  cv.width = W * S; cv.height = H * S; cv.style.width = W * S + 'px'; cv.style.height = H * S + 'px';   // canvas op schermresolutie: achtergrond en sprites blijven scherp
   ctx.imageSmoothingEnabled = false;
   SLOT_W = Math.max(UW + 4, Math.round(262 / S)); SLOT_H = UH + 6 + Math.round(122 / S);
   patCache.clear(); voidPattern = null;
@@ -1408,46 +1408,19 @@ function layout(t) {
   idle.sort((a, b) => a.name.localeCompare(b.name));
 
   const qw = Math.ceil(QUOTA_W / S);
-  // De omgeving is één pixel-art-achtergrond uit het voorbeeld (1340 x 1024 "eenheden" van 3 px); rechts komt het
-  // serverhok. Alle vaste plekken (koffiehoek, vergaderkamer, werkvloer, deur) staan in verhoudingen van die
-  // achtergrond, zodat de dynamische werkhoeken er altijd precies op aansluiten.
-  office = { x: 0, y: 0, w: W - qw, h: H };
-  const bgw = office.w, bgh = office.h;
-  const FX = (v) => (v / 1340) * bgw, FY = (v) => (v / 1024) * bgh;
-  bg = { w: bgw, h: bgh, fx: FX, fy: FY };
-  lounge = { x: FX(4), y: FY(135), w: FX(272) - FX(4), h: FY(558) - FY(135) };
-  meeting = { x: FX(4), y: FY(560), w: FX(362) - FX(4), h: FY(1014) - FY(560) };
-  mainRect = { x: FX(278), y: FY(135), w: FX(1332) - FX(278), h: FY(900) - FY(135) };
-  const main = mainRect;
-  door = { x: FX(765), y: FY(896) };
+  // Eén schaal voor de hele wereld: het kantoor is de pixel-art-achtergrond uit het voorbeeld (1340 x 1024
+  // referentiepixels, 3 px per eenheid) en rechts komt het serverhok. Niets wordt uitgerekt: bij een ander
+  // venster schaalt alles gelijkmatig mee. De werkplekken staan vast; alleen wie er zit verandert.
+  const K = Math.min(H / (1024 / 3), (W - 46) / (1340 / 3));
+  const ow = (1340 / 3) * K, oh = (1024 / 3) * K, ox = 0, oy = Math.round((H - oh) / 2);
+  office = { x: ox, y: oy, w: ow, h: oh };
+  bg = { w: ow, h: oh, k: K, fx: (v) => ox + (v * K) / 3, fy: (v) => oy + (v * K) / 3 };
+  lounge = { x: bg.fx(4), y: bg.fy(135), w: bg.fx(272) - bg.fx(4), h: bg.fy(558) - bg.fy(135) };
+  meeting = { x: bg.fx(4), y: bg.fy(560), w: bg.fx(362) - bg.fx(4), h: bg.fy(1014) - bg.fy(560) };
+  mainRect = { x: bg.fx(280), y: bg.fy(300), w: bg.fx(1310) - bg.fx(280), h: bg.fy(890) - bg.fy(300) };
+  door = { x: bg.fx(765), y: bg.fy(896) };
   loungeSlots();
-  if (active.length) {
-    let total = 0, N = 0;
-    for (const r of active) {
-      // Alleen het aantal bureaus bepaalt de maat: tekst en activiteit laten de kamers niet meer ademen.
-      r.weight = r.seats * SLOT_W * SLOT_H + 700;
-      total += r.weight; N += r.seats;
-    }
-    // Elk team krijgt een eigen werkhoek op de vloer, met lage kantoormuren eromheen; daartussen looppaden.
-    // Zo staan de groepjes verspreid door het kantoor, als afdelingen in een standaardkantoor.
-    splitRects(active, main.x, main.y, main.w, main.h);
-    fighting = false;
-    for (const r of active) {
-      const tw = r.tw - 8, th = r.th - 8;
-      // Kies de indeling die het best in het eigen stuk past (bij gelijke stand: de kleinste); te groot wordt afgekapt.
-      let best = null;
-      for (let c = 1; c <= Math.max(1, r.seats); c++) {
-        const rr = Math.ceil(Math.max(1, r.seats) / c), zw = c * SLOT_W * 1.15 + 10, zh = rr * SLOT_H * 1.05 + 10;
-        const over = Math.max(1, zw / tw, zh / th);
-        if (!best || over < best.over - 0.01 || (Math.abs(over - best.over) <= 0.01 && zw * zh < best.zw * best.zh)) best = { zw, zh, over };
-      }
-      if (best.over > 1) fighting = true;
-      best.zw = Math.min(best.zw, tw); best.zh = Math.min(best.zh, th);
-      if (focusRoom) best = { zw: tw, zh: th };
-      r.tx += (r.tw - best.zw) / 2; r.ty += (r.th - best.zh) / 2; r.tw = best.zw; r.th = best.zh;
-    }
-    for (const r of active) { r.tx += 1; r.ty += 1; r.tw -= 2; r.th -= 2; }
-  } else fighting = false;
+  assignSlots();
 }
 
 // Stoelen per kamer in stapjes: 1-4, dan per 2 tot 12, daarna per 3.
@@ -1654,12 +1627,88 @@ function drawServerRoom(t) {
   const on = (Math.floor(t * 2) % 4) === 0;
   px(x0 + 4, y0 + h - 5, 2, 1, on ? '#3fd18b' : '#1d4a3a'); px(x0 + 8, y0 + h - 5, 2, 1, on ? '#1d4a3a' : '#3fd18b');
 }
+// ───────────────────────── vaste werkplekken ─────────────────────────
+// Het kantoor heeft een vast raster van bureaus (4 x 3). Een plek zonder baasje is donker en onbemand; zodra
+// een agent een plek krijgt toegewezen, verandert die plek in een live station. Niemand sleept meer met een
+// bureau: de plek van een agent staat vast zolang hij in dienst is.
+const SLOT_COLS = 4, SLOT_ROWS = 2;
+const SLOTS = [];
+const slotOwner = new Map(), agentSlot = new Map();
+for (let r = 0; r < SLOT_ROWS; r++) for (let c = 0; c < SLOT_COLS; c++) SLOTS.push({ id: 'b' + (r * SLOT_COLS + c), row: r, col: c, x: 0, y: 0 });
+let slotsReady = false;
+function assignSlots() {
+  if (!bg) return;
+  const x0 = 430, x1 = 1230, y0 = 350, y1 = 890;                 // het raster in referentiepixels
+  const cw = (x1 - x0) / SLOT_COLS, ch = (y1 - y0) / SLOT_ROWS;
+  for (const s of SLOTS) {
+    s.x = bg.fx(x0 + (s.col + 0.5) * cw);
+    s.y = bg.fy(y0 + s.row * ch + ch * 0.66);                   // de voeten van de agent (onderkant bureau)
+  }
+  // wie werkt er nog? Wie naar de koffie is of weg is, geeft zijn plek vrij (de plek blijft staan, onbemand).
+  const live = new Map();
+  for (const w of workers.values()) if (!w.dying) live.set(w.id, w);            // ook wie bij de koffie staat houdt zijn plek
+  for (const [id] of [...agentSlot]) if (!live.has(id)) agentSlot.delete(id);
+  for (const [sid, id] of [...slotOwner]) if (!live.has(id)) slotOwner.delete(sid);
+  const order = [...live.values()].sort((a, b) => (a.a.since || 0) - (b.a.since || 0));
+  for (const w of order) {
+    if (agentSlot.has(w.id)) continue;
+    const free = SLOTS.find((s) => !slotOwner.has(s.id));
+    if (free) { slotOwner.set(free.id, w.id); agentSlot.set(w.id, free.id); }
+  }
+  for (const w of order) {
+    const sid = agentSlot.get(w.id); if (!sid) continue;
+    const s = SLOTS.find((q) => q.id === sid);
+    if (!s) continue;
+    w.slot = s; w.row = s.id; w.seat = s.id;
+    if (!w.lounge) { w.tx = s.x; w.ty = s.y; }
+    w.sw = cw * bg.k / 3; w.sh = ch * bg.k / 3; w.subRow = 0; w.team = w.a.sub ? w.a.parent : w.id;
+    if (w.lounge) { w.deskX = s.x; w.deskY = s.y; w.deskSW = w.sw; w.deskSH = w.sh; }
+  }
+  for (const w of workers.values()) if (!agentSlot.has(w.id)) w.slot = null;
+  slotsReady = true;
+}
+// De blauwgrijze panelen horen bij de ruimte: ze staan bij elke plek, ook als er niemand zit.
+function drawPartitions() {
+  if (!bg) return;
+  for (const s of SLOTS) {
+    const top = Math.round(s.y) - 38, left = Math.round(s.x) - 31, right = Math.round(s.x) + 24;
+    panelV(left, top, 52);
+    panelV(right, top, 52);
+  }
+}
+// Onbemande plekken: een plek zonder baasje is donker en leeg; staat het baasje bij de koffie, dan blijft zijn
+// bureau als gereserveerde werkplek staan (met zijn merkje), maar zonder hem.
+function drawUnmannedSlots(t) {
+  if (!bg) return;
+  for (const s of SLOTS) {
+    const owner = slotOwner.get(s.id);
+    const x = Math.round(s.x - UW / 2), y = Math.round(s.y - UH);
+    if (owner) {
+      const w = workers.get(owner);
+      if (w && (w.lounge || w.route)) {
+        ctx.drawImage(deskFrame(w.a.name, 'dim'), x - DDX, y - DDY);
+        drawEngineMark(x, y, w.a.engine);
+        drawChair(x, y);
+      }
+    } else {
+      ctx.drawImage(deskFrame(s.id, 'empty'), x - DDX, y - DDY);
+      px(x - 6, y + 14, 48, 30, 'rgba(14,11,30,.42)');              // het hele station ligt in de schaduw
+      drawChairDark(x, y);
+    }
+  }
+}
+function drawChairDark(x, y) {
+  px(x + 1, y + 12, 32, 19, '#1b1730'); px(x + 2, y + 13, 30, 17, '#23305a');
+  px(x + 3, y + 14, 28, 3, '#2b3a68');
+  px(x + 5, y + 31, 24, 5, '#1b1730'); px(x + 6, y + 32, 22, 3, '#23305a');
+  px(x + 16, y + 36, 3, 4, '#1b1730'); px(x + 10, y + 40, 14, 2, '#1b1730');
+}
 function drawOffice(t) {
   if (!bg) return;
   ctx.imageSmoothingEnabled = false;
-  if (bgImg.complete && bgImg.naturalWidth) ctx.drawImage(bgImg, 0, 0, bg.w, bg.h);
+  if (bgImg.complete && bgImg.naturalWidth) ctx.drawImage(bgImg, Math.round(office.x), Math.round(office.y), Math.round(bg.w), Math.round(bg.h));
   else px(0, 0, bg.w, bg.h, '#1b1528');
-  px(Math.round(bg.w) - 2, 0, 3, Math.round(bg.h), '#1D1829');       // rand tussen kantoor en serverhok
+  px(Math.round(office.x + bg.w) - 2, Math.round(office.y), 3, Math.round(bg.h), '#1D1829');   // rand tussen kantoor en serverhok
 }
 // Lopen langs vaste punten: door de deur, de gang in, dan recht naar je bureau (en andersom naar huis).
 // Rechtstreeks lopen, maar netjes om de bureaus van anderen heen: een kortste pad over een raster van de vloer.
@@ -1915,6 +1964,7 @@ function frame() {
   const t = performance.now() / 1000, dt = Math.min(0.05, t - last);
   last = t;
   layout(t);
+  ctx.setTransform(S, 0, 0, S, 0, 0); ctx.imageSmoothingEnabled = false;
 
   // kamers veren naar hun doelmaat: dat is de "bloep"
   for (const r of rooms.values()) {
@@ -1934,7 +1984,7 @@ function frame() {
       }
     }
   }
-  for (const r of rooms.values()) if (r.active && r.x !== null && !outOfFocus(r.id)) slotsFor(r);
+  assignSlots();
   for (const [id, w] of workers) {
     if (w.dying && (w.route === 'out' ? w.home || t - w.dying > 40 : t - w.dying > 0.45)) { if (w.bubble) w.bubble.remove(); if (w.tag) w.tag.remove(); if (w.sign) w.sign.remove(); if (w.carry) w.carry.remove(); workers.delete(id); if (selected === id) { selected = null; renderPanel(); } continue; }
     if (w.tx === undefined) continue;
@@ -1948,14 +1998,12 @@ function frame() {
   ctx.fillStyle = getVoid(); ctx.fillRect(0, 0, W, H);
   drawOffice(t);
   drawServerRoom(t);
-  const order = [...rooms.values()].filter((r) => r.x !== null).sort((a, b) => a.active - b.active);
-  for (const r of order) drawCubicle(r, t);
+  drawPartitions();
+  drawUnmannedSlots(t);
   const ws = [...workers.values()].filter((w) => w.pos && !outOfFocus(w.a.project)).sort((a, b) => a.pos.y - b.pos.y);
-  for (const w of ws) if (w.lounge || (w.route && w.deskX !== undefined)) drawEmptyDesk(w, t);
   for (const w of ws) { const p = workers.get(w.a.parent); if (p && p.pos && !p.route && !w.route && !p.lounge && !w.lounge && !w.dying && w.a.status !== 'gone' && (w.subRow || 1) <= 1) drawLink(p, w, t); }
   for (const w of ws) if (w.route) drawWalker(w, t); else if (w.lounge) drawLounger(w, t); else drawWorker(w, t);
   drawDarts(t);
-  for (const r of order) dimRoom(r);
   for (const w of ws) if (w.mini && !w.dying && !w.route && !w.lounge) drawMini(w, t);
   for (const w of ws) if (!w.dying && !w.route) drawSleepy(w, t);
   // gedachtenbolletjes tussen hoofd en ballon
