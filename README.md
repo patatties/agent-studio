@@ -4,7 +4,7 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
 
 ![Het kantoor op een druk moment](docs/druk.png)
 
-- Het scherm is één groot, open kantoor. Elk project dat bezig is, is een groepje bureaus op een eigen vloerkleed.
+- Het scherm is één groot, open kantoor met één werkvloer. Elk project dat bezig is, is een groepje bureaus in een eigen werkhoek, met lage kantoormuren eromheen die met de groep meegroeien; tussen de groepjes lopen looppaden als in een gewoon kantoor.
   Het bordje op elk bureau zegt aan welk project die agent werkt. Rustige projecten staan er niet.
 - Schakelt een lead een collega in, dan vliegt er een envelop heen; het resultaat vliegt terug.
 - Is een lead klaar, dan kun je hem met het kruisje van kantoor halen. Dat doet niets met Claude zelf. Helpers verdwijnen vanzelf na het inleveren.
@@ -25,9 +25,9 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
   Met `F` zet je één project groot in beeld.
 - Iedereen staat bij naam en soort: een **agent** of een **subagent van …**, op zijn naambordje, in het kaartje, in het logboek, en op het takenbord.
   Het **Team**-overzicht toont de hele instance: per project elke agent met de subagents die onder hem werken (ook Hermes-helpers).
-- De ramen volgen de echte klok, en de plant op het kleed groeit mee met het aantal wijzigingen van vandaag.
-- Het scherm is één groot kantoor. Nieuwe agents komen bovenin door de **deur** binnen en lopen rechtstreeks naar hun bureau, netjes om de bureaus van anderen heen,
-  bij hun opdrachtgever. Wie klaar is, loopt aan het eind de deur weer uit en neemt zijn bureau mee; heeft een lead 30 seconden niets te doen,
+- De ramen volgen de echte klok, en de plant in de werkhoek groeit mee met het aantal wijzigingen van vandaag.
+- Het scherm is één groot kantoor met één werkvloer. Nieuwe agents komen bovenin door de **deur** binnen, met hun eigen bureau, en zetten dat neer bij hun opdrachtgever,
+  netjes om de bureaus van anderen heen. Verhuist een groepje of komt er iemand bij, dan neemt iedereen zijn bureau mee en schuiven de kantoormuren mee. Wie klaar is, loopt aan het eind de deur weer uit en neemt zijn bureau mee; heeft een lead 30 seconden niets te doen,
   dan wacht hij in de **koffiehoek** (met twee tegelijk gaan ze tafelvoetballen of darten) en na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau. Groepjes groeien in stapjes en krimpen pas na een tijdje, zodat het beeld rustig blijft.
 - Een fout bij Claude zelf (zoals een rate limit) zie je direct, met een rood uitroepteken op het bureau.
 - Rechtsboven staat het **Claude**-bord: hoeveel er nog over is van je weekquotum en 5-uursvenster, en tot wanneer.
