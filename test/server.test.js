@@ -265,3 +265,20 @@ test('elke agent heet naar een eigen tekenfilmfiguur', () => {
   const namen = [...S.agents.values()].map((a) => a.name);
   assert.strictEqual(new Set(namen).size, namen.length, 'twee agents met dezelfde naam');
 });
+
+test('ChatGPT-quotum (Codex) komt in de snapshot, net als Claude-quotum', () => {
+  S.onQuota({ chatgpt: { five: { used: 12, resets: 1798000000 }, week: { used: 3, resets: 1798376403 } } });
+  let cg = JSON.parse(S.snapshot()).chatgpt;
+  assert.strictEqual(cg.five.used, 12);
+  assert.strictEqual(cg.five.resets, 1798000000);
+  assert.strictEqual(cg.week.used, 3);
+  assert.ok(cg.at > 0);
+  // Alleen een week meten: het 5-uursvenster van de vorige meting blijft staan.
+  S.onQuota({ chatgpt: { week: { used: 5, resets: 1798376403 } } });
+  cg = JSON.parse(S.snapshot()).chatgpt;
+  assert.strictEqual(cg.week.used, 5);
+  assert.strictEqual(cg.five.used, 12);
+  // Onzinnige waarden laten alles ongemoeid.
+  S.onQuota({ chatgpt: { five: { used: 'x' } } });
+  assert.strictEqual(JSON.parse(S.snapshot()).chatgpt.week.used, 5);
+});

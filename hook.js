@@ -208,14 +208,17 @@ function enableStatusline(dir, cfg) {
   fs.writeFileSync(settingsFile, JSON.stringify(settings, null, 2) + '\n');
 }
 
-// Plan-quotum ophalen zonder statusregel (de desktopapp heeft er geen): quota.js los op de achtergrond,
-// hooguit eens per 2 minuten, zodat deze hook er niet op wacht.
+// Plan-quotum ophalen zonder statusregel (de desktopapp heeft er geen): quota.js (Claude) en chatgpt-quota.js
+// (ChatGPT/Codex) los op de achtergrond, hooguit eens per 2 minuten, zodat deze hook er niet op wacht.
 function refreshQuota() {
   try {
-    const stamp = path.join(process.env.CLAUDE_PLUGIN_DATA || os.tmpdir(), '.agent-studio-quota');
-    try { if (Date.now() - fs.statSync(stamp).mtimeMs < 120000) return; } catch { /* eerste keer */ }
-    fs.writeFileSync(stamp, '');
-    require('child_process').spawn(process.execPath, [path.join(__dirname, 'quota.js')], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    const dir = process.env.CLAUDE_PLUGIN_DATA || os.tmpdir();
+    for (const [name, stamp] of [['quota.js', '.agent-studio-quota'], ['chatgpt-quota.js', '.agent-studio-chatgpt']]) {
+      const file = path.join(dir, stamp);
+      try { if (Date.now() - fs.statSync(file).mtimeMs < 120000) continue; } catch { /* eerste keer */ }
+      fs.writeFileSync(file, '');
+      require('child_process').spawn(process.execPath, [path.join(__dirname, name)], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    }
   } catch { /* niets */ }
 }
 

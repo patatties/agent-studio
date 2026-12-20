@@ -216,6 +216,20 @@ function hourTokens() {
 const QUOTA_FILE = path.join(path.dirname(DATA), 'quota.json');
 let quota = null;
 try { quota = JSON.parse(fs.readFileSync(QUOTA_FILE, 'utf8')); } catch { /* nog niets */ }
+// ChatGPT-quotum (Codex): komt uit de sessiebestanden van Codex (chatgpt-quota.js op de computer waar Codex draait,
+// of de lokale ~/.codex als de server daar zelf staat). Zelfde vensters als het Claude-quotum: 5 uur en week.
+const CHATGPT_FILE = path.join(path.dirname(DATA), 'chatgpt.json');
+let chatgpt = null;
+try { chatgpt = JSON.parse(fs.readFileSync(CHATGPT_FILE, 'utf8')); } catch { /* nog niets */ }
+function onChatGpt(cg) {
+  if (!cg || typeof cg !== 'object') return;
+  const win = (w) => w && Number.isFinite(Number(w.used))
+    ? { used: Math.max(0, Math.min(100, Number(w.used))), resets: Number(w.resets) || null } : null;
+  const five = win(cg.five), week = win(cg.week);
+  if (!five && !week) return;
+  chatgpt = { five: five || (chatgpt && chatgpt.five) || null, week: week || (chatgpt && chatgpt.week) || null, at: Date.now() };
+  try { fs.writeFileSync(CHATGPT_FILE, JSON.stringify(chatgpt)); } catch { /* niets */ }
+}
 // OpenRouter-statusbord: alleen met OPENROUTER_API_KEY in .env. De sleutel blijft op de server.
 const openrouter = makeOpenRouter({ file: path.join(path.dirname(DATA), 'openrouter.json'), keyFile: path.join(path.dirname(DATA), 'openrouter-keys.json'), onChange: () => broadcast() });
 // Claude-kosten: de statusregel geeft per sessie het lopende bedrag (cost.total_cost_usd). Op een abonnement
@@ -249,6 +263,7 @@ function tokensToday() {
 }
 function onQuota(body) {
   if (body && body.cost) onCost(body.cost);
+  if (body && body.chatgpt) onChatGpt(body.chatgpt);
   const rl = body && body.rate_limits;
   if (!rl || typeof rl !== 'object') return;
   const win = (w) => w && Number.isFinite(Number(w.used_percentage))
@@ -1067,6 +1082,7 @@ function snapshot() {
     now: Date.now(), version: VERSION,
     build: { sha: (process.env.AGENT_STUDIO_SHA || '').slice(0, 7), pr: process.env.AGENT_STUDIO_PR || '', time: process.env.AGENT_STUDIO_BUILT || '' },
     projects: rooms(),
+    chatgpt: chatgpt || null,
     quota: { ...(quota || {}), hour: hourTokens(), tokensToday: tokensToday(),
       cost: Object.keys(claudeCost.days).length ? { today: costSince(1) || 0, week: costSince(7) || 0, month: costSince(30) || 0 } : null, burn: [...roomBurn.values()].reduce((s, l) => s + burnOf(l), 0) },
     openrouter: openrouter.state || { configured: false },
@@ -1400,9 +1416,19 @@ const server = http.createServer((req, res) => {
   res.writeHead(404).end();
 });
 
+// Staat de server op dezelfde computer als Codex, dan lezen we het ChatGPT-quotum daar direct uit (elke minuut).
+// Draait Codex ergens anders, dan stuurt chatgpt-quota.js het via POST /quota.
+function pollCodexLocal() {
+  try {
+    const q = require('./chatgpt-quota.js').collect();
+    if (q && (q.five || q.week)) onChatGpt(q);
+  } catch { /* geen Codex op deze computer */ }
+}
+
 if (require.main === module) server.listen(PORT, HOST, () => {
   console.log(`Agent Studio draait op http://localhost:${PORT}`);
   openrouter.start();
+  pollCodexLocal(); setInterval(pollCodexLocal, 60000).unref();
   if (HOST !== '127.0.0.1' && !TOKEN) console.log('Luistert op alle netwerkadressen zonder toegangscode. Stel AGENT_STUDIO_TOKEN in als de poort buiten deze computer bereikbaar is.');
 });
 

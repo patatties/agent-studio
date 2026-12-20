@@ -31,6 +31,7 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
   dan wacht hij in de **koffiehoek** (met twee tegelijk gaan ze tafelvoetballen of darten) en na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau. Groepjes groeien in stapjes en krimpen pas na een tijdje, zodat het beeld rustig blijft.
 - Een fout bij Claude zelf (zoals een rate limit) zie je direct, met een rood uitroepteken op het bureau.
 - Rechtsboven staat het **Claude**-bord: hoeveel er nog over is van je weekquotum en 5-uursvenster, en tot wanneer.
+  Daaronder staat het **ChatGPT-bord**: hetzelfde voor je ChatGPT-abonnement, zoals Codex het bijhoudt.
   Daaronder, als je een OpenRouter-sleutel instelt, het **OpenRouter**-bord: kosten van de laatste 30 dagen (met een staafje per dag),
   vandaag, deze week, deze maand en het tegoed dat over is (zie [OpenRouter-statusbord](#openrouter-statusbord)).
 - Het paneel van een agent toont ook hoe vol zijn geheugen (context) is, mislukte stappen en de bestanden van de laatste opdracht.
@@ -94,6 +95,18 @@ Claude Code geeft dat quotum alleen aan de statusregel door, niet aan hooks. Typ
 Claude zet dan de Agent Studio-statusregel aan in `~/.claude/settings.json`. Had je al een statusregel, dan draait die gewoon mee.
 Daarna verschijnt onderin Claude Code `Agent Studio · week 74% · 5u 23%` en vult de ring zich na het eerstvolgende antwoord.
 
+## ChatGPT-quotum (Codex)
+
+Onder het Claude-bord staat **ChatGPT-quotum**: het weekvenster en het 5-uursvenster van je ChatGPT-abonnement,
+zoals Codex ze kent, met dezelfde balken en resettijden. Er is niets voor in te stellen: Codex schrijft na elke beurt
+de limieten in zijn sessiebestand (`~/.codex/sessions/…`), en `chatgpt-quota.js` (dat `hook.js` hooguit eens per
+2 minuten op de achtergrond start) leest daar de laatste uit en stuurt alleen de percentages en resettijden naar `/quota`.
+Staat de server op dezelfde computer als Codex, dan leest hij `~/.codex` zelf elke minuut.
+
+- Nog geen cijfers? Het bord zegt *Even geduld* tot Codex op deze computer een beurt heeft gedraaid, of tot de plugin
+  (`hook.js`) bijgewerkt is (`claude plugin marketplace update agent-studio` en `claude plugin update agent-studio@agent-studio`).
+- Handmatig een keer sturen: `node chatgpt-quota.js` (met `AGENT_STUDIO_URL` en `AGENT_STUDIO_TOKEN` in de omgeving).
+
 ## Hermes Agent erbij (bijvoorbeeld met DeepSeek)
 
 Draait er ook een [Hermes Agent](https://github.com/NousResearch/hermes-agent) (CLI of gateway), dan kan die in hetzelfde kantoor.
@@ -148,6 +161,7 @@ komen binnen via de image en de updater, zonder dat je Claude Code opnieuw hoeft
 - `hook.js` krijgt elke gebeurtenis van Claude Code en stuurt die door, samen met het einde van het transcript, de namen in de betrokken mappen en (bij de start van een sessie) je recente projecten.
 - `server.js` houdt per agent bij wat die denkt en doet en streamt dat naar de browser. Bekende projecten staan in `data/projects.json`
   (in Docker: het volume `studio-data`). Een rustig project vergeten: beweeg over het naambordje en klik op ×.
+- `chatgpt-quota.js` leest het ChatGPT-quotum (Codex) uit de sessiebestanden van Codex; het dashboard bewaart het in `chatgpt.json` naast `quota.json`.
 - `index.html` tekent het kantoor. Elke developer is een van de tachtig tekenfilmfiguren (`SP` in `index.html`); `server.js` kiest bij een nieuwe agent een vrije naam uit dezelfde lijst (`NAMES`), zodat naam en uiterlijk bij elkaar horen. `/#sprites` toont de hele galerij.
 - `.github/workflows/image.yml` bouwt bij elke push naar `main` en elke tag `v*` een image voor amd64 en arm64 en zet die op
   `ghcr.io/patatties/agent-studio`, en ook op Docker Hub als de secrets hieronder bestaan. Pull requests worden alleen gebouwd, niet gepubliceerd.

@@ -135,28 +135,31 @@
   .subs .trow { font-size: 12px; }
 
   /* ── Claude-bord rechtsboven: wat er nog over is van je plan, en tot wanneer ── */
-  #quota { position: fixed; top: 46px; right: 10px; width: 150px; z-index: 3; background: var(--ink); border: 3px solid #0e0b1a;
+  #quota, #gpt { position: fixed; top: 46px; right: 10px; width: 150px; z-index: 3; background: var(--ink); border: 3px solid #0e0b1a;
     box-shadow: 3px 3px 0 rgba(14, 11, 26, .45); padding: 8px 10px 9px; font: 11px/1.35 system-ui, "Segoe UI", sans-serif;
     color: #c9c4e0; pointer-events: auto; }
-  #quota h4 { margin: 0 0 4px; font: 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #9d97bd; text-align: center; }
-  #quota .row { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
-  #quota .row span:last-child { color: #fff; font-variant-numeric: tabular-nums; }
-  #quota .bar { height: 5px; background: #2a2445; border-radius: 3px; margin: 2px 0 6px; overflow: hidden; }
-  #quota .bar i { display: block; height: 100%; background: #4b8df8; border-radius: 3px; }
-  #quota .hint { margin-top: 5px; font-size: 10px; color: #9d97bd; }
-  #quota .hint code { font: 10px var(--mono); color: var(--gold); }
-  #quota.old .big, #quota.old .bar { opacity: .5; }
-  #quota .big { text-align: center; margin-bottom: 6px; }
-  #quota .big b { display: block; font: 600 22px/1.1 system-ui, "Segoe UI", sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
-  #quota .big small { display: block; font-size: 10px; color: #9d97bd; }
-  #quota .bar i { transition: width .4s; }
-  #quota .qwin { margin-bottom: 8px; }
-  #quota .qhead { display: flex; justify-content: space-between; align-items: baseline; }
-  #quota .qhead span { color: #c9c4e0; font-size: 12px; }
-  #quota .qhead b { font: 600 22px/1.1 system-ui, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
-  #quota .qwin .bar { height: 8px; margin: 3px 0 3px; }
-  #quota .qreset { font-size: 11px; color: #fff; }
-  #quota .qmore { border-top: 1px solid #2a2445; padding-top: 5px; margin-top: 2px; font-size: 10px; color: #9d97bd; }
+  #quota h4, #gpt h4 { margin: 0 0 4px; font: 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #9d97bd; text-align: center; }
+  #quota .row, #gpt .row { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
+  #quota .row span:last-child, #gpt .row span:last-child { color: #fff; font-variant-numeric: tabular-nums; }
+  #quota .bar, #gpt .bar { height: 5px; background: #2a2445; border-radius: 3px; margin: 2px 0 6px; overflow: hidden; }
+  #quota .bar i, #gpt .bar i { display: block; height: 100%; background: #4b8df8; border-radius: 3px; }
+  #quota .hint, #gpt .hint { margin-top: 5px; font-size: 10px; color: #9d97bd; }
+  #quota .hint code, #gpt .hint code { font: 10px var(--mono); color: var(--gold); }
+  #quota.old .big, #gpt.old .big, #quota.old .bar, #gpt.old .bar { opacity: .5; }
+  #quota .big, #gpt .big { text-align: center; margin-bottom: 6px; }
+  #quota .big b, #gpt .big b { display: block; font: 600 22px/1.1 system-ui, "Segoe UI", sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+  #quota .big small, #gpt .big small { display: block; font-size: 10px; color: #9d97bd; }
+  #quota .bar i, #gpt .bar i { transition: width .4s; }
+  #quota .qwin, #gpt .qwin { margin-bottom: 8px; }
+  #quota .qhead, #gpt .qhead { display: flex; justify-content: space-between; align-items: baseline; }
+  #quota .qhead span, #gpt .qhead span { color: #c9c4e0; font-size: 12px; }
+  #quota .qhead b, #gpt .qhead b { font: 600 22px/1.1 system-ui, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+  #quota .qwin .bar, #gpt .qwin .bar { height: 8px; margin: 3px 0 3px; }
+  #quota .qreset, #gpt .qreset { font-size: 11px; color: #fff; }
+  #quota .qmore, #gpt .qmore { border-top: 1px solid #2a2445; padding-top: 5px; margin-top: 2px; font-size: 10px; color: #9d97bd; }
+  /* ── ChatGPT-bord (Codex-quotum) onder het OpenRouter-bord ── */
+  #gpt { display: none; }
+  #gpt.on { display: block; }
   /* ── OpenRouter-statusbord onder het Claude-bord ── */
   #openrouter { position: fixed; right: 10px; width: 150px; z-index: 3; background: var(--ink); border: 3px solid #0e0b1a;
     box-shadow: 3px 3px 0 rgba(14, 11, 26, .45); padding: 8px 10px 9px; font: 11px/1.35 system-ui, "Segoe UI", sans-serif;
@@ -263,6 +266,7 @@
 <div id="board"></div>
 <div id="quota"></div>
 <div id="openrouter"></div>
+<div id="gpt"></div>
 <div class="modal" id="card-modal"><div class="box"><header><h3 id="card-title"></h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="card-body"></div></div></div>
 <div class="modal" id="or-modal"><div class="box"><header><h3>OpenRouter-sleutel</h3><button class="btn" data-close>Sluiten</button></header><div class="body" id="or-body"></div></div></div>
 <div class="modal" id="help-modal"><div class="box"><header><h3>Wat zie ik hier?</h3><button class="btn" data-close>Begrepen</button></header><div class="body" id="help-body"></div></div></div>
@@ -1134,6 +1138,35 @@ function showQuota(q) {
   el.title = week || five ? 'Uit de statusregel van Claude Code: wat er over is van je plan en wanneer het weer vol is.' : 'Claude Code geeft het plan-quotum alleen aan de statusregel. /agent-studio:quota zet die aan.';
   if (el.innerHTML !== html) el.innerHTML = html;
 }
+// De bordjes rechtsboven stapelen: Claude, daaronder OpenRouter, daaronder ChatGPT.
+function stackBoards() {
+  const q = $('#quota'), o = $('#openrouter'), g = $('#gpt');
+  let top = q.offsetTop + q.offsetHeight + 8;
+  if (o.classList.contains('on')) { o.style.top = top + 'px'; top += o.offsetHeight + 8; }
+  if (g.classList.contains('on')) g.style.top = top + 'px';
+}
+// ───────────────────────── ChatGPT-bord (Codex-quotum) ─────────────────────────
+// Zelfde bord als het Claude-quotum, maar voor je ChatGPT-abonnement: wat Codex overhoudt van het 5-uurs- en
+// weekvenster. Dat komt uit de sessiebestanden van Codex op de computer waar Codex draait (chatgpt-quota.js).
+function showChatgpt(g) {
+  const el = $('#gpt');
+  g = g || {};
+  const week = g.week, five = g.five;
+  const stale = g.at && Date.now() - g.at > 6 * 36e5;
+  let html = '<h4>ChatGPT-quotum</h4>';
+  if (week || five) {
+    if (week) html += quotaWin(week, 'Week');
+    if (five) html += quotaWin(five, '5 uur');
+  } else {
+    html += '<div class="big"><b style="font-size:15px">Even geduld</b><small>wordt opgehaald bij je volgende beurt in Codex</small></div>';
+  }
+  if (stale) html += `<div class="hint">Laatst gemeten ${new Date(g.at).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</div>`;
+  el.classList.add('on');
+  el.classList.toggle('old', !!stale);
+  el.title = week || five ? 'Uit je Codex-sessies: wat er over is van je ChatGPT-abonnement en wanneer het weer vol is.' : 'Je ChatGPT-quotum verschijnt hier zodra Codex op deze computer een beurt heeft gedaan.';
+  if (el.innerHTML !== html) el.innerHTML = html;
+  stackBoards();
+}
 // ───────────────────────── OpenRouter-statusbord ─────────────────────────
 // Kosten van de laatste 30 dagen en het tegoed dat over is. Alleen zichtbaar met OPENROUTER_API_KEY op de server.
 function orEsc(s) { const d = document.createElement("div"); d.textContent = String(s); return d.innerHTML; }
@@ -1142,8 +1175,6 @@ function showOpenRouter(o) {
   const el = $('#openrouter');
   o = o || { configured: false };
   el.classList.add('on');
-  const q = $('#quota');
-  el.style.top = (q.offsetTop + q.offsetHeight + 8) + 'px';
   let html = '<h4>OpenRouter <span class="gear" data-or-setup title="Sleutel instellen">⚙</span></h4>';
   if (!o.configured) {
     html += '<div class="big"><b style="font-size:15px">Niet ingesteld</b><small>geen OpenRouter-sleutel op de server</small></div>'
@@ -1172,6 +1203,7 @@ function showOpenRouter(o) {
   }
   el.title = o.at ? `Bijgewerkt ${new Date(o.at).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}. Bedragen in dollars; dag, week en maand in UTC.` : '';
   if (el.innerHTML !== html) el.innerHTML = html;
+  stackBoards();
 }
 // Sleutels invoeren: ze gaan naar de server en komen nooit terug naar deze pagina.
 document.addEventListener('click', (e) => {
@@ -1229,6 +1261,7 @@ function sync(st) {
   showVersion(st);
   showQuota(st.quota);
   showOpenRouter(st.openrouter);
+  showChatgpt(st.chatgpt);
   const now = performance.now() / 1000;
   const seen = new Set();
   for (const p of st.projects) { seen.add(p.id); if (!rooms.has(p.id)) rooms.set(p.id, newRoom(p)); const r = rooms.get(p.id); r.name = p.name; r.folders = p.folders || [p.id]; r.stats = p.stats || {}; r.burn = p.burn || 0; }
@@ -2415,6 +2448,7 @@ function openHelp(first) {
     ['📋', 'Cijfers van vandaag', 'Beweeg over het bordje op een bureau voor de cijfers van dat project: opdrachten, afgeronde jobs, wijzigingen, testrondes en tokens. De <b>Week</b>-knop toont de afgelopen 14 dagen.'],
     ['🪴', 'De plant op het kleed', 'Groeit mee met het aantal wijzigingen van vandaag. Bij 150 bloeit hij.'],
     ['🟦', 'Claude rechtsboven', 'Hoeveel er nog over is van je weekquotum en 5-uursvenster, tot wanneer, en hoe snel tokens nu gaan.'],
+    ['🤖', 'ChatGPT rechtsboven', 'Onder het Claude-bord staat je <b>ChatGPT-quotum</b>: hoeveel je van je ChatGPT-abonnement (Codex) nog over hebt in het weekvenster en het 5-uursvenster, en wanneer het reset. Dat komt uit de sessiebestanden van Codex op de computer waar Codex draait; er gaan alleen percentages en resettijden naar het dashboard.'],
     ['💳', 'OpenRouter', 'Staat er een OpenRouter-sleutel op de server, dan zie je onder het Claude-bord je kosten van de laatste 30 dagen (met een staafje per dag) en het tegoed dat over is.'],
     ['⚠️', 'Fouten', 'Een geel uitroepteken: er mislukte net een stap. Een rood bord: Claude stopte door een fout, zoals een bereikte limiet.'],
     ['🔔', 'Niets missen', 'Bovenin staat hoeveel agents op je wachten: klik erop om ze één voor één te openen. Zet met het belletje 🔕 <b>meldingen</b> aan voor een seintje van je browser, en open het <b>Logboek</b> voor alles wat er gebeurde.'],
@@ -2490,7 +2524,7 @@ function panelExtras(a, stream) {
 
 // ───────────────────────── start ─────────────────────────
 if (location.hash === '#sprites') {               // galerij met alle tachtig figuren, van top tot teen
-  for (const id of ['#bar', '#quota', '#openrouter']) $(id).style.display = 'none';
+  for (const id of ['#bar', '#quota', '#openrouter', '#gpt']) $(id).style.display = 'none';
   const cellW = UW + 10;
   let Z = 4, cols = Math.max(1, Math.floor((innerWidth - 12) / (cellW * Z))), rows = Math.ceil(SP.length / cols), cellH = (UH + 6) * Z + 22;
   while (Z > 1 && 16 + rows * cellH > innerHeight) { Z--; cols = Math.max(1, Math.floor((innerWidth - 12) / (cellW * Z))); rows = Math.ceil(SP.length / cols); cellH = (UH + 6) * Z + 22; }
