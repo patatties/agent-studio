@@ -26,9 +26,10 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
 - Iedereen staat bij naam en soort: een **agent** of een **subagent van …**, op zijn naambordje, in het kaartje, in het logboek, en op het takenbord.
   Het **Team**-overzicht toont de hele instance: per project elke agent met de subagents die onder hem werken (ook Hermes-helpers).
 - De ramen volgen de echte klok, en de plant in de werkhoek groeit mee met het aantal wijzigingen van vandaag.
-- Het scherm is één groot pixelkantoor in een donkere lijst: een parketvloer, een licht gemetselde bovenmuur met twee grote ramen (uitzicht op de stad, volgt de echte klok), plantjes op de vensterbank en hangplanten.
-  Links staan de **koffiehoek** (tegelvloer, koffiebar met machine en gootsteen, waterkoeler, hoog tafeltje met twee krukken, tafelvoetbal en dartbord) en de **vergaderkamer** (blauw kleed, whiteboard, tafel met zes stoelen, plant).
-  Langs de bovenmuur staan de boekenkast, de printer op een laadjeskast en het serverrek; onderin is de glazen entree met plantenbakken. Elk groepje heeft een werkhoek met blauwgrijze scheidingspanelen eromheen, als in een standaardkantoor.
+- Het scherm is één groot pixel-art-kantoor, letterlijk overgenomen uit het ontwerpvoorbeeld: een parketvloer, een licht gemetselde bovenmuur met twee grote ramen (uitzicht op de stad, volgt de echte klok),
+  planten op de vensterbank en hangplanten, links de **koffiehoek** (koffiebar, waterkoeler, tafeltje, tafelvoetbal, dartbord) en de **vergaderkamer** (glazen wand, whiteboard, blauw kleed, tafel met zes stoelen),
+  langs de bovenmuur de boekenkast, de printer en het kasthoekje, rechts de planten en de kast, en onderin de glazen entree met plantenbakken. De afbeelding is schoon gemaakt (zonder de bureaus, personen, tekstballonnen en naambordjes van het voorbeeld); die tekent het dashboard er zelf overheen.
+  Elk groepje krijgt een werkhoek met blauwgrijze scheidingspanelen; de vaste plekken (koffiehoek, vergaderkamer, werkvloer, deur) staan in verhoudingen van de achtergrond, zodat alles altijd precies aansluit.
   Op elk bureau staan een monitor met code, een lampje (de status), een mok, een bureaustoel erachter en het **merkje** van wie hij is: `C` oranje (Claude), `H` blauw (Hermes), `G` groen (ChatGPT/Codex).
 - Nieuwe agents komen onderin door de **deur** binnen, met hun eigen bureau, en zetten dat neer bij hun opdrachtgever,
   netjes om de bureaus van anderen heen. Verhuist een groepje of komt er iemand bij, dan neemt iedereen zijn bureau mee en schuiven de kantoormuren mee. Wie klaar is, loopt aan het eind de deur weer uit en neemt zijn bureau mee; heeft een lead 30 seconden niets te doen,
