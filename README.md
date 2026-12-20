@@ -34,10 +34,11 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
   netjes om de bureaus van anderen heen. Verhuist een groepje of komt er iemand bij, dan neemt iedereen zijn bureau mee en schuiven de kantoormuren mee. Wie klaar is, loopt aan het eind de deur weer uit en neemt zijn bureau mee; heeft een lead 30 seconden niets te doen,
   dan wacht hij in de **koffiehoek** (met twee tegelijk gaan ze tafelvoetballen of darten) en na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau. Groepjes groeien in stapjes en krimpen pas na een tijdje, zodat het beeld rustig blijft.
 - Een fout bij Claude zelf (zoals een rate limit) zie je direct, met een rood uitroepteken op het bureau.
-- Rechtsboven staat het **Claude**-bord: hoeveel er nog over is van je weekquotum en 5-uursvenster, en tot wanneer.
-  Daaronder staat het **ChatGPT-bord**: hetzelfde voor je ChatGPT-abonnement, zoals Codex het bijhoudt.
-  Daaronder, als je een OpenRouter-sleutel instelt, het **OpenRouter**-bord: kosten van de laatste 30 dagen (met een staafje per dag),
-  vandaag, deze week, deze maand en het tegoed dat over is (zie [OpenRouter-statusbord](#openrouter-statusbord)).
+- Rechts staat het **serverhok**: drie racks naast elkaar, één per platform, met de quotumstand erop (groot percentage,
+  ledbalk en knipperende lampjes): **Claude** (weekquotum), **ChatGPT** (Codex-quotum) en **OpenRouter** (verbruikt van je tegoed).
+  Zodra je met de muis bij het serverhok komt, klappen de grote uitleesborden open: het **Claude**-bord (week- en 5-uursvenster en tot wanneer),
+  het **OpenRouter**-bord (kosten van de laatste 30 dagen met een staafje per dag, vandaag, deze week, deze maand en het tegoed; zie [OpenRouter-statusbord](#openrouter-statusbord))
+  en het **ChatGPT-bord** (hetzelfde venster voor je ChatGPT-abonnement, zoals Codex het bijhoudt).
 - Het paneel van een agent toont ook hoe vol zijn geheugen (context) is, mislukte stappen en de bestanden van de laatste opdracht.
 
 Het bestaat uit twee delen: een **plugin** die in Claude Code meldt wat er gebeurt, en een **dashboard** dat het laat zien.
