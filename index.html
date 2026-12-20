@@ -218,10 +218,10 @@
   #office {display:flex;background:#090e18}
   #scene {position:relative;margin:auto;flex:none;width:min(100%,calc((100dvh - var(--header) - var(--footer)) * 1672 / 941));aspect-ratio:1672/941;
     background:url('/kantoor.png') center/100% 100% no-repeat;container-type:inline-size}
+  #scene #c {image-rendering:auto}
   #scene #c,#ui {position:absolute;inset:0;width:100%;height:100%}
-  .gallery #office,.gallery #scene {display:contents}
   .modal .body,#stream,#log-list,#office {scrollbar-width:thin;scrollbar-color:#40506a var(--base)}
-  .gallery #statusbar,.gallery #racks {display:none}
+  .gallery #statusbar,.gallery #office {display:none}
   #statusbar {position:fixed;inset:auto 0 0;height:var(--footer);display:flex;align-items:center;gap:16px;padding:0 3%;border-top:1px solid var(--line);color:var(--sub);font-size:13px}
   #summary {white-space:nowrap;color:var(--sub)}
   #statusbar button,.btn {padding:5px 12px;border-radius:7px;background:#1c2636;border:1px solid var(--line);box-shadow:none}
@@ -253,7 +253,8 @@
   .surface {padding:clamp(15px,1.4vw,25px);background:#151d29;border:1px solid #3c495e;border-radius:15px;text-align:left}
   .agent {display:grid;grid-template-columns:clamp(65px,6.6vw,107px) minmax(0,1fr);gap:12px 16px;align-items:center}
   .agent:hover {border-color:var(--dot);background:#1b2635}
-  .agent canvas {position:static;width:100%;aspect-ratio:1;height:auto;background:var(--dot);border-radius:13px}
+  .agent canvas {position:static;width:100%;aspect-ratio:1;height:auto;image-rendering:auto;border-radius:13px;
+    background:linear-gradient(145deg,#fff3,transparent 58%,#25315438),color-mix(in srgb,var(--dot),#fff1db 38%)}
   .headline {justify-content:space-between;gap:8px}
   .headline strong {font-size:clamp(17px,1.43vw,25px);letter-spacing:-.025em}
   .cut {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -332,7 +333,6 @@
     #scene {min-width:0;width:100%}
     #scene.zoom {width:1020px}
     #scene:not(.zoom) .desk-label,#scene:not(.zoom) #racks {visibility:hidden}
-    .gallery #office {display:contents}
     #zoom {display:block;margin:10px auto}
     #compact {position:sticky;left:0;padding:0 12px 20px}
     .wk,.wk-days {grid-template-columns:30% 1fr 40px;gap:6px}
@@ -340,8 +340,12 @@
     #statusbar button {padding:4px 6px}
     #empty {width:94%;bottom:calc(var(--footer) + 10px)}
     #offline {width:100%;text-align:center}
-    .gallery #compact {display:none}
   }
+  body.gallery {overflow:auto}
+  .gallery-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;padding:12px}
+  .gallery-list figure {min-width:0;margin:0;text-align:center;border-radius:12px;background:radial-gradient(ellipse at 42% 25%,#ffedc5,#deb07e)}
+  .gallery-list canvas {position:static;width:100px;height:112px;image-rendering:auto;display:block;margin:auto}
+  .gallery-list figcaption {color:#302336;font:600 12px/1.2 var(--sans);padding:0 2px 9px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -411,99 +415,18 @@ const cv = $('#c'), ctx = cv.getContext('2d'), ui = $('#ui');
 
 // ───────────────────────── hulpjes ─────────────────────────
 function hash(s) { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
-const easeOutBack = (p) => { const c = 2.2; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
-const easeInBack = (p) => { const c = 2.2; return (c + 1) * p * p * p - c * p * p; };
-
-function hexHsl(hex) {
-  const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
-  let h = 0, s = 0;
-  if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; }
-  return [h, s, l];
-}
-function hslHex(h, s, l) {
-  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
-  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
-  return '#' + [r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
-}
-// Toon met kleurverschuiving: schaduw trekt naar paars, licht naar warm geel.
-const toneCache = new Map();
-function tone(hex, k) {
-  if (!k) return hex;
-  const key = hex + k;
-  let v = toneCache.get(key);
-  if (v) return v;
-  let [h, s, l] = hexHsl(hex);
-  const target = k < 0 ? 262 : 46, amt = Math.min(1, Math.abs(k) * (k < 0 ? 0.055 : 0.1));
-  h = (h + ((((target - h) + 540) % 360) - 180) * amt + 360) % 360;
-  l = clamp(l + k * (k < 0 ? 0.085 : 0.07), 0.04, 0.97);
-  s = clamp(s + (k < 0 ? 0.015 : -0.02) * Math.abs(k), 0, 1);
-  v = hslHex(h, s, l);
-  toneCache.set(key, v);
-  return v;
-}
 function mix(a, b, t) {
   const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
   const ch = (sh) => Math.round(lerp(x >> sh & 255, y >> sh & 255, t)).toString(16).padStart(2, '0');
   return '#' + ch(16) + ch(8) + ch(0);
 }
 
-// ───────────────────────── pixelraster ─────────────────────────
-class Pix {
-  constructor(w, h) { this.w = w; this.h = h; this.c = new Array(w * h).fill(null); this.r = new Uint8Array(w * h); }
-  set(x, y, col, reg = 99) { if (x < 0 || y < 0 || x >= this.w || y >= this.h) return; const i = y * this.w + x; this.c[i] = col; this.r[i] = reg; }
-  rect(x, y, w, h, col, reg) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, col, reg); }
-  reg(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? 0 : this.r[y * this.w + x]; }
-  col(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? null : this.c[y * this.w + x]; }
-  // Vormschaduw: licht van linksboven, slagschaduw onder hoofd en pony.
-  shade(cast) {
-    const out = this.c.slice();
-    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
-      const i = y * this.w + x, R = this.r[i];
-      if (!R || R === 99) continue;
-      const up = this.reg(x, y - 1), le = this.reg(x - 1, y), ri = this.reg(x + 1, y), dn = this.reg(x, y + 1);
-      let k = 0;
-      if (!up || !le) k = 1;
-      if (!dn || !ri) k = k === 1 ? 0 : -1;
-      if (up && up !== R && cast(up, R)) k = -1;
-      out[i] = tone(this.c[i], k);
-    }
-    this.base = this.c; this.c = out;
-  }
-  outline() {
-    const src = this.c.slice(), base = this.base || src;
-    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
-      if (src[y * this.w + x]) continue;
-      for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
-        const nx = x + dx, ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= this.w || ny >= this.h) continue;
-        const b = src[ny * this.w + nx];
-        if (b) { this.c[y * this.w + x] = mix(tone(base[ny * this.w + nx] || b, -3), '#1d1730', 0.62); break; }
-      }
-    }
-  }
-  canvas() {
-    const c = document.createElement('canvas'); c.width = this.w; c.height = this.h;
-    const g = c.getContext('2d');
-    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) { const col = this.c[y * this.w + x]; if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); } }
-    return c;
-  }
-}
+// De werkvloer gebruikt vaste maten. De figuur zelf wordt op hogere resolutie getekend.
+const UW = 32, UH = 36;
 
-// ───────────────────────── developers: tekenfilmfiguren ─────────────────────────
-const UW = 34, UH = 38, OX = 9, OY = 7;           // sprite-eenheid; (hx,hy)=(0,0) is linksboven van het hoofd
-const CLOTH = ['#e0564a', '#f08a3c', '#f2c744', '#58b368', '#2fa59a', '#4a8fe0', '#6a5be0', '#b05bd0', '#e86fa0', '#5d6688', '#f1ede4', '#3b3f58'];
-const WOOD = ['#c8935a', '#a9744a', '#d9b77e', '#94705c', '#e4ded2'];
-const R_SKIN = 1, R_HAIR = 2, R_CLOTH = 3, R_CLOTH2 = 4, R_HAT = 5, R_HAND = 6, R_NECK = 7, R_BACK = 8, R_ARM = 9;
-
-const se = (hx, hy, a, b, cx = 6.5, cy = 5.5, n = 2.8) => Math.pow(Math.abs((hx - cx) / a), n) + Math.pow(Math.abs((hy - cy) / b), n) <= 1;
-const inHead = (hx, hy) => se(hx, hy, 8.6, 7.6, 6.5, 5.5, 2.3);
-const circ = (hx, hy, cx, cy, r) => (hx - cx) ** 2 + (hy - cy) ** 2 <= r * r;
-
-// Tachtig bekende tekenfilmfiguren uit de jaren 90/00, in dezelfde pixelstijl als de rest van het kantoor.
+// Tachtig bekende tekenfilmfiguren uit de jaren 90/00, met het licht en de kleuren van de werkvloer.
 // Naam en uiterlijk horen bij elkaar: heet je SpongeBob, dan zie je eruit als SpongeBob.
 const S_BONE = '#e2ded4', S_KID = '#ffd9b8', S_TAN = '#f6c49c', S_TKID = '#f0b98a', S_DARK = '#8a5a3c', S_PALE = '#e6dcd6', S_WHITE = '#f2efe8', S_YEL = '#f7d03a', S_PEACH = '#f8c9a0', S_METAL = '#b9bcc8', S_TEAL = '#8fc9b8';
 const H_BLACK = '#241d2e', H_BROWN = '#6b4428', H_AUBURN = '#a8502a', H_BLOND = '#f0cf6a', H_GREY = '#b9bcc8', H_BLOND2 = '#f2d64a', H_LBLOND = '#e8d27a', H_LBROWN = '#a06a3a';
@@ -649,367 +572,449 @@ const LEGACY = [
 ].map((c) => ({ ...SP_DEF, name: c.n, ...c }));
 const LEGACY_BY_NAME = new Map(LEGACY.map((c) => [c.name, c]));
 
-function traits(seed) {
-  const c = SP_BY_NAME.get(seed) || LEGACY_BY_NAME.get(seed) || SP[hash(String(seed)) % SP.length];
-  const h = hash(String(seed));
-  return {
-    c, name: c.name, skin: c.skin, hair: c.hair || H_BLACK, cloth: c.coat, cloth2: c.coat2 || tone(c.coat, -1),
-    mitt: c.mitt || c.coat2 || tone(c.coat, -1), wood: WOOD[h % WOOD.length], item: c.item || 0,
-    glasses: !!c.glasses, blush: !!c.blush,
-  };
+// Eén tekenmodel voor het kantoor, de portretten en de galerij. Het licht
+// komt van het raam linksboven. De schaduw neemt de kleur van de kozijnen over.
+const devCache = new Map();
+const INK = '#302336', CREAM = '#fff6db';
+function atelier(g) {
+  g.lineJoin = g.lineCap = 'round';
+  function paint(path, fill, edge = INK, width = 2.1) {
+    if (fill) { g.fillStyle = fill; g.fill(path); }
+    if (edge) { g.strokeStyle = edge; g.lineWidth = width; g.stroke(path); }
+  }
+  function shape(d, ...args) { paint(new Path2D(d), ...args); }
+  function line(d, col = INK, width = 2) { shape(d, null, col, width); }
+  function oval(x,y,rx,ry,...args) {
+    const p = new Path2D();
+    p.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+    paint(p,...args);
+  }
+  function round(x,y,w,h,r,...args) {
+    const p = new Path2D();
+    p.roundRect(x,y,w,h,r);
+    paint(p,...args);
+  }
+  function light(col, top = 19, bottom = 65) {
+    const grad = g.createLinearGradient(41,top,57,bottom);
+    grad.addColorStop(0, mix(col,CREAM,.34));
+    grad.addColorStop(.33, col);
+    grad.addColorStop(.72, mix(col,'#834253',.1));
+    grad.addColorStop(.74, mix(col,'#613449',.24));
+    grad.addColorStop(1, mix(col,'#34253e',.38));
+    return grad;
+  }
+  // Spiegel de geometrie rond het midden van het gezicht.
+  function pair(fn) {
+    g.save();
+    fn(-1);
+    g.translate(100,0); g.scale(-1,1);
+    fn(1);
+    g.restore();
+  }
+  return {g,shape,line,oval,round,light,pair};
 }
 
-const devCache = new Map();
-function devFrame(seed, pose) {
-  const key = seed + '|' + pose.blink + pose.hands + pose.mood + pose.wave + (pose.emo || '') + (pose.yawn || '');
-  let cvs = devCache.get(key);
-  if (cvs) return cvs;
-  const t = traits(seed), c = t.c, P = new Pix(UW, UH);
-  const put = (hx, hy, col, reg = 99) => P.set(hx + OX, hy + OY, col, reg);
-  const box = (x0, y0, x1, y1, col, reg = 99) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) put(x, y, col, reg); };
-  const coat = c.coat, coat2 = t.cloth2, mitt = t.mitt, hat = c.hat, hc = c.hc, hc2 = c.hc2 || c.hc;
-  const wide = c.body === 'wide', kind = c.kind || '';
-  const split = kind === 'catdog';                  // links een kat, rechts een hond
-  const bodyCol = (hx) => (split ? (hx <= 6 ? c.skin : c.hair) : coat);
+function devFrame(seed, pose = {}) {
+  const c = SP_BY_NAME.get(seed) || LEGACY_BY_NAME.get(seed) || SP[hash(seed) % SP.length];
+  const key = [c.name,pose.emo,pose.mood,pose.blink,pose.yawn,pose.hands,pose.wave,pose.step,pose.cup,pose.seated].join('|');
+  if (devCache.has(key)) return devCache.get(key);
+  const canvas = document.createElement('canvas');
+  canvas.width = 200; canvas.height = 224;
+  const a = atelier(canvas.getContext('2d'));
+  a.g.scale(2,2);
+  const emo = pose.emo || ({ wave:'wacht', think:'denkt', happy:'blij' }[pose.mood] || 'kalm');
+  drawOutfit(a,c,pose);
+  a.g.save();
+  a.g.translate(50,59);
+  a.g.rotate(({denkt:-.095, sip:.075, blij:.045, moe:.09, boos:-.045})[emo] || 0);
+  a.g.translate(-50,-59);
+  drawHead(a,c);
+  drawHair(a,c);
+  drawHat(a,c);
+  drawExpression(a,c,emo,pose);
+  a.g.restore();
+  drawHands(a,c,pose);
+  // Houd ook bij langdurig gebruik het aantal opgeslagen houdingen begrensd.
+  if (devCache.size >= 192) devCache.delete(devCache.keys().next().value);
+  devCache.set(key,canvas);
+  return canvas;
+}
 
-  // 1. achterlaag: lang haar, cape, vleugels, schild of staart
-  if (c.hs === 2 || c.hs === 3) for (let hy = 4; hy <= (c.hs === 3 ? 20 : 14); hy++) for (let hx = -4; hx <= 17; hx++) put(hx, hy, t.hair, R_BACK);
-  if (c.hs === 16) for (const cx of [-2.4, 15.4]) for (let hy = -2; hy <= 11; hy++) for (let hx = -5; hx <= 18; hx++) if (circ(hx, hy, cx, 9, 2.6)) put(hx, hy, t.hair, R_BACK);
-  if (c.cape) for (let hy = 14; hy <= 27; hy++) { const ex = Math.min(7, Math.round((hy - 14) * 0.75)); for (let hx = 1 - ex; hx <= 12 + ex; hx++) put(hx, hy, hy === 27 ? tone(c.cape, -2) : c.cape, R_BACK); }
-  if (c.wings) for (const cxw of [-4.5, 17.5]) for (let hy = 12; hy <= 22; hy++) for (let hx = -8; hx <= 21; hx++) if (se(hx, hy, 2.8, 4.2, cxw, 17, 2.0)) put(hx, hy, c.wings, R_BACK);
-  if (c.shell) {
-    for (let hy = 9; hy <= 22; hy++) for (let hx = 10; hx <= 23; hx++) if (circ(hx, hy, 17, 15.5, 6.0)) put(hx, hy, c.shell, R_BACK);
-    for (let hy = 12; hy <= 19; hy++) for (let hx = 13; hx <= 21; hx++) if (circ(hx, hy, 17, 15.5, 3.3) && !circ(hx, hy, 17, 15.5, 2.2)) put(hx, hy, tone(c.shell, -2), R_BACK);
-  }
-  if (kind === 'pika') {
-    for (const [hx, hy] of [[16,22],[16,23],[17,23],[17,24],[17,25],[18,24],[18,23],[18,22],[19,22],[19,21],[20,21],[20,20],[21,20],[21,19],[21,18],[20,18],[19,17],[19,16],[18,16],[17,15],[17,14]]) put(hx, hy, c.skin, R_BACK);
-    put(15, 25, '#8a5a2e', R_BACK); put(16, 25, '#8a5a2e', R_BACK); put(15, 24, '#8a5a2e', R_BACK);
-  }
+function drawOutfit(a,c,p) {
+  const {g,shape,line,oval,round,light,pair} = a;
+  const coat = light(c.coat,61,92), trim = c.coat2 || mix(c.coat,INK,.28);
+  if (c.cape) shape('M36 58 Q27 79 16 92 Q44 101 84 92 Q70 74 64 58Z',light(c.cape,55,96));
+  if (c.wings) pair(() => oval(30,68,9,13,light(c.wings,55,83)));
   if (c.tail) {
-    if (kind === 'mouse') for (const [hx, hy] of [[16,25],[17,25],[18,24],[19,24],[20,23],[21,23],[22,22],[22,21]]) put(hx, hy, c.tail, R_BACK);
-    else for (const [hx, hy] of [[16,23],[17,23],[18,23],[18,22],[18,21],[18,20],[18,19],[17,18],[17,17]]) put(hx, hy, c.tail, R_BACK);
+    line('M63 84 Q89 83 77 63',INK,7);
+    line('M63 84 Q89 83 77 63',c.tail,3.8);
   }
+  if (c.kind === 'pika') shape('M60 86 L78 73 L74 67 L87 56 L80 48 L65 65 L70 72 L59 81Z',light(c.skin,50,83));
+  if (c.shell) {
+    oval(68,70,19,21,light(c.shell,50,90));
+    line('M72 83 C96 68 67 51 68 70 Q72 78 76 70','#423b70',3);
+  }
+  if ([2,3].includes(c.hs)) shape('M26 35 Q24 66 18 73 Q39 84 50 75 Q64 81 82 73 Q75 64 74 35Z', light(c.hair || H_BLACK,30,78));
 
-  // 2. romp
-  if (kind === 'sponge') {                           // SpongeBob: één gele spons met gaten, wit hemd, rode stropdas, bruine vierkante broek
-    const sp = t.skin, spd = tone(sp, -1);
-    box(-3, 0, 15, 13, sp, R_CLOTH);
-    box(-1, 14, 14, 17, '#f4f2ec', R_CLOTH2);
-    for (let hy = 14; hy <= 18; hy++) { put(6, hy, c.tie, R_CLOTH2); put(7, hy, c.tie, R_CLOTH2); }
-    box(-1, 18, 14, 24, c.pants, R_CLOTH);
-    for (let hx = -1; hx <= 14; hx++) put(hx, 18, tone(c.pants, -2), R_CLOTH);
-    for (const [hx, hy] of [[0,2],[12,4],[3,6],[13,8],[1,10],[10,3],[4,11],[12,11],[2,20],[12,21],[5,22],[9,23]]) for (const [dx, dy] of [[0,0],[1,0],[0,1],[1,1]]) put(hx + dx, hy + dy, spd, R_CLOTH);
-  } else {
-    for (let hy = 14; hy <= 24; hy++) {
-      let x0;
-      if (wide) x0 = hy === 14 ? 2 : hy === 15 ? 0 : hy <= 23 ? -1 : 0;
-      else x0 = hy === 14 ? 3 : hy === 15 ? 2 : hy === 16 ? 1 : hy <= 23 ? 0 : 1;
-      for (let hx = x0; hx <= 13 - x0; hx++) put(hx, hy, bodyCol(hx), R_CLOTH);
+  // Knieën komen naar voren op de stoel. Bij een stap beweegt de andere arm mee.
+  pair(side => {
+    const lift = p.step === side ? 4 : 0;
+    g.save(); g.translate(p.seated ? -2 : 0, -lift);
+    const pants = light(c.pants,83,105);
+    round(38,83,11,21,4,c.lower === 'shorts' ? light(c.skin,85,103) : pants);
+    if (c.lower === 'shorts') round(37,84,13,11,3,pants);
+    if (p.seated) {
+      oval(43,90,6.6,5.3,pants);
+      line('M40 89 Q43 87 46 89','#fff6db70',1.6);
     }
-    if (!split) {
-      for (let hx = 4; hx <= 9; hx++) put(hx, 14, coat2, R_CLOTH2);
-      put(4, 15, coat2, R_CLOTH2); put(9, 15, coat2, R_CLOTH2);
-      for (let hy = 16; hy <= 24; hy++) put(6, hy, tone(coat, -2), R_CLOTH);
-      if (c.sailor) for (const ry of [17, 20, 23]) for (let hx = 1; hx <= 12; hx++) put(hx, ry, coat2, R_CLOTH2);
-      if (c.tie) {
-        box(4, 14, 9, 24, '#f4f2ec', R_CLOTH2);
-        for (let hy = 15; hy <= 21; hy++) { put(6, hy, c.tie, R_CLOTH2); put(7, hy, c.tie, R_CLOTH2); }
-        put(5, 14, coat2, R_CLOTH2); put(8, 14, coat2, R_CLOTH2);
-      }
-      if (c.apron) { box(3, 16, 10, 24, c.apron, R_CLOTH2); put(4, 15, c.apron, R_CLOTH2); put(9, 15, c.apron, R_CLOTH2); }
-      if (c.scarf) for (let hy = 15; hy <= 24; hy++) { const sx = 9 - Math.round((hy - 15) * 0.5); put(sx, hy, c.scarf, R_CLOTH2); put(sx + 1, hy, tone(c.scarf, -1), R_CLOTH2); }
-    }
+    shape('M38 100 L48 100 L48 107 Q46 110 33 108 Q30 103 38 100Z',light(c.shoe,99,109),INK,1.8);
+    line('M34 106 L46 106',mix(c.shoe,CREAM,.56),1.6);
+    g.restore();
+  });
+  g.save();
+  if (c.body === 'wide') { g.translate(-8,0); g.scale(1.16,1); }
+  shape('M43 58 Q32 60 32 70 L34 86 Q50 91 66 86 L68 70 Q68 60 57 58Z',coat);
+  if (c.lower === 'skirt') shape('M36 79 L64 79 L69 92 Q50 96 31 92Z',light(trim,78,94));
+  if (c.apron) round(38,66,24,21,4,light(c.apron,65,88));
+  if (c.kind === 'sponge') {
+    round(33,62,34,16,3,light('#fffbef',63,78));
+    shape('M46 64 H54 L52 68 L54 74 L50 77 L46 74 L48 68Z',c.tie,INK,1.4);
+    line('M36 81 H42 M47 81 H53 M58 81 H64',INK,2);
   }
-
-  // 3. mouwen en wanten
-  const sx0 = wide ? -3 : -2, sx1 = wide ? 16 : 15;
-  for (let hy = 17; hy <= 21; hy++) { put(sx0, hy, bodyCol(sx0), R_ARM); put(sx0 + 1, hy, bodyCol(sx0), R_ARM); put(sx1, hy, bodyCol(sx1), R_ARM); put(sx1 - 1, hy, bodyCol(sx1), R_ARM); }
-  box(sx0, 22, sx0 + 1, 23, mitt, R_HAND); box(sx1 - 1, 22, sx1, 23, mitt, R_HAND);
-  if (kind === 'crab') { box(sx0 - 1, 21, sx0 + 1, 24, mitt, R_HAND); box(sx1 - 1, 21, sx1 + 1, 24, mitt, R_HAND); }
-  if (pose.mood === 'wave') {
-    for (let hy = 10; hy <= 16; hy++) { put(sx1, hy, bodyCol(sx1), R_ARM); put(sx1 - 1, hy, bodyCol(sx1), R_ARM); }
-    const w = pose.wave ? 1 : 0;
-    box(sx1 - 1 + w, 6, sx1 + 1 + w, 9, mitt, R_HAND);
-  } else if (pose.mood === 'think') {
-    for (const [hx, hy] of [[14, 16], [14, 15], [13, 15], [13, 14], [12, 14], [12, 13], [11, 13]]) put(hx, hy, bodyCol(hx), R_ARM);
-    box(8, 11, 9, 12, mitt, R_HAND);
-  } else {
-    if (pose.hands === 1) box(-1, 17, 0, 18, mitt, R_HAND);
-    if (pose.hands === 2) box(13, 17, 14, 18, mitt, R_HAND);
+  if (c.name === 'Ed') {
+    pair(() => shape('M35 64 L45 63 L43 87 L33 86Z',light('#679858',63,87),INK,1.5));
+    line('M46 74 H54 M46 80 H54',trim,2);
   }
-
-  // 4. nek, oren en hoofd
-  const headShape = (hx, hy) => {
-    if (kind === 'sponge') return hx >= -3 && hx <= 15 && hy >= 0 && hy <= 13;
-    if (kind === 'football') return se(hx, hy, 7.8, 8.4, 6.5, 5.4, 2.0) || (hy >= -4 && hy <= -3 && Math.abs(hx - 6.5) <= (hy + 5) * 1.3);
-    return inHead(hx, hy);
-  };
-  if (kind !== 'sponge') {
-    box(5, 12, 8, 14, split ? c.skin : t.skin, R_NECK);
-    if (['', 'football', 'star', 'crab'].includes(kind)) { put(-3, 6, t.skin, R_SKIN); put(-3, 7, t.skin, R_SKIN); put(16, 6, t.skin, R_SKIN); put(16, 7, t.skin, R_SKIN); }
-    for (let hy = -4; hy <= 15; hy++) for (let hx = -4; hx <= 17; hx++) if (headShape(hx, hy)) put(hx, hy, split ? (hx <= 6 ? c.skin : c.hair) : t.skin, R_SKIN);
+  if (c.name === 'Twister') line('M36 72 L50 79 L64 72',trim,4);
+  if (c.name === 'Joe Swanson' || c.name === 'Inspector Gadget') {
+    pair(() => round(36,70,10,7,2,trim,INK,1.3));
+    oval(41,72,1.5,1.5,CREAM,null);
   }
-
-  // 4b. soort-specifieke kop: oren, snuit, snavel, horens, voelsprieten
-  const fur = c.hair || tone(t.skin, -2);
-  if (kind === 'dog') {
-    box(-4, 2, -2, 9, fur, R_HAIR); box(15, 2, 17, 9, fur, R_HAIR); put(-4, 10, fur, R_HAIR); put(17, 10, fur, R_HAIR);
-    for (let hy = 8; hy <= 12; hy++) for (let hx = 3; hx <= 10; hx++) if (se(hx, hy, 4.2, 2.6, 6.5, 10.2, 2.2)) put(hx, hy, tone(t.skin, 2), R_SKIN);
-    box(6, 8, 7, 9, '#2a2430', R_HAIR);
-  } else if (kind === 'cat') {
-    for (const [hx, hy] of [[-1,-3],[0,-3],[1,-3],[0,-4],[1,-4],[0,-5],[1,-5],[1,-6],[2,-3]]) put(hx, hy, fur, R_HAIR);
-    for (const [hx, hy] of [[14,-3],[13,-3],[12,-3],[13,-4],[12,-4],[13,-5],[12,-5],[12,-6],[11,-3]]) put(hx, hy, fur, R_HAIR);
-    put(0, -4, '#f0a6b8', R_HAIR); put(13, -4, '#f0a6b8', R_HAIR);
-    for (let hy = 8; hy <= 12; hy++) for (let hx = 3; hx <= 10; hx++) if (se(hx, hy, 4.2, 2.6, 6.5, 10.2, 2.2)) put(hx, hy, tone(t.skin, 2), R_SKIN);
-    box(6, 8, 7, 9, '#f08aa0', R_HAIR);
-    if (c.stripes) for (const [hx, hy] of [[4,-3],[5,-3],[8,-3],[9,-3],[6,-2],[7,-2],[2,0],[11,0]]) put(hx, hy, tone(t.skin, -2), R_HAIR);
-  } else if (kind === 'bunny') {
-    for (const x0 of [1, 10]) { box(x0, -7, x0 + 2, -2, t.skin, R_HAIR); box(x0 + 1, -6, x0 + 1, -3, '#f0a6b8', R_HAIR); }
-    for (let hy = 8; hy <= 12; hy++) for (let hx = 3; hx <= 10; hx++) if (se(hx, hy, 4.0, 2.4, 6.5, 10.4, 2.2)) put(hx, hy, '#f4f2ec', R_SKIN);
-    box(6, 8, 7, 9, '#f08aa0', R_HAIR);
-  } else if (kind === 'duck') {
-    box(4, 8, 9, 9, '#f0a02a', R_HAIR); box(5, 10, 8, 10, '#e08a1a', R_HAIR); put(3, 9, '#e08a1a', R_HAIR); put(10, 9, '#e08a1a', R_HAIR);
-  } else if (kind === 'mouse') {
-    for (const cx of [-0.5, 13.5]) { for (let hy = -5; hy <= 2; hy++) for (let hx = -4; hx <= 17; hx++) if (circ(hx, hy, cx, -1.5, 3.0)) put(hx, hy, fur, R_HAIR); for (let hy = -4; hy <= 1; hy++) for (let hx = -4; hx <= 17; hx++) if (circ(hx, hy, cx, -1.5, 1.8)) put(hx, hy, '#f0a6b8', R_HAIR); }
-    box(6, 8, 7, 8, '#f08aa0', R_HAIR);
-  } else if (kind === 'monkey') {
-    for (const cx of [-0.5, 13.5]) for (let hy = 3; hy <= 8; hy++) for (let hx = -4; hx <= 17; hx++) if (circ(hx, hy, cx, 5.5, 2.2)) put(hx, hy, t.skin, R_HAIR);
-    for (let hy = 8; hy <= 12; hy++) for (let hx = 3; hx <= 10; hx++) if (se(hx, hy, 4.2, 2.6, 6.5, 10.2, 2.2)) put(hx, hy, tone(t.skin, 2), R_SKIN);
-    if (c.bigbrain) for (let hy = -7; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 8.2, 5.4, 6.5, -1.4, 2.1)) put(hx, hy, t.skin, R_HAIR);
-  } else if (kind === 'cow') {
-    for (const [hx, hy] of [[1,-2],[1,-3],[0,-4],[12,-2],[12,-3],[13,-4]]) put(hx, hy, '#f4f2ec', R_HAT);
-    for (let hy = 3; hy <= 6; hy++) { put(-4, hy, fur, R_HAIR); put(-3, hy, fur, R_HAIR); put(16, hy, fur, R_HAIR); put(17, hy, fur, R_HAIR); }
-    for (let hy = 8; hy <= 12; hy++) for (let hx = 3; hx <= 10; hx++) if (se(hx, hy, 4.4, 2.8, 6.5, 10.2, 2.2)) put(hx, hy, '#f0b8c0', R_SKIN);
-    put(5, 10, '#8a5a6a', R_HAIR); put(8, 10, '#8a5a6a', R_HAIR);
-  } else if (kind === 'robot') {
-    put(0, 6, '#8a90a6', R_HAIR); put(13, 6, '#8a90a6', R_HAIR); put(1, 3, '#8a90a6', R_HAIR); put(12, 3, '#8a90a6', R_HAIR);
-  } else if (kind === 'pika') {
-    for (const [hx, hy, bl] of [[0,-2,0],[1,-2,0],[0,-3,0],[1,-3,0],[-1,-4,0],[0,-4,0],[-1,-5,0],[0,-5,0],[-2,-6,1],[-1,-6,1],[-2,-7,1],[-1,-7,1],[12,-2,0],[13,-2,0],[12,-3,0],[13,-3,0],[13,-4,0],[14,-4,0],[13,-5,0],[14,-5,0],[14,-6,1],[15,-6,1],[14,-7,1],[15,-7,1]]) put(hx, hy, bl ? '#2a2430' : t.skin, R_HAIR);
-  } else if (kind === 'star') {
-    for (let i = 0; i < 6; i++) for (let hx = 6 - i; hx <= 7 + i; hx++) put(hx, -3 - i, t.skin, R_HAIR);
-  } else if (kind === 'squid') {
-    for (const [hx, hy] of [[6,-6],[7,-6],[5,-5],[8,-5]])
-      put(hx, hy, t.skin, R_HAIR);
-  } else if (kind === 'catdog') {
-    for (const [hx, hy] of [[-1,-3],[0,-3],[1,-3],[0,-4],[1,-4],[0,-5],[1,-5],[1,-6]]) put(hx, hy, c.skin, R_HAIR);
-    box(15, 2, 17, 9, c.hair, R_HAIR); put(17, 10, c.hair, R_HAIR);
-  } else if (kind === 'snail') {
-    box(2, -4, 3, -2, t.skin, R_HAIR); box(10, -4, 11, -2, t.skin, R_HAIR);
-    put(2, -5, '#fffdf3', R_HAIR); put(3, -5, '#fffdf3', R_HAIR); put(2, -6, '#2a2430', R_HAIR); put(3, -6, '#2a2430', R_HAIR);
-    put(10, -5, '#fffdf3', R_HAIR); put(11, -5, '#fffdf3', R_HAIR); put(10, -6, '#2a2430', R_HAIR); put(11, -6, '#2a2430', R_HAIR);
-  } else if (kind === 'crab') {
-    box(1, -4, 2, -2, t.skin, R_HAIR); box(11, -4, 12, -2, t.skin, R_HAIR);
-    put(1, -5, '#fffdf3', R_HAIR); put(2, -5, '#fffdf3', R_HAIR); put(1, -6, '#2a2430', R_HAIR); put(2, -6, '#2a2430', R_HAIR);
-    put(11, -5, '#fffdf3', R_HAIR); put(12, -5, '#fffdf3', R_HAIR); put(11, -6, '#2a2430', R_HAIR); put(12, -6, '#2a2430', R_HAIR);
-  }
-  if (c.arrow) for (const [hx, hy] of [[6,-1],[7,-1],[5,0],[6,0],[7,0],[8,0],[6,1],[7,1],[6,2],[7,2]]) put(hx, hy, '#3a8ac0', R_HAIR);
-  if (c.collar) { box(3, 12, 10, 13, c.collar, R_CLOTH2); put(6, 14, '#f2c744', R_CLOTH2); put(7, 14, '#f2c744', R_CLOTH2); put(6, 15, '#f2c744', R_CLOTH2); put(7, 15, '#f2c744', R_CLOTH2); }
-  if (c.rednose) { box(5, 8, 8, 9, '#e2503c', R_HAIR); }
-  if (c.nose === 'long') { box(6, 8, 7, 11, tone(t.skin, -1), R_HAIR); box(5, 11, 8, 11, tone(t.skin, -1), R_HAIR); }
-  if (c.nose === 'round') { box(4, 8, 9, 10, '#f08aa0', R_HAIR); put(5, 9, '#e0708a', R_HAIR); put(8, 9, '#e0708a', R_HAIR); }
-
-  // 5. haar (muts of kap valt er straks overheen)
-  const hair = t.hair;
-  if (c.hs !== 8 && hair && kind !== 'sponge') {
-    if (c.hs === 5) {
-      for (let hy = 2; hy <= 8; hy++) for (let hx = -3; hx <= 16; hx++) if (se(hx, hy, 9.0, 8.0, 6.5, 5.2, 2.2) && (hx <= 0 || hx >= 13)) put(hx, hy, hair, R_HAIR);
+  if (c.sailor || c.kind === 'towel') for (const y of [74,80]) line('M35 '+y+' q15 3 30 0',c.hc2 || trim,3);
+  if (c.kind === 'robot') round(40,66,20,16,3,light('#b6c8d6',66,83));
+  if (!c.kind || c.kind === 'fairy') {
+    line('M50 68 L50 84',mix(c.coat,INK,.38),1.5);
+    line('M42 61 Q48 72 58 61',trim,4);
+    if (c.tie || c.medal || c.name === 'Cosmo') {
+      shape('M42 62 L50 71 L58 62',null,INK,2);
+      shape(c.tie || c.name === 'Cosmo' ? 'M50 65 L55 78 L50 82 L45 78Z' : 'M44 69 H56 L50 79Z',c.tie || (c.medal ? '#ffc552' : INK),INK,1.7);
     } else {
-      for (let hy = -4; hy <= 1; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 9.0, 8.0, 6.5, 5.2, 2.2)) put(hx, hy, hair, R_HAIR);
-      for (let hy = 2; hy <= 6; hy++) for (let hx = -3; hx <= 16; hx++) if (se(hx, hy, 9.0, 8.0, 6.5, 5.2, 2.2) && (hx <= 0 || hx >= 13)) put(hx, hy, hair, R_HAIR);
-    }
-    if (c.hs === 1) for (let hx = 1; hx <= 12; hx++) { put(hx, 2, hair, R_HAIR); if (hx % 4 !== 2) put(hx, 3, hair, R_HAIR); }
-    if (c.hs === 4) for (const [hx, hy] of [[1,-4],[2,-5],[4,-6],[5,-4],[6,-6],[8,-6],[9,-5],[11,-6],[12,-4],[13,-3]]) put(hx, hy, hair, R_HAIR);
-    if (c.hs === 6) {
-      for (let hy = -5; hy <= 4; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 9.8, 8.6, 6.5, 4.4, 2.2)) put(hx, hy, hair, R_HAIR);
-      for (const [cx, cy, r] of [[1.5, -2, 1.8], [5.5, -4, 1.9], [10, -4, 1.9], [13.5, -2, 1.8]]) for (let hy = -6; hy <= 1; hy++) for (let hx = -2; hx <= 16; hx++) if (circ(hx, hy, cx, cy, r)) put(hx, hy, hair, R_HAIR);
-    }
-    if (c.hs === 7) for (let hy = -6; hy <= -1; hy++) for (let hx = 3; hx <= 10; hx++) if (circ(hx, hy, 6.5, -3.6, 2.4)) put(hx, hy, hair, R_HAIR);
-    if (c.hs === 11) {                               // Super Saiyan: hoge pieken
-      for (let hy = -6; hy <= 2; hy++) for (let hx = -5; hx <= 18; hx++) if (se(hx, hy, 9.8, 7.8, 6.5, 1.0, 2.2)) put(hx, hy, hair, R_HAIR);
-      for (const [hx, hy] of [[-1,-4],[-2,-5],[0,-6],[1,-5],[2,-6],[3,-7],[4,-6],[5,-7],[6,-6],[7,-7],[8,-7],[9,-6],[10,-6],[11,-7],[12,-6],[13,-6],[14,-5],[15,-4],[13,-5]]) put(hx, hy, hair, R_HAIR);
-    }
-    if (c.hs === 12) {                               // weduwenpiek (Vegeta)
-      for (const [hx, hy] of [[1,-4],[2,-5],[4,-5],[5,-6],[8,-6],[9,-5],[11,-5],[12,-4],[6,-6],[7,-6],[6,2],[7,2],[5,2],[8,2],[6,3],[7,3]]) put(hx, hy, hair, R_HAIR);
-    }
-    if (c.hs === 13) {                               // kuif (Johnny Bravo, Jimmy Neutron)
-      for (let hy = -7; hy <= -1; hy++) for (let hx = 0; hx <= 13; hx++) if (se(hx, hy, 7.6, 6.2, 6.5, -2.2, 2.2)) put(hx, hy, hair, R_HAIR);
-      for (const [hx, hy] of [[9,-5],[10,-6],[11,-5],[8,-6],[2,-4],[3,-5]]) put(hx, hy, hair, R_HAIR);
-    }
-    if (c.hs === 15) {                               // dreadlocks (Otto Rocket)
-      for (const [hx, hy] of [[-1,-4],[-2,-5],[0,-5],[0,-6],[2,-6],[3,-5],[4,-6],[6,-6],[8,-6],[9,-5],[10,-6],[12,-5],[13,-4],[14,-3],[13,-5]]) put(hx, hy, hair, R_HAIR);
-      for (let hy = 3; hy <= 9; hy++) { put(-3, hy, hair, R_HAIR); put(16, hy, hair, R_HAIR); }
+      for (const y of [72,78]) oval(52,y,1.25,1.25,CREAM,null);
     }
   }
-  if (c.hair2) for (const [hx, hy] of [[4,-3],[5,-4],[5,-5],[9,-3],[8,-4],[8,-5]]) put(hx, hy, hair, R_HAIR);
-  if (c.stubble) for (let hy = 9; hy <= 13; hy++) for (let hx = 1; hx <= 12; hx++) if (P.reg(hx + OX, hy + OY) === R_SKIN) put(hx, hy, tone(t.skin, -1), R_SKIN);
+  if (c.collar || c.scarf) {
+    round(33,59,34,8,4,light(c.collar || c.scarf,59,67));
+    if (c.scarf) round(54,63,7,16,2,c.scarf);
+    else oval(50,68,4,4,'#ffd265',INK,1.5);
+  }
+  if (c.kind === 'duck' && c.sailor) shape('M41 63 L59 72 V63 L41 72Z','#da5041',INK,1.5);
+  g.restore();
+}
 
-  // 6. muts, kap of ander hoofddeksel
-  if (hat === 'beanie') {
-    for (let hy = -6; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 9.2, 6.2, 6.5, 1.1, 2.2)) put(hx, hy, hc, R_HAT);
-    box(-2, 1, 15, 2, hc2, R_HAT);
-    for (let hy = -7; hy <= -4; hy++) for (let hx = 3; hx <= 10; hx++) if (circ(hx, hy, 6.5, -6, 2.0)) put(hx, hy, hc2, R_HAT);
-  } else if (hat === 'ushanka') {
-    for (let hy = -6; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 9.6, 6.4, 6.5, 0.9, 2.2)) put(hx, hy, hc, R_HAT);
-    box(-2, 1, 15, 1, tone(hc, -1), R_HAT); box(-2, 2, 15, 2, hc, R_HAT);
-    box(6, 1, 7, 1, hc2, R_HAT);
-    box(-3, 2, -1, 8, hc, R_HAT); box(14, 2, 16, 8, hc, R_HAT);
-    put(-3, 9, hc, R_HAT); put(-2, 9, hc, R_HAT); put(16, 9, hc, R_HAT); put(15, 9, hc, R_HAT);
-  } else if (hat === 'hood') {
-    for (let hy = -6; hy <= 13; hy++) for (let hx = -4; hx <= 17; hx++)
-      if (se(hx, hy, 10.6, 9.6, 6.5, 4.6, 2.2) && !se(hx, hy, 7.8, 6.9, 6.5, 5.6, 2.2)) put(hx, hy, hc || coat, R_HAT);
-  } else if (hat === 'chef') {
-    for (let hy = -7; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 9.4, 5.6, 6.5, -3.0, 2.1)) put(hx, hy, hc, R_HAT);
-    box(-1, 1, 14, 1, hc, R_HAT); box(-1, 2, 14, 2, tone(hc, -1), R_HAT);
-  } else if (hat === 'beret') {
-    for (let hy = -5; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 9.8, 5.2, 6.0, -0.6, 2.2)) put(hx, hy, hc, R_HAT);
-    box(-2, 1, 15, 1, tone(hc, -1), R_HAT); box(-1, 2, 14, 2, hc, R_HAT);
-    put(5, -5, hc, R_HAT); put(6, -6, hc, R_HAT);
-  } else if (hat === 'police') {
-    for (let hy = -6; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 9.4, 5.8, 6.5, -1.2, 2.2)) put(hx, hy, hc, R_HAT);
-    box(-2, 1, 15, 2, hc2, R_HAT); box(6, 1, 7, 1, '#f2c744', R_HAT); box(0, 3, 13, 3, '#161a2e', R_HAT);
-  } else if (hat === 'sheriff') {
-    for (let hy = -6; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 6.8, 5.0, 6.5, -1.6, 2.2)) put(hx, hy, hc, R_HAT);
-    box(-1, 1, 14, 1, hc2, R_HAT); box(-4, 2, 17, 2, hc, R_HAT); box(-3, 3, 16, 3, tone(hc, -1), R_HAT);
-    put(6, 1, '#f2c744', R_HAT); put(7, 1, '#f2c744', R_HAT);
-  } else if (hat === 'camo') {
-    for (let hy = -5; hy <= 1; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 8.8, 5.4, 6.5, 0.2, 2.2)) {
-      const p = (Math.floor(hx / 2) + Math.floor(hy / 2) * 3 + hx * 5) % 5;
-      put(hx, hy, p === 0 || p === 1 ? hc : p === 3 ? hc2 : tone(hc, 1), R_HAT);
+function drawHands(a,c,p) {
+  const {g,line,oval,shape,round,light,pair} = a;
+  const cup = p.cup, glove = c.mitt || c.skin;
+  pair(side => {
+    const right = side === 1;
+    const wave = right && p.mood === 'wave', think = right && p.mood === 'think';
+    let x = 30, y = 84 + (p.step || 0)*side*3;
+    if (p.seated) { x = 38; y = 83; }
+    if (p.hands) { x = 41; y = (p.hands === 2) === right ? 77 : 80; }
+    if (think) { x = 45; y = 61; }
+    if (wave) { x = p.wave ? 12 : 17; y = 47; }
+    if (right && cup) { x = 35; y = cup === 2 ? 62 : 76; }
+    const sleeve = wave ? 'M36 66 Q23 81 ' : think ? 'M36 66 Q21 88 ' : 'M36 66 Q26 72 ';
+    const d = sleeve + x + ' ' + y;
+    line(d,INK,11.8);
+    line(d,light(c.coat,64,84),8.4);
+    line('M33 66 L30 70','#ffffff57',2);
+    oval(x,y,5,5.3,light(glove,y-5,y+5),INK,1.7);
+    if (wave) oval(x+4,y+1,2.4,2.8,glove,INK,1.3);
+    if (c.kind === 'crab') {
+      g.save(); g.translate(x,y);
+      shape('M-6 3 Q-12 -7 -3 -10 L0 -4 L4 -9 Q11 4 0 7Z',light(glove,-10,6));
+      g.restore();
     }
-    box(1, 2, 12, 2, hc2, R_HAT);
-  } else if (hat === 'santa') {
-    for (let hy = -6; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 8.4, 5.6, 6.5, -0.8, 2.2)) put(hx, hy, hc, R_HAT);
-    box(-2, 1, 15, 2, hc2, R_HAT);
-    for (let hy = -7; hy <= -3; hy++) for (let hx = 8; hx <= 16; hx++) if (circ(hx, hy, 12.5, -5.5, 2.2)) put(hx, hy, hc2, R_HAT);
-  } else if (hat === 'cap') {
-    for (let hy = -5; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 9.0, 5.6, 6.5, 0.2, 2.2)) put(hx, hy, hc, R_HAT);
-    box(-2, 1, 3, 2, hc, R_HAT); box(4, 1, 9, 2, hc2, R_HAT); box(10, 1, 15, 2, hc, R_HAT);
-    box(-1, 3, 14, 3, tone(hc, -2), R_HAT);
-  } else if (hat === 'sailor') {
-    for (let hy = -4; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 8.6, 5.0, 6.5, -0.4, 2.2)) put(hx, hy, hc, R_HAT);
-    box(-2, 1, 15, 1, hc2, R_HAT);
-    box(-1, 2, 14, 2, '#1d1730', R_HAT); box(-1, 3, 14, 3, tone(hc, -1), R_HAT);
-  } else if (hat === 'tophat') {
-    box(0, -7, 13, 0, hc, R_HAT); box(0, 1, 13, 1, hc2, R_HAT);
-    box(-2, 2, 15, 2, hc, R_HAT); box(-1, 3, 14, 3, tone(hc, -1), R_HAT);
-  } else if (hat === 'fedora') {
-    for (let hy = -5; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 7.6, 4.8, 6.5, -0.2, 2.2)) put(hx, hy, hc, R_HAT);
-    box(-1, 0, 14, 0, hc2, R_HAT);
-    box(-4, 1, 17, 1, hc, R_HAT); box(-3, 2, 16, 2, tone(hc, -1), R_HAT);
-  } else if (hat === 'pirate') {
-    for (let hy = -5; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 9.4, 5.2, 6.5, 0.0, 2.2)) put(hx, hy, hc, R_HAT);
-    box(-2, 0, 15, 0, hc2, R_HAT); box(-4, 1, 17, 1, hc, R_HAT); box(-2, 2, 15, 2, hc, R_HAT);
-    put(6, -1, '#f4f2ec', R_HAT); put(7, -1, '#f4f2ec', R_HAT); put(5, -2, '#f4f2ec', R_HAT); put(8, -2, '#f4f2ec', R_HAT);
-  } else if (hat === 'tinycap') {
-    box(3, -5, 10, -3, hc, R_HAT); box(4, -2, 9, -2, hc2, R_HAT);
-  } else if (hat === 'towel') {
-    for (let hy = -5; hy <= 1; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 9.4, 6.4, 6.5, 1.0, 2.2)) put(hx, hy, hc, R_HAT);
-    box(-2, 2, 15, 2, hc2, R_HAT); box(-2, 3, 15, 3, hc, R_HAT);
+  });
+  if (cup) {
+    g.save(); g.translate(56,cup === 2 ? 52 : 66);
+    oval(8,5,4,4,null,INK,2.8);
+    round(-7,0,15,13,4,light('#fff5d9',0,13),INK,1.7);
+    oval(.5,1,6.6,2,'#754232',INK,1.3);
+    line('M0 -3 Q-4 -6 0 -10','#fffbe1ce',2);
+    g.restore();
   }
-  if (c.horns) for (const [hx, hy] of [[1, -2], [1, -3], [0, -4], [0, -5], [1, -6], [12, -2], [12, -3], [13, -4], [13, -5], [12, -6]]) put(hx, hy, '#efe9dc', R_HAT);
-  if (c.mask) box(0, 4, 13, 8, coat2, R_CLOTH2);
+  if (c.cane || c.crutch) line('M75 105 V80 Q75 74 69 78',c.cane ? '#77412b' : '#9dabc5',3);
+}
 
-  // 7. baard en snor
-  if (c.beard === 'big') {
-    for (let hy = 8; hy <= 15; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 10.2, 8.4, 6.5, 8.0, 2.3)) put(hx, hy, c.hair, R_HAIR);
-    box(3, 8, 5, 9, c.hair, R_HAIR); box(8, 8, 10, 9, c.hair, R_HAIR);
-  } else if (c.beard) {
-    for (let hy = 8; hy <= 13; hy++) for (let hx = 0; hx <= 13; hx++)
-      if (inHead(hx, hy) && (hy >= 10 || hx <= 1 || hx >= 12 || (hy === 9 && (hx <= 3 || hx >= 10)))) put(hx, hy, c.beard, R_HAIR);
-  }
-  if (c.mustache && c.beard !== 'big') { box(2, 8, 4, 9, c.mustache, R_HAIR); box(9, 8, 11, 9, c.mustache, R_HAIR); box(5, 8, 8, 8, c.mustache, R_HAIR); }
-
-  P.shade((up, R) => ((up === R_SKIN || up === R_HAIR || up === R_HAT) && (R === R_CLOTH || R === R_CLOTH2 || R === R_NECK || R === R_BACK))
-    || ((up === R_HAIR || up === R_HAT) && R === R_SKIN));
-  const feat = (hx, hy, col) => { const x = hx + OX, y = hy + OY; if (x >= 0 && x < UW && y >= 0 && y < UH) P.c[y * UW + x] = col; };
-  const regAt = (hx, hy) => P.reg(hx + OX, hy + OY);
-  const colAt = (hx, hy) => P.col(hx + OX, hy + OY);
-  // glans linksboven op haar en muts
-  for (const [hx, hy] of [[4, -3], [5, -3], [3, -2], [4, -2], [5, -2], [3, -1], [4, -1]]) {
-    const R = regAt(hx, hy), col = colAt(hx, hy);
-    if (col && (R === R_HAIR || R === R_HAT)) feat(hx, hy, tone(col, 2));
-  }
-  // 8. gezicht: ogen met een stip en per emotie andere wenkbrauwen en mond
-  const DARK = '#2b2238', WHITE = '#fffdf3', lid = tone(t.skin, -2), brow = hair ? mix(hair, DARK, 0.5) : DARK, lip = mix(tone(t.skin, -3), '#b0303f', 0.45);
-  const fill = (x0, y0, x1, y1, col) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) feat(x, y, col); };
-  const skin = (hx, hy, col) => { if (regAt(hx, hy) === R_SKIN) feat(hx, hy, col); };
-  const eyes = (top, bottom, px = 1, pr = null) => {
-    if (c.oneeye) { fill(3, top, 10, bottom + 1, WHITE); const r = Math.min(bottom, top + 1); fill(6, r, 7, r + 1, DARK); return; }
-    for (const x of [2, 9]) {
-      fill(x, top, x + 2, bottom, WHITE);
-      for (const r of (pr || [top, Math.min(bottom, top + 1)])) if (r >= top && r <= bottom) feat(x + px, r, DARK);
+function drawHead(a,c) {
+  const {oval,round,shape,line,light,pair} = a;
+  const k = c.kind, skin = light(c.skin), hair = light(c.hair || c.skin);
+  const animal = ['dog','cat','bunny','cow','catdog','mouse','monkey','pika'].includes(k);
+  if (animal) pair(side => {
+    if (k === 'cat' || k === 'catdog' && side < 0) {
+      shape('M26 41 Q20 23 25 15 Q39 21 43 31Z',skin);
+      shape('M28 34 L27 21 L36 29Z','#de8b86',null);
+    } else if (k === 'bunny' || k === 'pika') {
+      shape('M34 33 Q16 22 17 8 Q32 8 43 31Z',skin);
+      if (k === 'pika') shape('M17 8 Q24 8 29 13 L21 18Z',INK,null);
+      else line('M24 15 L36 29','#f0afab',5);
+    } else if (k === 'mouse' || k === 'monkey') {
+      const r = k === 'mouse' ? 13 : 9;
+      oval(26,30,r,r,skin); oval(26,30,r*.65,r*.65,'#ef9993',null);
+    } else if (k === 'cow') {
+      shape('M33 31 Q18 28 21 14 Q28 23 40 22Z',light('#ffdea1'));
+      oval(22,35,10,5,hair);
+    } else {
+      shape('M38 27 Q20 23 16 42 Q15 56 24 54 Q32 51 38 27Z',hair);
     }
-  };
-  const arcs = () => {
-    if (c.oneeye) { for (const [hx, hy] of [[5, 6], [6, 5], [7, 4], [8, 5], [9, 6]]) feat(hx, hy, DARK); return; }
-    for (const x of [2, 9]) { feat(x, 6, DARK); feat(x + 1, 5, DARK); feat(x + 2, 6, DARK); }
-  };
-  const bRow = c.glasses ? 3 : 4;
-  const flatBrows = (row = bRow) => { if (c.oneeye) { feat(4, row, brow); feat(5, row, brow); feat(8, row, brow); feat(9, row, brow); return; } for (const x of [2, 3, 4, 9, 10, 11]) feat(x, row, brow); };
-  const emo = pose.emo || { think: 'denkt', wave: 'wacht', happy: 'blij' }[pose.mood] || 'kalm';
-  const closed = pose.blink && !['blij', 'trots', 'moe'].includes(emo);
-  if (closed) { if (c.oneeye) fill(3, 6, 10, 6, DARK); else for (const x of [2, 9]) fill(x, 6, x + 2, 6, DARK); }
-  else if (emo === 'zone') {
-    eyes(6, 7, 1, [6, 7]); flatBrows(); fill(5, 9, 8, 9, lip);
-  } else if (emo === 'denkt') {
-    eyes(4, 6, 2, [4, 5]);
-    for (const x of [2, 3, 4]) feat(x, bRow, brow); for (const x of [9, 10, 11]) feat(x, bRow - 1, brow);
-    fill(6, 9, 8, 9, lip); feat(9, 8, lip);
-  } else if (emo === 'leest') {
-    eyes(5, 7, 1, [6, 7]); for (const x of [2, 9]) fill(x, 4, x + 2, 4, lid);
-    flatBrows(3); fill(5, 10, 8, 10, lip);
-  } else if (emo === 'wacht') {
-    eyes(4, 7, 1, [5, 6]); for (const x of [2, 3, 10, 11]) feat(x, bRow - 1, brow);
-    fill(6, 9, 7, 10, DARK); feat(6, 10, '#c0405a'); feat(7, 10, '#c0405a');
-  } else if (emo === 'blij') {
-    arcs(); for (const [hx, hy] of [[5, 9], [8, 9], [6, 10], [7, 10]]) feat(hx, hy, DARK);
-  } else if (emo === 'trots') {
-    arcs(); for (const [hx, hy] of [[4, 9], [9, 9], [5, 10], [8, 10], [6, 11], [7, 11]]) feat(hx, hy, DARK); feat(6, 10, '#ff8fa0'); feat(7, 10, '#ff8fa0');
-    for (const bx of [1, 2, 11, 12]) skin(bx, 8, mix(t.skin, '#ff5d73', 0.6));
-  } else if (emo === 'boos') {
-    eyes(5, 7, 1, [6, 7]);
-    for (const [hx, hy] of [[2, bRow], [3, bRow + 1], [4, bRow + 1], [11, bRow], [10, bRow + 1], [9, bRow + 1]]) feat(hx, hy, brow);
-    for (const [hx, hy] of [[5, 10], [8, 10], [6, 9], [7, 9]]) feat(hx, hy, DARK);
-    for (const [hx, hy] of [[13, 2], [14, 3], [14, 2], [13, 3]]) feat(hx, hy, '#e0564a');
-  } else if (emo === 'stress') {
-    eyes(5, 7, 1, [5, 6]);
-    for (const [hx, hy] of [[2, bRow + 1], [3, bRow + 1], [4, bRow], [11, bRow + 1], [10, bRow + 1], [9, bRow]]) feat(hx, hy, brow);
-    for (const [hx, hy] of [[5, 9], [6, 10], [7, 9], [8, 10]]) feat(hx, hy, lip);
-    feat(14, 3, '#d8f2ff'); for (const [hx, hy] of [[13, 4], [14, 4], [13, 5]]) feat(hx, hy, '#6cc4ff');
-  } else if (emo === 'moe') {
-    eyes(6, 7, 1, [6, 7]); if (!c.oneeye) for (const x of [2, 9]) fill(x, 5, x + 2, 5, lid);
-    if (pose.yawn) { fill(6, 9, 7, 11, DARK); fill(6, 10, 7, 10, '#c0405a'); }
-    else { feat(6, 9, lip); feat(7, 9, lip); }
-  } else if (emo === 'sip') {
-    eyes(5, 7, 1, [5, 6]);
-    for (const [hx, hy] of [[2, bRow + 1], [3, bRow + 1], [4, bRow], [11, bRow + 1], [10, bRow + 1], [9, bRow]]) feat(hx, hy, brow);
-    for (const [hx, hy] of [[5, 10], [8, 10], [6, 9], [7, 9]]) feat(hx, hy, lip);
-    feat(2, 8, '#6cc4ff'); feat(2, 9, '#6cc4ff'); feat(2, 10, '#d8f2ff');
-  } else {
-    eyes(5, 7, 1, [5, 6]); feat(6, 9, lip); feat(7, 9, lip); feat(5, 8, lip); feat(8, 8, lip);
+  });
+  else if (!k || ['football','fairy'].includes(k)) pair(() => {
+    oval(27,46,5.5,6.1,skin,INK,1.8);
+    oval(27,46,2.4,2.8,mix(c.skin,'#aa5152',.4),null);
+  });
+  if (k === 'star') shape('M26 43 Q38 27 41 13 Q45 -3 56 13 Q64 32 74 43 Q80 64 50 65 Q22 64 26 43Z',skin);
+  else if (k === 'sponge' || k === 'towel') {
+    round(25,19,50,45,k === 'sponge' ? 6 : 10,skin);
+    if (k === 'sponge') for (const [x,y,r] of [[31,27,3],[43,24,1.8],[66,28,4],[31,55,2],[68,57,2.2],[38,60,1.4]]) oval(x,y,r,r*.8,'#be8716a0',null);
+  } else if (k === 'robot') {
+    round(29,20,42,45,13,light(c.skin));
+    round(25,33,50,19,9,INK);
+  } else if (k === 'squid' || k === 'plankton') oval(50,40,k === 'squid' ? 25 : 19,25,skin);
+  else if (k === 'football') oval(50,44,31,20,skin);
+  else {
+    shape('M26 43 C24 12 76 12 74 43 C79 73 21 73 26 43Z',skin);
+    if (k === 'catdog') shape('M50 20 Q73 20 73 44 Q76 63 50 64Z',hair,null);
+    if (k === 'monkey') shape('M50 37 C29 20 16 60 50 62 C84 60 71 20 50 37Z',light('#f0bb83'),null);
+    if (c.stripes) pair(() => shape('M28 38 L34 40 L27 43 M27 46 L33 48 L28 50',INK,null));
   }
-  if (c.buckteeth) { fill(5, 10, 9, 11, WHITE); feat(7, 10, '#e8e4dc'); feat(7, 11, '#e8e4dc'); }
-  if (c.braces) { fill(5, 10, 8, 10, '#cfd6e0'); feat(6, 10, '#8a90a6'); feat(7, 10, '#8a90a6'); }
-  if (c.cheeks) { fill(1, 8, 2, 9, '#e2503c'); fill(11, 8, 12, 9, '#e2503c'); }
-  if (t.blush && c.beard !== 'big' && emo !== 'trots') for (const bx of [1, 2, 11, 12]) if (regAt(bx, 9) === R_SKIN && !(emo === 'sip' && bx === 2)) feat(bx, 9, mix(t.skin, '#ff5d73', 0.4));
-  if (c.freckles) for (const [hx, hy] of [[2, 8], [4, 8], [9, 8], [11, 8]]) if (regAt(hx, hy) === R_SKIN) feat(hx, hy, mix(t.skin, tone(t.skin, -5), 0.7));
-  if (c.patch) { fill(9, 5, 11, 7, '#1a1622'); for (const [hx, hy] of [[1, 4], [2, 4], [3, 5], [4, 5], [12, 5], [13, 4], [14, 4]]) feat(hx, hy, '#1a1622'); }
+  if (c.stubble || c.beard) {
+    const beard = c.beard === 'big' ? '#fff7ed' : c.beard || '#c18e55';
+    if (c.beard === 'big') shape('M27 44 Q50 69 73 44 Q74 70 50 77 Q26 70 27 44Z',light(beard,43,76));
+    else oval(50,56,c.beard ? 13 : 15,8,light(beard,49,65),null);
+  }
+  if (c.arrow) shape('M46 20 L54 20 L54 29 L60 29 L50 38 L40 29 L46 29Z','#6ebad5',null);
+  if (c.hair2) line('M42 22 Q41 11 50 21 Q53 10 57 21',INK,1.6);
+  if (c.antenna && k === 'plankton') pair(() => line('M43 18 Q43 11 34 6',INK,2.7));
+  else if (c.antenna) {
+    line('M50 21 V9',INK,3);
+    oval(50,8,4,4,light('#eb6053',4,10));
+  }
+  if (c.bigbrain) {
+    round(25,14,50,21,9,light('#ece6eb',14,34));
+    line('M31 28 L37 21 L43 28 L50 21 L57 28 L63 21 L69 28','#785895',3);
+  }
+  if (k === 'crab' || k === 'snail') pair(() => {
+    line('M40 41 L36 22',INK,7);
+    line('M40 41 L36 22',c.skin,4);
+    oval(36,24,7,10,'#fff6dd');
+  });
+  if (!c.hat && c.hs === 8 && !['crab','snail','sponge','star'].includes(k)) line('M35 28 Q39 24 45 24','#fffada85',2.4);
+}
+
+// Lokken met een eigen contour en een lichtrand langs de kruin.
+const hairstyles = {
+  0: 'M26 45 Q20 27 34 21 Q49 12 65 21 Q79 24 74 45 L67 34 Q50 39 34 32Z',
+  1: 'M26 46 Q22 38 25 30 L19 29 Q27 19 41 19 L36 14 Q54 12 62 20 Q80 18 74 45 L65 32 Q55 37 41 36 L45 31 Q36 36 32 34Z',
+  2: 'M25 51 C15 9 78 3 75 49 Q69 45 61 29 Q52 38 32 39Z',
+  3: 'M23 56 Q14 14 49 15 Q82 9 77 57 Q66 47 62 27 Q50 41 30 39Z',
+  4: 'M26 41 L24 14 L33 20 L37 10 L45 17 L52 8 L59 18 L67 12 L68 22 L77 19 L73 41 L68 33 Q48 35 31 32Z',
+  5: 'M25 47 Q19 35 28 27 L33 34Z M75 47 Q81 35 72 27 L67 34Z',
+  6: 'M25 43 Q15 24 39 21 L55 13 L52 21 Q79 17 74 42 L61 30 Q48 40 26 32Z',
+  11:'M26 45 L13 32 L22 29 L10 12 L32 19 L29 6 L46 15 L57 3 L61 18 L81 8 L75 24 L90 20 L74 45 L62 30 L52 41 L44 30 L36 37 L32 32Z',
+  12:'M27 44 Q25 26 18 15 L35 21 L35 8 L47 16 L57 4 L62 21 L78 14 L73 44 Q66 21 50 37 Q35 22 27 44Z',
+  13:'M26 45 Q25 32 18 18 Q39 1 74 10 Q81 28 68 33 Q44 29 32 36Z M67 33 L74 29 L73 44Z',
+  15:'M26 44 C6 36 21 20 31 22 C26 12 43 10 48 16 C59 4 71 17 68 21 C83 18 86 41 74 45 L68 33 L59 35 L55 29 Q46 39 31 33Z',
+  16:'M25 46 Q19 16 50 17 Q81 16 75 46 L68 35 Q56 37 50 27 Q44 37 32 35Z'
+};
+function drawHair(a,c) {
+  if (c.hs === 8 || c.hair2 || c.hat && c.hat !== 'tinycap') return;
+  const {shape,line,oval,round,light,pair} = a;
+  const hair = c.hair || H_BLACK, shine = mix(hair,CREAM,.38), fill = light(hair,12,43);
+  if (c.hs === 16) pair(() => {
+    shape('M34 29 C16 9 19 42 10 44 Q30 53 34 29Z',fill);
+    oval(29,29,3.8,4,c.coat,INK,1.6);
+  });
+  // Afwijkende kruinen en haarlijnen maken ook gelijk geklede agents herkenbaar.
+  if (c.name === 'Eddy' || c.name === 'Butters Stotch') {
+    line('M46 22 Q41 14 35 15 M50 20 Q47 12 50 9 M54 22 Q58 13 65 15',hair,3);
+    return;
+  }
+  if (c.name === 'Ed') {
+    for (let x=34; x<=66; x+=5) line('M'+x+' '+(22+(x-50)**2/43)+' l-1 -5',hair,2.4);
+    return;
+  }
+  if (c.name === 'Samurai Jack') oval(50,13,9,8,fill);
+  if (c.name === 'Jimmy Neutron') {
+    shape('M26 42 Q21 23 37 18 Q34 7 55 4 Q48 12 65 18 Q81 24 73 44 L64 32 Q48 40 33 33Z',fill);
+  } else if (c.name === 'Shaggy') {
+    shape('M25 51 L20 54 L24 36 L19 35 L30 22 L27 17 L44 19 Q60 11 67 21 Q80 22 77 41 L81 54 L71 48 L65 30 L57 39 L55 34 L38 39 L41 33 L32 38Z',fill);
+  } else if (c.name === 'Cleveland Brown' || c.name === 'Tito Makani') {
+    shape(hairstyles[15],fill);
+    line('M22 30 Q21 23 30 25 Q32 16 41 21 Q46 12 53 19',shine,2.2);
+  } else if (c.hs === 7 || c.name === 'Dexter') {
+    shape('M26 44 Q9 27 29 15 Q44 4 65 15 L61 10 Q84 20 73 44 Q67 29 60 31 Q42 37 31 32Z',fill);
+  } else shape(hairstyles[c.hs] || hairstyles[0],fill);
+  if (c.name === 'Yugi Muto') shape('M27 26 L42 29 L39 17 L54 28 L63 21 L58 33 L54 30 L48 39 L43 31 L33 36Z',light('#e7af45',20,39),INK,1.4);
+  if (c.name === 'Reggie Rocket') {
+    round(29,21,42,10,5,'#644857',INK,1.5);
+    pair(() => round(32,21,15,10,4,light('#76c5de',21,31),INK,1.5));
+  }
+  if (c.hs !== 5 && c.name !== 'Reggie Rocket') {
+    line('M31 28 Q35 23 43 23',shine,2.5);
+    line('M47 22 L50 22',shine,2);
+  }
+  if (c.kind === 'fairy') shape('M43 14 L39 5 L47 9 L50 3 L54 9 L61 5 L58 14Z',light('#ffca42',4,14),INK,1.6);
+}
+function drawHat(a,c) {
+  const {oval,round,line,light,shape,pair} = a;
+  const fabric = light(c.hc || c.coat,10,39), band = c.hc2 || c.coat2 || '#ede6cf';
+  switch (c.hat) {
+    case 'hood':
+      oval(50,41,29,28,light(c.coat));
+      oval(50,45,19,17,light(c.skin,32,63),'#7a3d2c',4);
+      line('M46 62 L42 71 M53 62 L56 70',INK,1.5);
+      break;
+    case 'beanie': case 'ushanka': case 'santa':
+      if (c.hat === 'ushanka') pair(() => round(22,21,10,31,4,fabric));
+      else oval(50,11,7,6,light(band,5,16));
+      shape('M24 31 C27 5 73 5 76 31Z',fabric);
+      round(23,28,54,9,4,light(band,28,37));
+      line('M30 31 H49','#fff7db8c',2);
+      break;
+    case 'cap': case 'police': case 'camo': case 'beret':
+      shape('M23 33 Q23 10 50 12 Q76 12 76 32Z',fabric);
+      shape('M43 30 Q42 13 61 15 Q72 19 73 30Z',band,INK,1.5);
+      round(35,29,46,7,3,fabric);
+      break;
+    case 'tophat': case 'fedora': case 'sheriff':
+      round(32,c.hat === 'tophat' ? 5 : 12,36,c.hat === 'tophat' ? 24 : 17,5,fabric);
+      round(32,22,36,7,1,band,INK,1);
+      round(21,27,58,6,3,fabric);
+      break;
+    case 'chef':
+      shape('M30 32 L29 25 C13 19 26 3 39 11 Q50 0 61 11 C80 3 84 23 71 25 L70 32Z',fabric);
+      line('M32 26 H69','#b9acaa',2);
+      break;
+    case 'pirate':
+      shape('M25 33 L17 16 Q33 22 38 16 Q50 1 62 16 Q67 22 83 16 L75 33Z',fabric);
+      round(26,30,48,5,2,band);
+      oval(50,21,5,5,CREAM,null);
+      pair(() => oval(48,21,1,1,INK,null));
+      break;
+    case 'sailor':
+      oval(51,21,20,10,fabric);
+      round(33,26,38,7,3,INK);
+      line('M64 24 L78 21',INK,3);
+      break;
+    case 'tinycap': oval(51,15,9,5,fabric); break;
+    case 'towel': round(25,27,50,7,2,band); break;
+  }
+}
+
+function drawExpression(a,c,emo,p) {
+  const {g,oval,round,light,shape,line,pair} = a;
+  const k = c.kind, stalk = k === 'crab' || k === 'snail';
+  const happy = emo === 'blij' || emo === 'trots', tired = emo === 'moe';
+  const eyes = c.oneeye ? [50] : stalk ? [36,64] : [41,59];
+  if (c.blush || c.cheeks || happy) pair(() => oval(35,51,c.cheeks ? 5 : 4,c.cheeks ? 4 : 2.4,c.cheeks ? '#e9513f' : '#f372687f',null));
+  for (const x of eyes) {
+    const y = stalk ? 24 : k === 'robot' ? 42 : 44;
+    const side = Math.sign(x-50), dark = k === 'robot' || k === 'cow' || c.skin === S_DARK;
+    const rx = c.oneeye ? 8.5 : 5, ry = tired || emo === 'zone' ? 4 : emo === 'wacht' ? 7 : 6;
+    g.save(); g.translate(x,y);
+    if (!stalk && k !== 'robot') {
+      const tilt = emo === 'boos' ? -2 : ['stress','sip','wacht'].includes(emo) ? 2 : 0;
+      g.save(); g.translate(0,emo === 'denkt' && side > 0 ? -10 : -8);
+      g.rotate(side * tilt * .19);
+      line('M-3.6 0 Q0 -1.6 3.6 0',dark ? CREAM : mix(c.hair || INK,INK,.68),1.9);
+      g.restore();
+    }
+    if (p.blink || happy) line(happy ? 'M-4 1 Q0 -5 4 1' : 'M-4 0 Q0 2 4 0',dark ? CREAM : INK,2.4);
+    else {
+      oval(0,0,rx,ry,'#fffaf1','#593743',1.25);
+      const dx = emo === 'denkt' ? 1.5 : -side*.8, dy = emo === 'denkt' ? -1.7 : emo === 'leest' ? 1.5 : 0;
+      oval(dx,dy,c.oneeye ? 4.5 : 3.25,Math.min(ry-.35,4.35),k === 'plankton' ? '#ba3032' : '#35263a',null);
+      oval(dx-1,dy-1.6,1.15,1.15,'#fff',null);
+      if (tired) line('M-4 5 Q0 7 4 5','#7f464688',1.3);
+    }
+    g.restore();
+  }
   if (c.glasses) {
-    if (c.glasses === 2) { fill(1, 4, 5, 8, '#26222e'); fill(8, 4, 12, 8, '#26222e'); fill(6, 5, 7, 5, '#26222e'); feat(2, 5, '#c8ced8'); feat(9, 5, '#c8ced8'); }
-    else { const soft = mix(t.skin, DARK, 0.55); for (const [x0, x1] of [[1, 5], [8, 12]]) { fill(x0, 4, x1, 4, soft); fill(x0, 8, x1, 8, soft); fill(x0, 5, x0, 7, soft); fill(x1, 5, x1, 7, soft); } fill(6, 5, 7, 5, soft); }
+    pair(() => {
+      if (c.glasses === 2) {
+        round(31,38,17,12,4,light('#302e43',38,50));
+        line('M34 45 L38 41','#9faec0',2);
+      } else {
+        oval(40,44,8.5,8, '#d7eaff22',INK,2);
+        line('M34 42 L36 40',CREAM,1.3);
+      }
+    });
+    line('M48 43 Q50 42 52 43');
   }
-  if (c.medal) for (const [hx, hy] of [[6, 14], [7, 14], [6, 15], [7, 15], [5, 16], [6, 16], [7, 16], [8, 16], [6, 17], [7, 17]]) feat(hx, hy, '#f2c744');
-  if (c.cigar) { for (let hx = 8; hx <= 12; hx++) feat(hx, 9, '#6b4a2a'); feat(13, 9, '#e2503c'); feat(12, 8, '#8a6a4a'); }
-  if (c.antenna) { for (let hy = -6; hy <= -2; hy++) { put(6, hy, '#8a90a6', 99); put(7, hy, '#8a90a6', 99); } put(5, -7, '#e2503c', 99); put(6, -7, '#e2503c', 99); put(7, -7, '#e2503c', 99); put(8, -7, '#e2503c', 99); }
-  if (c.crutch) {
-    for (let hy = 12; hy <= 30; hy++) { put(16, hy, '#c8cad8', 99); put(17, hy, '#a7aec2', 99); }
-    put(15, 11, '#3a3f5c', 99); put(15, 12, '#3a3f5c', 99); put(16, 11, '#3a3f5c', 99); put(17, 11, '#3a3f5c', 99); put(18, 11, '#3a3f5c', 99); put(18, 12, '#3a3f5c', 99);
+  if (c.mask) pair(() => oval(41,44,9,8,null,'#522957',3));
+  if (c.patch) { line('M31 34 L70 49'); oval(59,44,8,7,INK); }
+  if (c.freckles) pair(() => { for (const [x,y] of [[34,49],[37,52],[32,52]]) oval(x,y,1,1,'#975037',null); });
+  if (k === 'duck') {
+    shape('M34 53 Q49 45 66 53 Q52 70 34 53Z',light('#ffb235',49,61),INK,1.7);
+    line('M36 54 Q50 58 64 54','#a55429',1.6);
+  } else {
+    if (['dog','cat','mouse','bunny','monkey','catdog'].includes(k)) {
+      oval(50,55,12,7,mix(c.skin,CREAM,.7),null);
+      oval(50,50,k === 'dog' ? 6 : 3.5,3,c.rednose ? '#da4040' : INK,INK,1);
+      oval(48,49,1.6,.8,'#fff9',null);
+    }
+    if (k === 'cow') {
+      oval(50,55,15,8,light('#efaa9d',49,62),INK,1.7);
+      pair(() => oval(44,53,1.6,2.3,'#89494c',null));
+    }
+    const mouth = (c.beard && c.beard !== 'big') || k === 'cow' ? CREAM : '#562b38';
+    if (emo === 'wacht' || p.yawn) {
+      oval(50,56,3.8,p.yawn ? 5 : 3.6,INK,null);
+      oval(50,58,2.6,1.3,'#ff8380',null);
+    } else if (emo === 'trots') shape('M43 54 Q50 56 57 54 Q50 66 43 54Z','#ed7270',INK,1.7);
+    else if (emo === 'stress') line('M45 57 L48 55 L52 57 L55 55',mouth);
+    else if (emo === 'boos' || emo === 'sip') line('M45 58 Q50 53 55 58',mouth);
+    else if (emo === 'denkt') line('M48 56 Q52 57 55 54',mouth);
+    else if (tired || emo === 'leest') line('M47 56 H53',mouth);
+    else line(happy ? 'M43 54 Q50 61 57 54' : 'M45 55 Q50 59 55 55',mouth);
+    if (c.buckteeth || k === 'bunny' || c.braces) {
+      round(45,55,10,5,1.8,CREAM,INK,1.2);
+      line(c.braces ? 'M45 57 H55' : 'M50 56 V60','#93848d',1.2);
+    }
+    if (c.nose === 'long') oval(50,53,5,10,light(c.skin,43,63),INK,1.6);
+    if (c.nose === 'round') oval(50,51,4,3,light('#f99667',48,55),INK,1.4);
+    if (c.mustache) shape('M50 51 Q40 49 37 56 Q45 58 50 54 Q56 58 63 56 Q59 50 50 51Z',light(c.mustache,50,57),INK,1.2);
+    if (c.cigar) { line('M54 56 L68 54','#754435',4); oval(68,54,1.6,2,'#ee6d39',null); }
   }
-  if (c.cane) { for (let hy = 15; hy <= 30; hy++) put(16, hy, '#6b4a2a', 99); put(15, 14, '#6b4a2a', 99); put(16, 14, '#6b4a2a', 99); put(14, 15, '#6b4a2a', 99); put(15, 15, '#6b4a2a', 99); }
-  P.outline();
-  cvs = P.canvas();
-  devCache.set(key, cvs);
-  return cvs;
+  if (emo === 'stress' || emo === 'sip') {
+    g.save(); g.translate(emo === 'sip' ? 37 : 72,emo === 'sip' ? 49 : 34);
+    shape('M0 0 Q-8 12 0 12 Q8 12 0 0Z',light('#6ecbfa',0,13),'#395177',1.4);
+    oval(-1,8,1,2,CREAM,null);
+    g.restore();
+  }
+}
+
+// De browser verkleint de fijn getekende figuur pas als die op de werkvloer staat.
+function drawAvatar(w, pose, dx = 0, dy = 0) {
+  const x = w.pos.x + dx, y = w.pos.y + dy;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.fillStyle = 'rgba(42,25,42,.23)';
+  ctx.beginPath();
+  ctx.ellipse(x+.8,w.pos.y-1,pose.seated ? 9 : 8,1.65,0,0,Math.PI*2);
+  ctx.fill();
+  ctx.drawImage(devFrame(w.a.name,pose),x-UW/2,y-UH,UW,UH);
+  ctx.restore();
+}
+
+function portrait(name,pose) {
+  const pic = el('canvas');
+  pic.width = pic.height = 192;
+  const g = pic.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(devFrame(name,pose),12,0,176,176,0,0,192,192);
+  return pic;
 }
 
 function px(x, y, w, h, col) { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); }
@@ -1282,7 +1287,7 @@ function layout() {
 // ───────────────────────── tekenen ─────────────────────────
 // Tien emoties, afgeleid van wat de agent doet: zie ook de uitleg (?) en de #sprites-galerij.
 const EMOTIES = ['zone', 'denkt', 'leest', 'wacht', 'blij', 'trots', 'boos', 'stress', 'moe', 'sip'];
-function emotion(w, t) {
+function emotion(w) {
   const a = w.a, st = a.status, busy = st === 'working' || st === 'thinking', now = serverNow();
   if (busy && isSleepy(a)) return 'moe';
   if (a.apiError && st === 'idle') return 'sip';
@@ -1294,20 +1299,21 @@ function emotion(w, t) {
   return w.doneAt && Date.now() - w.doneAt < 25000 ? 'trots' : 'blij';
 }
 function poseFor(w, t) {
-  const st = w.a.status, blink = ((t * 10 + w.ph * 7) % 37) < 1.3 ? 1 : 0, emo = emotion(w, t);
+  const st = w.a.status, blink = ((t * 10 + w.ph * 7) % 37) < 1.3 ? 1 : 0, emo = emotion(w);
   const yawn = emo === 'moe' && ((t * 0.35 + w.ph) % 4) < 0.6 ? 1 : 0;
   if (st === 'working') return { blink, hands: emo === 'moe' ? 0 : 1 + (Math.floor(t * (emo === 'zone' ? 11 : 5) + w.ph) % 2), mood: 'n', wave: 0, emo, yawn };
   if (st === 'thinking') return { blink, hands: 0, mood: emo === 'moe' ? 'n' : 'think', wave: 0, emo, yawn };
   if (st === 'waiting') return { blink, hands: 0, mood: 'wave', wave: Math.floor(t * 5) % 2, emo };
   return { blink: 0, hands: 0, mood: emo === 'sip' ? 'n' : 'happy', wave: 0, emo };
 }
+const deskArt = atelier(ctx);
 function drawWorker(w, t) {
-  const x = Math.round(w.pos.x), y = Math.round(w.pos.y);
+  const {x,y} = w.pos;
   const a = w.a, pose = poseFor(w, reduceMotion.matches ? 0 : t);
-  ctx.drawImage(devFrame(a.name, pose), x - UW / 2, y - UH);
+  drawAvatar(w, { ...pose, seated:true }, 0, -1.5);
   const light = a.apiError ? '#ff756b' : LAMP[a.status];
-  px(x + 13, y - 10, 5, 5, '#141827');
-  px(x + 14, y - 9, 3, 3, light);
+  deskArt.oval(x+15.5,y-7.5,2.1,2.1,light,'#292135',.75);
+  deskArt.oval(x+15,y-8,.65,.55,'#ffffffaa',null);
 }
 
 function drawCourier(c) {
@@ -1489,45 +1495,18 @@ function drawDarts(t) {
   px(x, y, 3, 1, '#1d1730'); px(x + 3, y, 1, 1, '#e0564a');
 }
 // Onderkant van een staand poppetje: broek, korte broek of rok, sokken en schoenen komen uit het personage.
-function outfit(seed) {
-  const t = traits(seed), c = t.c;
-  const kind = c.lower === 'skirt' ? 2 : c.lower === 'shorts' ? 1 : 0;
-  return { kind, pants: c.pants, shoe: c.shoe, sock: '#f1ede4', skin: c.skin, skirt: t.cloth2 };
-}
-function drawLower(w, x, y, shuffle) {
-  const o = outfit(w.a.name), top = y + OY + 25, lx = x + OX + 3, rx = x + OX + 8, L = 4;
-  if (o.kind === 2) { px(x + OX, top - 1, 14, 4, o.skirt); px(x + OX, top + 2, 14, 1, tone(o.skirt, -1)); }   // rok
-  for (let dy = 0; dy < L; dy++) {
-    if (o.kind === 2 && dy < 3) continue;
-    const col = o.kind === 1 && dy >= 2 ? o.skin : o.pants;                                              // korte broek: blote benen
-    px(lx, top + dy, 3, 1, col); px(rx, top + dy, 3, 1, col);
-    px(lx, top + dy, 1, 1, tone(col, 1)); px(rx + 2, top + dy, 1, 1, tone(col, -1));
-  }
-  if (o.kind === 0) { px(lx, top + L - 1, 3, 1, o.sock); px(rx, top + L - 1, 3, 1, o.sock); }               // sokken
-  px(lx - 1 + (shuffle > 0 ? 1 : 0), top + L, 4, 2, o.shoe); px(rx + (shuffle < 0 ? -1 : 0), top + L, 4, 2, o.shoe);   // schoenen
-  px(lx - 1 + (shuffle > 0 ? 1 : 0), top + L + 1, 4, 1, tone(o.shoe, -2)); px(rx + (shuffle < 0 ? -1 : 0), top + L + 1, 4, 1, tone(o.shoe, -2));
-}
-
-// Wie koffie drinkt, staat met een beker in de hand bij de bar. Wie speelt, voetbalt of gooit pijltjes.
 function drawLounger(w, t) {
-  const x = Math.round(w.pos.x - UW / 2), y = Math.round(w.pos.y - UH) - 3;
-  px(x + 10, y + UH + 1, UW - 20, 2, 'rgba(29,23,48,.25)');
-  const sip = Math.floor(t * 0.4 + w.ph) % 4 === 0;
-  drawLower(w, x, y, 0);
-  if (w.act === 'voetbal') {                                    // handen aan de stangen, fanatiek heen en weer
-    const k = reduceMotion.matches ? 0 : Math.round(Math.sin(t * 9 + w.side * 2) * 1);
-    ctx.drawImage(devFrame(w.a.name, { blink: 0, hands: 1 + (Math.floor(t * 6 + w.side) % 2), mood: 'n', wave: 0 }), x + k, y - 3);
-    return;
+  const phase = reduceMotion.matches ? 0 : t;
+  if (w.act === 'voetbal') {
+    const k = Math.sin(phase * 9 + w.side * Math.PI);
+    drawAvatar(w,{hands:k > 0 ? 1 : 2}, k);
+  } else if (w.act === 'darts') {
+    const throwing = !reduceMotion.matches && Math.floor(t/2.4)%2 === w.side && t%2.4 < .27;
+    drawAvatar(w,{mood:throwing ? 'wave' : 'happy'});
+  } else {
+    const sip = !reduceMotion.matches && Math.floor(phase * .4 + w.ph)%4 === 0;
+    drawAvatar(w,{mood:'happy',cup:sip ? 2 : 1});
   }
-  if (w.act === 'darts') {                                      // even de arm omhoog als het jouw beurt is
-    const turn = Math.floor(t / 2.4) % 2 === w.side, p = (t % 2.4) / 0.45, throwing = turn && p < 0.6 && !reduceMotion.matches;
-    ctx.drawImage(devFrame(w.a.name, { blink: 0, hands: 0, mood: throwing ? 'wave' : 'happy', wave: 0 }), x, y - 3);
-    return;
-  }
-  ctx.drawImage(devFrame(w.a.name, { blink: 0, hands: 0, mood: 'happy', wave: 0 }), x, y - 3);
-  const mx = x + OX + 13, my = y + (sip ? 17 : 21);                                                        // beker
-  px(mx, my, 4, 4, '#1d1730'); px(mx + 1, my + 1, 2, 2, '#f1ede4'); px(mx + 4, my + 1, 1, 2, '#1d1730');
-  if (!reduceMotion.matches) { const p = (t * 0.8 + w.ph) % 1; px(mx + 1 + Math.round(Math.sin(p * 6)), Math.round(my - 1 - p * 5), 1, 1, `rgba(255,255,255,${(0.8 * (1 - p)).toFixed(2)})`); }
 }
 function walk(w, t, dt) {
   if (!w.route && !w.dying && w.at && w.seat && w.at !== w.seat && canWalk()) {
@@ -1561,16 +1540,9 @@ function arrived(w) {
 }
 
 function drawWalker(w, t) {
-  const f = reduceMotion.matches ? 0 : Math.floor(t * 6 + w.ph) % 2, hop = f ? 4 : 0;
-  const dir = w.dir || 1, ang = (f ? -0.13 : 0.1) * dir;
-  const fx = Math.round(w.pos.x), fy = Math.round(w.pos.y) - 2;
-  px(fx - 7 + (hop ? 1 : 0), fy, 14 - (hop ? 2 : 0), 2, 'rgba(29,23,48,.28)');            // schaduw blijft op de vloer
-  const x = fx - UW / 2, y = Math.round(w.pos.y - UH) - 3;
-  ctx.save();
-  ctx.translate(fx, fy - hop); ctx.rotate(ang); ctx.translate(-fx, -fy);
-  drawLower(w, x, y, 0);
-  ctx.drawImage(devFrame(w.a.name, { blink: 0, hands: 0, mood: w.route === 'out' || w.lounge ? 'happy' : 'n', wave: 0 }), x, y - 3);
-  ctx.restore();
+  const cycle = reduceMotion.matches ? 0 : Math.sin(t * 15 + w.ph);
+  const step = Math.abs(cycle) < .35 ? 0 : Math.sign(cycle);
+  drawAvatar(w,{mood:w.route === 'out' || w.lounge ? 'happy' : 'n',step}, .55 * cycle, -Math.abs(cycle));
 }
 
 let last = performance.now() / 1000;
@@ -1738,13 +1710,12 @@ function renderOverview() {
     const title = a.projectName || a.deskLabel || 'Project';
     const detail = ['Denkt na', 'Wacht op jou', 'Klaar, wacht op een nieuwe opdracht'].includes(a.short) ? a.goal : a.short;
     const task = a.apiError ? 'Gestopt door een fout' : detail || a.short || a.goal || a.thought || labels[group];
-    const key = JSON.stringify([title,a.name,group,task,platform,a.changed,a.sub,a.parentName]);
+    const emo = emotion(workers.get(a.id) || {a});
+    const key = JSON.stringify([title,a.name,group,task,platform,a.changed,a.sub,a.parentName,emo]);
     if (key !== card.dataset.key) {
       card.dataset.key = key;
       card.className = 'surface agent ' + groups[group];
-      const pic = el('canvas');
-      pic.width = UW; pic.height = UH;
-      pic.getContext('2d').drawImage(devFrame(a.name,{blink:0,hands:0,wave:0,mood:group===2?'wave':group===3?'happy':'n'}),0,0);
+      const pic = portrait(a.name, { emo, mood: emo === 'wacht' ? 'wave' : emo === 'denkt' ? 'think' : 'n' });
       const info = el('div','info'), head = el('div','headline'), status = el('span','state');
       status.append(el('i','dot'), labels[group]);
       head.append(el('strong','cut',title),status);
@@ -2234,7 +2205,7 @@ function openHelp() {
     ['🟠', 'Claude, Hermes of ChatGPT', 'Aan de hoek van het bureau staat een klein merkje: <b>C</b> oranje voor Claude, <b>H</b> blauw voor Hermes en <b>G</b> groen voor ChatGPT (Codex). Zo zie je in één oogopslag wie van welke kant komt, ook als ze aan hetzelfde project werken. In het kaartje en het Team-overzicht staat het er ook bij, met het model.'],
     ['🖥️', 'Het serverhok', 'Rechts staan drie racks, één per platform, met de quotumstand erop: <b>Claude</b>, <b>ChatGPT</b> en <b>OpenRouter</b>. Het grote percentage is je weekquotum (bij OpenRouter: hoeveel van je tegoed op is), met een ledbalk eronder. Klik op het serverhok voor de details over vensters, resettijd, kosten en tegoed.'],
 
-    ['🎭', 'Tekenfilmfiguren', 'Elke developer is één van de <b>tachtig</b> bekende tekenfilmfiguren, van SpongeBob, Pikachu en Homer Simpson tot Bender, Garfield, Boes en de Powerpuff Girls. Je naam en je uiterlijk horen bij elkaar. Alle tachtig staan op <code>/#sprites</code>.'],
+    ['🎭', 'Tekenfilmfiguren', 'Elke developer is één van de <b>tachtig</b> bekende tekenfilmfiguren, van SpongeBob, Pikachu en Homer Simpson tot Bender, Garfield, Boes en de Powerpuff Girls. Je naam en je uiterlijk horen bij elkaar. Bekijk alle tachtig figuren in de <a class="link" href="/#sprites" target="_blank" rel="noopener">avatargalerij</a>.'],
 
     [lampHtml('#f7c948') + lampHtml('#5aa2ff'), 'Het lampje op het bureau', `${lampHtml('#f7c948')} werkt · ${lampHtml('#5aa2ff')} denkt na · ${lampHtml('#ff5a43')} wacht op jou · ${lampHtml('#3fd18b')} klaar.`],
     ['😤', 'Tien gezichtjes', 'Je ziet aan het gezicht hoe het gaat: <b>in de zone</b> (smalle ogen, typt snel), <b>nadenken</b> (kijkt schuin omhoog), <b>lezen</b> (kijkt omlaag), <b>wacht op jou</b> (wenkbrauwen op, mondje open), <b>blij</b> (klaar), <b>trots</b> (net klaar, rode wangen), <b>gefrustreerd</b> (een stap mislukte), <b>gestrest</b> (geheugen bijna vol, zweetdruppel), <b>slaperig</b> (al minuten stil, gaapt) en <b>verdrietig</b> (gestopt door een fout).'],
@@ -2321,21 +2292,14 @@ function panelExtras(a, stream) {
 if (location.hash === '#sprites') {
   document.body.classList.add('gallery');               // galerij met alle tachtig figuren, van top tot teen
   for (const id of ['#bar', '#quota', '#openrouter', '#gpt']) $(id).style.display = 'none';
-  const cellW = UW + 10;
-  let Z = 4, cols = Math.max(1, Math.floor((innerWidth - 12) / (cellW * Z))), rows = Math.ceil(SP.length / cols), cellH = (UH + 6) * Z + 22;
-  while (Z > 1 && 16 + rows * cellH > innerHeight) { Z--; cols = Math.max(1, Math.floor((innerWidth - 12) / (cellW * Z))); rows = Math.ceil(SP.length / cols); cellH = (UH + 6) * Z + 22; }
-  cv.width = innerWidth; cv.height = Math.max(innerHeight, 16 + rows * cellH); cv.style.width = cv.width + 'px'; cv.style.height = cv.height + 'px';
-  ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#c79a68'; ctx.fillRect(0, 0, cv.width, cv.height);
-  const arm = { denkt: 'think', wacht: 'wave', blij: 'happy', trots: 'happy' };
-  const moods = EMOTIES.map((emo) => ({ blink: 0, hands: emo === 'zone' ? 1 : 0, mood: arm[emo] || 'n', wave: 0, emo, yawn: emo === 'moe' ? 1 : 0 }));
-  SP.forEach((c, i) => {
-    const x = (i % cols) * cellW * Z + 10, y = Math.floor(i / cols) * cellH + 10;
-    ctx.save(); ctx.translate(x, y); ctx.scale(Z, Z);
-    drawLower({ a: { name: c.name } }, 0, 0, 0);
-    ctx.drawImage(devFrame(c.name, moods[i % moods.length]), 0, 0);
-    ctx.restore();
-    ctx.fillStyle = '#2b2238'; ctx.font = `600 ${Math.max(11, Math.round(Z * 3.4))}px system-ui, sans-serif`; ctx.textAlign = 'center';
-    ctx.fillText(c.name, x + UW * Z / 2, y + (UH + 3) * Z + 4);
+  const gallery = el('section','gallery-list');
+  document.body.append(gallery);
+  SP.forEach((c,i) => {
+    const emo = EMOTIES[i % EMOTIES.length];
+    const pose = { emo, hands:emo === 'zone' ? 1 : 0, mood:({denkt:'think',wacht:'wave'})[emo] || 'n' };
+    const figure = el('figure'), pic = devFrame(c.name, pose);
+    figure.append(pic,el('figcaption','',c.name));
+    gallery.append(figure);
   });
 } else {
   // Sommige proxies houden een deel van de berichtenstroom vast. Haal in dat
