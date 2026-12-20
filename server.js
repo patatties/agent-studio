@@ -1408,6 +1408,11 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(snapshot());
     return;
   }
+  if (url === '/kantoor.png') {
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=3600' });
+    fs.createReadStream(path.join(__dirname, 'kantoor.png')).pipe(res);
+    return;
+  }
   if (url === '/' || url === '/index.html') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     fs.createReadStream(path.join(__dirname, 'index.html')).pipe(res);

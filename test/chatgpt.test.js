@@ -43,3 +43,13 @@ test('collect: nieuwste sessiebestand onder sessions/jaar/maand/dag wint', () =>
   assert.strictEqual(q.five, null);
   assert.strictEqual(collect(fs.mkdtempSync(path.join(os.tmpdir(), 'leeg-'))), null);
 });
+
+test('het inladen van de quotumhelper zet geen afsluitklok op de server', () => {
+  const { execFileSync } = require('node:child_process');
+  const helper = require.resolve('../chatgpt-quota.js');
+  const script = `
+    global.setTimeout = () => { throw Error('Onverwachte timer bij inladen'); };
+    require(process.argv[1]);
+  `;
+  execFileSync(process.execPath, ['-e', script, helper]);
+});
