@@ -46,6 +46,9 @@ Hier is het vaakst iets misgegaan. Kortom:
   Dat script leest de login van Claude Code en vraagt `api.anthropic.com/api/oauth/usage` op, hetzelfde als `/usage`.
   Die API is niet officieel gedocumenteerd. De token gaat alleen naar Anthropic, het dashboard krijgt alleen percentages en resettijden.
 - `quota.js` vernieuwt een verlopen login niet. Vernieuwt Claude Code hem niet, dan blijft het laatste cijfer op het bord staan.
+- Het **ChatGPT-quotum** (Codex) heeft geen API: `chatgpt-quota.js` leest de laatste `rate_limits`-regel uit het nieuwste
+  sessiebestand van Codex (`~/.codex/sessions/…`), `hook.js` start het hooguit eens per 2 minuten, en de server bewaart het
+  in `chatgpt.json` en toont het in `#gpt` onder OpenRouter. Alleen percentages en resettijden gaan naar de server.
 - Het 5-uursvenster kan leeg terugkomen. Het bord toont dan alleen de week.
 - De statusregel (`statusline.js`) wordt door de plugin bij een sessiestart vanzelf aangezet (met een backup van `settings.json`).
   Een bestaande statusregel draait mee via `next` in de config.
