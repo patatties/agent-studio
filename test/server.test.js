@@ -68,6 +68,13 @@ test('/health, /stats en de kantoorillustratie antwoorden', async () => {
     assert.strictEqual(image.headers.get('content-type'), 'image/png');
     const png = Buffer.from(await image.arrayBuffer());
     assert.deepStrictEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1672, 941]);
+    const state = await fetch(base + '/state');
+    assert.strictEqual(state.headers.get('cache-control'), 'no-store');
+    assert.ok(Array.isArray((await state.json()).agents));
+    const stream = await fetch(base + '/events');
+    assert.strictEqual(stream.headers.get('x-accel-buffering'), 'no');
+    assert.match(stream.headers.get('cache-control'), /no-transform/);
+    await stream.body.cancel();
     const health = await (await fetch(base + '/health')).json();
     assert.strictEqual(health.ok, true);
     assert.ok(health.version);

@@ -6,6 +6,8 @@ Agent Studio laat live zien waar je agents in Claude Code, Codex en Hermes aan w
 
 ## Kantoor en Overzicht
 
+Bij het openen haalt het dashboard direct de actuele stand op. Als de liveverbinding stilvalt, vraagt het dashboard de stand regelmatig opnieuw op zolang het tabblad zichtbaar is.
+
 **Kantoor** opent standaard. Elke verdieping heeft acht bureaus. Bij meer agents wissel je onderaan van verdieping. Klik op een agent om zijn opdracht en laatste stappen te bekijken. Beweeg over een projectnaam voor de cijfers van vandaag of klik om het project te hernoemen. Projecten met dezelfde naam vormen één team.
 
 - Het lampje is geel tijdens het werk, blauw tijdens het nadenken, rood als iemand op je wacht en groen als het werk klaar is. Bij een fout blijft het lampje rood. Met `W` ga je naar de volgende agent die wacht.
