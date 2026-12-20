@@ -893,32 +893,49 @@ function devFrame(seed, pose) {
 }
 
 const deskCache = new Map();
+// Het bureau is een stuk breder dan het poppetje: 45 x 46, met het blad op dezelfde hoogte als eerst.
+// Zo passen er een monitor, toetsenbord, lamp, mok en het merkje op, als in een echt kantoortje.
+const DW = 45, DH = 46, DDX = 5, DDY = 2;
 function deskFrame(id, mode) {                   // mode: 'on' | 'dim' | 'empty'
   const key = id + '|' + mode;
   let cvs = deskCache.get(key);
   if (cvs) return cvs;
-  const t = traits(id), P = new Pix(UW, UH), w = t.wood;
-  const R = (hx, hy, ww, hh, col) => P.rect(hx + OX, hy + OY, ww, hh, col);
-  R(-7, 19, 28, 1, tone(w, 1)); R(-7, 20, 28, 2, w);
-  R(-7, 22, 28, 4, tone(w, -1)); R(-7, 26, 28, 1, tone(w, -2));
-  R(-7, 27, 2, 3, tone(w, -2)); R(19, 27, 2, 3, tone(w, -2));
-  const lap = '#3d4260';
-  if (mode === 'empty') { R(2, 19, 10, 1, tone(lap, 2)); R(2, 20, 10, 1, lap); }
-  else {
-    R(2, 14, 10, 6, lap); R(2, 14, 10, 1, tone(lap, 2)); R(11, 15, 1, 5, tone(lap, -1));
-    R(6, 16, 2, 2, mode === 'on' ? '#9ff3ff' : '#6b7196');
-    R(1, 20, 12, 1, '#6b7196');
+  const t = traits(id), P = new Pix(DW, DH), acc = t.cloth2;
+  const w = ['#c08a52', '#b5763f', '#c98f55', '#ad7440', '#bd8450'][hash(id + 'bureau') % 5];   // warm hout, zoals de bureaus op het voorbeeld
+  const D = (hx, hy, ww, hh, col) => P.rect(hx + DDX, hy + DDY, ww, hh, col);
+  const wl = tone(w, 2), wd = tone(w, -3), wf = tone(w, -1), bez = '#1b1730';
+  // bureaublad
+  D(-4, 25, 44, 1, wl); D(-4, 26, 44, 2, w); D(-4, 28, 44, 1, wd);
+  // ladenblokken links en rechts, met pootjes
+  for (const x0 of [-4, 30]) {
+    D(x0, 29, 10, 13, wf); D(x0, 29, 10, 1, wd);
+    for (const [y0, hh] of [[30, 4], [35, 5]]) {
+      D(x0 + 1, y0, 8, hh, w); D(x0 + 1, y0, 8, 1, tone(w, 1)); D(x0 + 1, y0 + hh - 1, 8, 1, wd);
+      D(x0 + 3, y0 + Math.floor(hh / 2), 4, 1, wl);
+    }
+    D(x0, 42, 2, 2, wd); D(x0 + 8, 42, 2, 2, wd);
   }
-  const acc = t.cloth2;
-  const mug = () => { R(-6, 16, 3, 3, '#f1ede4'); R(-6, 17, 3, 1, acc); R(-3, 17, 1, 1, '#f1ede4'); };
-  const plant = () => { R(15, 17, 3, 2, '#c2623f'); for (const [x, y] of [[16, 13], [15, 14], [16, 14], [17, 14], [14, 15], [15, 15], [16, 15], [17, 15], [18, 15], [15, 16], [16, 16], [17, 16]]) R(x, y, 1, 1, (x + y) % 3 ? '#4fa35a' : '#7fd07a'); };
+  // monitor met code op het scherm
+  const scr = mode === 'on' ? '#222b4d' : mode === 'dim' ? '#1c2240' : '#141a30';
+  D(10, 17, 14, 9, bez); D(10, 17, 14, 1, tone(bez, 2));
+  D(11, 18, 12, 7, scr);
   if (mode !== 'empty') {
-    if (t.item === 1 || t.item === 5) mug();
-    if (t.item === 2 || t.item === 5) plant();
-    if (t.item === 3) { R(14, 17, 3, 2, '#f7cf3d'); R(16, 15, 2, 2, '#f7cf3d'); R(18, 16, 1, 1, '#f08a3c'); R(17, 15, 1, 1, '#2b2238'); }
-    if (t.item === 4) { R(-6, 15, 2, 4, '#48c0d8'); R(-6, 15, 2, 1, '#c8d0e0'); R(8, 23, 3, 3, '#f7e26b'); R(12, 23, 2, 2, '#ff9bc0'); }
-    if (t.item === 6) { R(14, 17, 5, 1, '#e0564a'); R(14, 18, 5, 1, '#4a8fe0'); R(15, 16, 4, 1, '#f2c744'); }
+    const on = mode === 'on';
+    D(12, 19, 6, 1, on ? '#9ff3ff' : '#43507f'); D(12, 20, 9, 1, on ? '#f7c948' : '#43507f');
+    D(13, 21, 5, 1, on ? '#7fd07a' : '#3a4674'); D(12, 22, 8, 1, on ? '#ea6fa3' : '#3a4674');
+    D(13, 23, 4, 1, on ? '#5aa2ff' : '#343f68');
+    if (on && Math.floor(performance.now() / 300) % 2) D(12 + (Math.floor(performance.now() / 900) % 7), 22, 1, 1, '#fffdf3');
   }
+  D(15, 26, 4, 1, bez); D(14, 27, 6, 1, bez);
+  // toetsenbord en muis
+  D(9, 27, 14, 1, '#c8cad8'); D(10, 28, 12, 1, '#6b6f88'); D(25, 27, 2, 2, '#c8cad8');
+  // vaste mok rechts, met de eigen kleur van het personage
+  D(35, 22, 4, 4, '#f1ede4'); D(35, 22, 4, 1, '#ffffff'); D(36, 23, 2, 2, acc); D(39, 23, 1, 2, '#f1ede4');
+  // een enkel prulletje van het personage, rechts op het blad
+  if (t.item === 2) { D(35, 17, 4, 4, '#c2623f'); for (const [px2, py2, c] of [[36, 14, '#4fa35a'], [35, 15, '#58b368'], [36, 15, '#7fd07a'], [37, 15, '#58b368'], [34, 16, '#4fa35a'], [38, 16, '#4fa35a'], [36, 16, '#58b368']]) D(px2, py2, 1, 1, c); D(35, 21, 4, 1, '#c2623f'); }
+  if (t.item === 3) { D(34, 19, 3, 2, '#f7cf3d'); D(36, 17, 2, 2, '#f7cf3d'); D(38, 18, 1, 1, '#f08a3c'); D(37, 17, 1, 1, '#2b2238'); }
+  if (t.item === 4) { D(35, 18, 3, 4, '#48c0d8'); D(35, 18, 3, 1, '#c8d0e0'); }
+  if (t.item === 6) { D(34, 20, 5, 1, '#e0564a'); D(34, 21, 5, 1, '#4a8fe0'); D(35, 19, 4, 1, '#f2c744'); }
   P.outline();
   cvs = P.canvas();
   deskCache.set(key, cvs);
@@ -943,10 +960,11 @@ function floorPattern(theme) {
   const g = c.getContext('2d');
   g.fillStyle = theme.a; g.fillRect(0, 0, 16, 16);
   if (theme.type === 'wood') {
-    for (let r = 0; r < 4; r++) {
-      g.fillStyle = r % 2 ? theme.b : theme.a; g.fillRect(0, r * 4, 16, 4);
-      g.fillStyle = theme.c; g.fillRect(0, r * 4 + 3, 16, 1); g.fillRect(r % 2 ? 5 : 13, r * 4, 1, 3);
-      g.fillStyle = tone(theme.a, 1); g.fillRect(r % 2 ? 8 : 2, r * 4 + 1, 3, 1);
+    for (let r = 0; r < 2; r++) {
+      g.fillStyle = r % 2 ? theme.b : theme.a; g.fillRect(0, r * 8, 16, 8);
+      g.fillStyle = theme.c; g.fillRect(0, r * 8 + 7, 16, 1); g.fillRect(r % 2 ? 5 : 11, r * 8, 1, 7);
+      g.fillStyle = tone(theme.a, 1); g.fillRect(r % 2 ? 9 : 2, r * 8 + 2, 5, 1); g.fillRect(r % 2 ? 1 : 8, r * 8 + 5, 2, 1);
+      g.fillStyle = tone(theme.b, -1); g.fillRect(r % 2 ? 12 : 3, r * 8 + 4, 3, 1);
     }
   } else if (theme.type === 'check') {
     for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
@@ -1002,7 +1020,7 @@ function drawDecor(kind, x, y, lit, seed) {
 // Een project is een werkhoek in het ene grote kantoor: een groepje bureaus met lage kantoormuren eromheen.
 // De muren volgen dezelfde rechthoek als de groep, dus komt er iemand bij of gaat er iemand weg, dan schuiven de
 // wanden vanzelf mee. Standaard kantoorspul: lichte panelen, met per team een gekleurde band.
-const WALL = { edge: '#2b2640', hi: '#f2f5fb', face: '#c9d3e6', shade: '#94a1be' };
+const WALL = { edge: '#1a1626', hi: '#a8c4e8', face: '#5d7fb5', shade: '#3f5f92', base: '#2a3f66' };
 function wallH(x, y, w, accent) {
   px(x, y, w, 1, WALL.edge);
   px(x, y + 1, w, 1, WALL.hi);
@@ -1011,13 +1029,12 @@ function wallH(x, y, w, accent) {
   px(x, y + 4, w, 1, 'rgba(20,16,44,.14)');                      // schaduw op de vloer
 }
 function wallV(x, y, h, accent) {
-  px(x, y, 1, h, WALL.edge);
-  px(x + 1, y, 1, h, WALL.hi);
+  px(x, y, 5, h, WALL.edge);
+  px(x + 1, y, 1, h, WALL.hi);                                  // lichtrand links
   px(x + 2, y, 1, h, accent);
   px(x + 3, y, 1, h, WALL.shade);
   px(x + 4, y, 1, h, 'rgba(20,16,44,.14)');
-  px(x, y, 5, 1, WALL.edge);
-  px(x, y + h - 1, 5, 1, WALL.edge);
+  px(x + 1, y, 3, 1, WALL.hi); px(x + 1, y + h - 1, 3, 1, WALL.base);
 }
 function drawCubicle(r, t) {
   if (!r.active) return;
@@ -1039,12 +1056,13 @@ function dimRoom(r) {
 // ───────────────────────── toestand ─────────────────────────
 let S = 3, W = 0, H = 0, TOP = 13;
 // Het kantoor: muur bovenin met de deur, een gang eronder. Poppetjes lopen in canvas-pixels per seconde.
-const OFFICE_WALL = 24, HALL = 16, WALK = 46, SHRINK_MS = 45000, LINGER_MS = 1500;
+const OFFICE_WALL = 24, BOTTOM_WALL = 15, WALK = 46, SHRINK_MS = 45000, LINGER_MS = 1500;
 // Niets te doen: na 30 seconden naar de koffiehoek, na 15 minuten naar huis.
 const LOUNGE_MS = 30 * 1000, AWAY_MS = 15 * 60 * 1000, LOUNGE_W = 80;
-let lounge = null, loungePlate = null;
+let lounge = null, meeting = null, loungePlate = null;
 const LOUNGE_THEME = { type: 'check', a: '#d6c3a5', b: '#c9b392', c: '#b39c7c', wall: '#e9d8b4', trim: '#8d6a4f' };
-const OFFICE_THEME = { type: 'wood', a: '#b48a62', b: '#a87e57', c: '#8d6747', wall: '#e6dcc6', trim: '#7d5f48' };
+const OFFICE_THEME = { type: 'wood', a: '#c98a4e', b: '#bd7f45', c: '#a06a37', wall: '#f1e6cf', trim: '#8a6b4e' };
+const MEET_THEME = { type: 'carpet', a: '#7f86c8', b: '#8b92d2', c: '#666cae', wall: '#e9d8b4', trim: '#8d6a4f' };
 let office = null, door = null, doorOpen = 0, syncs = 0;
 let state = { agents: [], projects: [], tasks: [] };
 const rooms = new Map(), workers = new Map();
@@ -1355,12 +1373,17 @@ function layout(t) {
   const qw = Math.ceil(QUOTA_W / S);
   // Het hele scherm is één kantoor: bovenin de muur met ramen en de deur, daaronder een gang, dan de afdelingen.
   office = { x: 2, y: TOP + 2, w: W - 4, h: H - TOP - 4 };
-  door = { x: Math.round(office.x + (office.w - qw) / 2), y: office.y + 2 + OFFICE_WALL, hall: office.y + 2 + OFFICE_WALL + 8 };
-  const top = office.y + 2 + OFFICE_WALL + HALL;
-  // Links de koffiehoek (als het scherm breed genoeg is); de afdelingen krijgen de rest.
+  const top = office.y + 2 + OFFICE_WALL, bottom = office.y + office.h - 2 - BOTTOM_WALL;
+  // Links een kolom: de koffiehoek boven, de vergaderkamer eronder (als het scherm breed genoeg is).
   const lw = office.w > 360 ? LOUNGE_W : 0;
-  lounge = lw ? { x: office.x + 6, y: top, w: lw, h: Math.min(office.y + office.h - 6 - top, 175) } : null;
-  const main = { x: office.x + 6 + (lw ? lw + 6 : 0), y: top, w: office.w - 12 - qw - (lw ? lw + 6 : 0), h: office.y + office.h - 6 - top };
+  const leftX = office.x + 6, leftH = bottom - 4 - top;
+  lounge = lw ? { x: leftX, y: top, w: lw, h: Math.min(leftH, 150) } : null;
+  const restH = leftH - (lounge ? lounge.h + 8 : 0);
+  meeting = lw && restH > 50 ? { x: leftX, y: top + lounge.h + 8, w: lw, h: Math.min(restH, 118) } : null;
+  if (lounge && !meeting) lounge.h = Math.min(leftH, 175);          // past de vergaderkamer er niet, dan is de koffiehoek iets ruimer
+  // De deur zit onderin, midden op de werkvloer (net als de glazen entree op het voorbeeld).
+  const main = { x: leftX + (lw ? lw + 10 : 0), y: top, w: office.w - 12 - qw - (lw ? lw + 10 : 0), h: bottom - 4 - top };
+  door = { x: Math.round(main.x + main.w / 2), y: bottom - 4 };
   loungeSlots();
   if (active.length) {
     let total = 0, N = 0;
@@ -1484,8 +1507,9 @@ function drawWorker(w, t) {
   let bob = st === 'working' ? 0 : Math.floor(t * 1.3 + w.ph) % 2;
   if (now - w.hop < 0.22) bob = -2;
   if (st === 'idle' || st === 'gone') bob = Math.floor(t * 4 + w.ph) % 4 === 0 ? -1 : 0;
+  drawChair(x, y);
   ctx.drawImage(devFrame(w.a.name, poseFor(w, t)), x, y + bob);
-  ctx.drawImage(deskFrame(w.a.name, st === 'working' && Math.floor(t * 3 + w.ph) % 5 ? 'on' : lit ? 'on' : 'dim'), x, y);
+  ctx.drawImage(deskFrame(w.a.name, st === 'working' && Math.floor(t * 3 + w.ph) % 5 ? 'on' : lit ? 'on' : 'dim'), x - DDX, y - DDY);
   drawDeskExtras(w, t, x, y);
   drawEngineMark(x, y, w.a.engine);
   ctx.restore();
@@ -1517,32 +1541,63 @@ function drawCourier(c) {
 }
 
 // ───────────────────────── het kantoor en de lopers ─────────────────────────
+// Een lange raamstrook langs de bovenmuur: uitzicht op de stad, met plantjes op de vensterbank.
+function drawWindowBand(x0, y0, x1, hgt) {
+  const sky = skyNow(), kind = sky ? sky.kind : 'nacht';
+  const top = sky ? sky.top : '#1c2350', low = sky ? sky.low : '#2a2f5a';
+  px(x0 - 2, y0 - 2, x1 - x0 + 4, hgt + 4, '#3a3352');
+  px(x0 - 2, y0 - 2, x1 - x0 + 4, 1, '#5a5478');
+  px(x0, y0, x1 - x0, hgt, top);
+  const hz = y0 + hgt - 3;
+  px(x0, hz, x1 - x0, 3, low);
+  for (let i = x0 + 2; i < x1 - 8; i += 9) {
+    const hh = 3 + (hash(i * 13 + 7) % 5);
+    px(i, hz - hh, 7, hh, kind === 'dag' ? '#9ec0e0' : '#2a2f55');
+    if (kind !== 'dag') for (let k = 0; k < 3; k++) if (hash(i * 7 + k) % 3) px(i + 1 + (k % 3) * 2, hz - hh + 1 + (k * 3) % (hh - 1), 1, 1, '#ffe9a8');
+  }
+  if (kind === 'dag') { px(x0 + 14, y0 + 2, 4, 4, '#fff3b0'); px(x0 + 15, y0 + 1, 2, 6, '#fff3b0'); px(x0 + 13, y0 + 3, 6, 2, '#fff3b0'); }
+  else if (kind === 'avond') { px(x0 + 14, y0 + 3, 4, 3, '#ffd36b'); px(x0 + 15, y0 + 2, 2, 5, '#ffd36b'); }
+  else { px(x0 + 16, y0 + 2, 4, 4, '#f4f1d0'); px(x0 + 17, y0 + 1, 2, 6, '#f4f1d0'); px(x0 + 15, y0 + 3, 6, 2, '#f4f1d0'); }
+  if (kind !== 'nacht') for (let i = x0 + 30 + (hash(x0) % 20); i < x1 - 20; i += 46) { px(i, y0 + 3, 8, 2, '#ffffff'); px(i + 2, y0 + 2, 4, 1, '#ffffff'); px(i + 6, y0 + 4, 6, 1, '#e8f4ff'); }
+  for (let mx = x0 + 26; mx < x1 - 4; mx += 26) px(mx, y0, 2, hgt, '#3a3352');
+  px(x0 - 3, y0 + hgt + 2, x1 - x0 + 6, 2, '#c9b79a'); px(x0 - 3, y0 + hgt + 3, x1 - x0 + 6, 1, 'rgba(29,23,48,.25)');
+  for (let i = x0 + 6; i < x1 - 16; i += 58) {
+    px(i, y0 + hgt - 1, 5, 3, '#c2623f'); px(i + 1, y0 + hgt - 2, 3, 1, '#e07b52');
+    for (let j = 0; j < 5; j++) px(i + 1 + (j * 3 + hash(i + j)) % 4, y0 + hgt - 3 - (j % 3), 1, 1 + (j % 2), j % 2 ? '#58b368' : '#4fa35a');
+  }
+}
 function drawOffice(t) {
   const o = office; if (!o || o.w < 40 || o.h < 40) return;
   const x = Math.round(o.x), y = Math.round(o.y), w = Math.round(o.w), h = Math.round(o.h), th = OFFICE_THEME;
+  const top = y + 2 + OFFICE_WALL, bottom = y + h - 2 - BOTTOM_WALL;
   px(x, y, w, h, '#0e0b1a');
-  ctx.save(); ctx.translate(x + 2, y + 2 + OFFICE_WALL);
-  ctx.fillStyle = floorPattern(th); ctx.fillRect(0, 0, w - 4, h - 4 - OFFICE_WALL); ctx.restore();
-  px(x + 2, y + 2 + OFFICE_WALL, w - 4, 3, 'rgba(29,23,48,.25)');
+  // één grote werkvloer van warme houten planken
+  ctx.save(); ctx.translate(x + 2, top); ctx.fillStyle = floorPattern(th); ctx.fillRect(0, 0, w - 4, bottom - top); ctx.restore();
+  px(x + 2, top, w - 4, 3, 'rgba(29,23,48,.22)');
+  px(x + 2, top, 2, bottom - top, 'rgba(29,23,48,.14)');
+  // bovenmuur: licht, met een lange raamstrook, een klok en een plant
   px(x + 2, y + 2, w - 4, OFFICE_WALL, th.wall); px(x + 2, y + 2, w - 4, 1, tone(th.wall, 2));
-  px(x + 2, y + OFFICE_WALL - 1, w - 4, 3, th.trim); px(x + 2, y + OFFICE_WALL - 1, w - 4, 1, tone(th.trim, 2));
-  // ramen langs de muur, met de deur in het midden vrij
-  const qw = Math.ceil(QUOTA_W / S);
-  for (let wx = x + 14; wx + 14 < x + w - qw; wx += 34) if (Math.abs(wx + 7 - door.x) > 26) drawDecor(0, wx, y + 7, true, hash('kantoor') + wx);
-  drawDecor(4, door.x + 15, y + 10, true, 0);
+  px(x + 2, top - 2, w - 4, 2, th.trim); px(x + 2, top - 3, w - 4, 1, tone(th.trim, 2));
+  drawWindowBand(x + 16, y + 5, x + w - 34, OFFICE_WALL - 9);
+  drawDecor(4, x + w - 24, y + 6, true, 0);
+  // onderkant: de muur met de glazen entree
+  px(x + 2, bottom, w - 4, BOTTOM_WALL, th.wall);
+  px(x + 2, bottom, w - 4, 2, th.trim); px(x + 2, bottom + 2, w - 4, 1, 'rgba(29,23,48,.18)');
+  px(x + 2, y + h - 2, w - 4, 2, '#0e0b1a');
   drawDoor(t);
 }
 function drawDoor(t) {
-  const dx = door.x - 8, dy = door.y - 19, open = clamp(1 - (t - doorOpen - 0.8) / 0.4, 0, 1);
-  px(dx - 2, dy - 2, 20, 21, '#5a3e2b'); px(dx - 2, dy - 2, 20, 1, '#8d6a4f');           // kozijn
-  px(dx, dy, 16, 19, '#1d1730');                                                       // de opening
-  px(dx, dy + 13, 16, 6, '#2a2445');
-  const dw = Math.round(16 - 13 * open);                                               // deurblad draait open
-  px(dx, dy, dw, 19, '#a9744a'); px(dx, dy, dw, 1, '#c8935a'); px(dx + dw - 1, dy, 1, 19, '#7a5236');
-  if (dw > 8) { px(dx + 3, dy + 3, dw - 6, 5, '#94653f'); px(dx + 3, dy + 11, dw - 6, 5, '#94653f'); px(dx + dw - 4, dy + 9, 2, 2, '#f7c948'); }
-  px(dx - 1, door.y + 1, 18, 4, '#6b5ca6'); px(dx - 1, door.y + 1, 18, 1, '#8b7cc4');   // deurmat
-  // bordje boven de deur
-  px(dx + 1, dy - 7, 14, 5, '#1d1730'); px(dx + 2, dy - 6, 12, 3, '#3fd18b');
+  const b = office.y + office.h - 2 - BOTTOM_WALL, dx = door.x, open = clamp(1 - (t - doorOpen - 0.8) / 0.4, 0, 1);
+  const x0 = dx - 17, y0 = b - 4, w = 34, h = BOTTOM_WALL + 4;
+  px(x0 - 3, y0 - 3, w + 6, h + 5, '#3a3352'); px(x0 - 3, y0 - 3, w + 6, 1, '#5a5478');        // kozijn
+  px(x0, y0, w, h, '#8fc4f0'); px(x0, y0, w, 1, '#d8effc'); px(x0, y0 + h - 3, w, 3, '#cfe3f5');
+  const sw = Math.round(open * 8);                                                             // de deurbladen schuiven opzij
+  px(x0, y0, 2, h, '#3a3352'); px(x0 + w - 2, y0, 2, h, '#3a3352');
+  px(x0 + 2 + sw, y0, 2, h, '#3a3352'); px(x0 + w - 4 - sw, y0, 2, h, '#3a3352');              // de twee bladen
+  px(x0 + w / 2 - 1, y0, 2, h, '#3a3352');
+  if (!sw) { px(x0 + w / 2 - 5, y0 + h - 7, 2, 3, '#f7c948'); px(x0 + w / 2 + 3, y0 + h - 7, 2, 3, '#f7c948'); }
+  px(dx - 13, b - 9, 26, 5, '#6b5ca6'); px(dx - 13, b - 9, 26, 1, '#8b7cc4');                   // deurmat
+  px(dx - 8, y0 - 9, 16, 5, '#1d1730'); px(dx - 7, y0 - 8, 14, 3, '#3fd18b');                   // groen bordje boven de deur
 }
 // Lopen langs vaste punten: door de deur, de gang in, dan recht naar je bureau (en andersom naar huis).
 // Rechtstreeks lopen, maar netjes om de bureaus van anderen heen: een kortste pad over een raster van de vloer.
@@ -1553,11 +1608,12 @@ function floorGrid(self) {
     for (let cy = Math.max(0, Math.floor(y0 / CELL)); cy <= Math.min(rows - 1, Math.floor(y1 / CELL)); cy++)
       for (let cx = Math.max(0, Math.floor(x0 / CELL)); cx <= Math.min(cols - 1, Math.floor(x1 / CELL)); cx++) g[cy * cols + cx] = 1;
   };
-  // buiten het kantoor en de muur bovenin zijn dicht, behalve de deur
-  const o = office, wallBottom = o.y + 2 + OFFICE_WALL;
-  block(0, 0, W, wallBottom - 1); block(0, 0, o.x + 3, H); block(o.x + o.w - 3, 0, W, H); block(0, o.y + o.h - 3, W, H);
-  for (let cy = 0; cy <= Math.floor(wallBottom / CELL); cy++) for (let cx = Math.floor((door.x - 6) / CELL); cx <= Math.floor((door.x + 6) / CELL); cx++) if (cx >= 0 && cx < cols) g[cy * cols + cx] = 0;
-  if (lounge) block(lounge.x + 3, lounge.y, lounge.x + lounge.w - 3, lounge.y + 26);                 // de koffiebar
+  // buiten het kantoor, de muur bovenin en de muur onderin zijn dicht; de deur onderin is vrij
+  const o = office, oTop = o.y + 2 + OFFICE_WALL, oBottom = o.y + o.h - 2 - BOTTOM_WALL;
+  block(0, 0, W, oTop - 1); block(0, 0, o.x + 3, H); block(o.x + o.w - 3, 0, W, H); block(0, oBottom, W, H);
+  for (let cy = Math.max(0, Math.floor((oBottom - 4) / CELL)); cy <= Math.min(rows - 1, Math.floor(H / CELL)); cy++) for (let cx = Math.floor((door.x - 6) / CELL); cx <= Math.floor((door.x + 6) / CELL); cx++) if (cx >= 0 && cx < cols) g[cy * cols + cx] = 0;
+  if (lounge) block(lounge.x + 1, lounge.y, lounge.x + lounge.w - 1, lounge.y + 26);                // de koffiebar
+  if (meeting) block(meeting.x - 1, meeting.y - 1, meeting.x + meeting.w + 1, meeting.y + meeting.h + 1);   // de vergaderkamer is dicht
   const G = games();
   if (G) { block(G.fx - 9, G.ftop - 3, G.fx + 9, G.ftop + 37); block(G.board.x - 6, G.board.y - 6, G.board.x + 6, G.board.y + 28); }   // tafelvoetbal en dartbord
   // elk bureau dat er staat, behalve dat van jezelf
@@ -1687,21 +1743,52 @@ function drawDarts(t) {
 function drawLounge(t) {
   const L = lounge; if (!L) return;
   const x = Math.round(L.x), y = Math.round(L.y), w = Math.round(L.w), h = Math.round(L.h);
-  px(x, y, w, h, '#5d4a3a');
+  px(x, y, w, h, '#3a2d22');
   ctx.save(); ctx.translate(x + 1, y + 1); ctx.fillStyle = floorPattern(LOUNGE_THEME); ctx.fillRect(0, 0, w - 2, h - 2); ctx.restore();
-  // achterwand met de bar: koffiemachine, bekers en een waterkoeler
-  px(x + 1, y + 1, w - 2, 14, '#e9d8b4'); px(x + 1, y + 14, w - 2, 2, '#8d6a4f');
-  px(x + 4, y + 16, w - 26, 9, '#7a5236'); px(x + 4, y + 16, w - 26, 2, '#a9744a');                        // bar
-  px(x + 7, y + 6, 10, 12, '#3a3f5c'); px(x + 8, y + 7, 8, 3, '#6b7196'); px(x + 11, y + 13, 2, 3, '#1d1730'); // koffiemachine
-  px(x + 10, y + 11, 1, 1, Math.floor(t * 2) % 2 ? '#ff5a43' : '#3fd18b');
-  for (let i = 0; i < 3; i++) { px(x + 21 + i * 5, y + 13, 3, 3, '#f1ede4'); px(x + 21 + i * 5, y + 14, 3, 1, CLOTH[i * 3]); }
-  if (!reduceMotion.matches) for (let i = 0; i < 2; i++) { const p = (t * 0.7 + i / 2) % 1; px(x + 12 + Math.round(Math.sin(p * 6)), Math.round(y + 12 - p * 6), 1, 1, `rgba(255,255,255,${(0.8 * (1 - p)).toFixed(2)})`); }
-  const cx = x + w - 17;                                                                                     // waterkoeler
-  px(cx, y + 4, 9, 9, '#1d1730'); px(cx + 1, y + 5, 7, 7, '#9fd8ff'); px(cx + 2, y + 6, 2, 4, '#d8f1ff');
-  px(cx + 1, y + 13, 7, 12, '#e4e6ef'); px(cx + 1, y + 13, 7, 1, '#ffffff'); px(cx + 3, y + 17, 3, 1, '#4a8fe0');
-  // plantje in de hoek
+  // achterwand: lichte muur met bovenkastjes en kopjes
+  px(x + 1, y + 1, w - 2, 16, '#f1e6cf'); px(x + 1, y + 1, w - 2, 1, '#fbf1d6'); px(x + 1, y + 15, w - 2, 2, '#8d6a4f');
+  px(x + 4, y + 3, 24, 7, '#8d6a4f'); px(x + 5, y + 4, 22, 5, '#b07a4e');
+  for (let i = 0; i < 3; i++) { px(x + 8 + i * 7, y + 5, 3, 3, '#f1ede4'); px(x + 8 + i * 7, y + 6, 3, 1, CLOTH[i * 2]); }
+  // de bar: koffiemachine, bekers, gootsteen
+  px(x + 1, y + 17, w - 2, 9, '#b07a4e'); px(x + 1, y + 17, w - 2, 1, '#e9c9a0'); px(x + 1, y + 25, w - 2, 1, '#7a5236');
+  px(x + 5, y + 7, 11, 12, '#3a3f5c'); px(x + 6, y + 8, 9, 3, '#6b7196'); px(x + 14, y + 9, 1, 1, '#ff5a43'); px(x + 9, y + 14, 3, 4, '#1d1730');
+  px(x + 9, y + 12, 1, 1, Math.floor(t * 2) % 2 ? '#ff5a43' : '#3fd18b');
+  for (let i = 0; i < 3; i++) { px(x + 20 + i * 5, y + 13, 3, 3, '#f1ede4'); px(x + 20 + i * 5, y + 14, 3, 1, CLOTH[i * 3]); }
+  if (!reduceMotion.matches) for (let i = 0; i < 2; i++) { const p = (t * 0.7 + i / 2) % 1; px(x + 10 + Math.round(Math.sin(p * 6)), Math.round(y + 13 - p * 6), 1, 1, `rgba(255,255,255,${(0.8 * (1 - p)).toFixed(2)})`); }
+  px(x + 38, y + 19, 9, 3, '#d8dbe6'); px(x + 39, y + 20, 7, 1, '#8a94b8'); px(x + 41, y + 16, 2, 2, '#c8cad8'); px(x + 41, y + 22, 2, 3, '#9aa3c0');
+  const cx = x + w - 17;                                                                                         // waterkoeler
+  px(cx, y + 5, 9, 9, '#1d1730'); px(cx + 1, y + 6, 7, 7, '#9fd8ff'); px(cx + 2, y + 7, 2, 4, '#d8f1ff');
+  px(cx + 1, y + 14, 7, 11, '#e4e6ef'); px(cx + 1, y + 14, 7, 1, '#ffffff'); px(cx + 3, y + 18, 3, 1, '#4a8fe0');
+  // een hoog tafeltje met twee krukken en een plantje erop, midden in de koffiehoek
+  const tx = x + Math.round(w / 2), ty = y + 44;
+  px(tx - 6, ty, 13, 2, '#1b1730'); px(tx - 5, ty, 11, 1, '#e9c9a0'); px(tx - 1, ty + 2, 3, 10, '#1b1730'); px(tx, ty + 2, 1, 10, '#8d6a4f');
+  px(tx - 5, ty + 12, 11, 2, '#1b1730'); px(tx - 4, ty + 12, 9, 1, '#6b4a2f');
+  px(tx - 2, ty - 4, 5, 3, '#c2623f'); px(tx - 1, ty - 5, 3, 1, '#58b368'); px(tx, ty - 6, 1, 1, '#7fd07a');
+  px(tx - 12, ty + 6, 5, 6, '#1b1730'); px(tx - 11, ty + 7, 3, 4, '#3a6ea8'); px(tx + 8, ty + 6, 5, 6, '#1b1730'); px(tx + 9, ty + 7, 3, 4, '#3a6ea8');
   drawRoomPlant(x + w - 10, y + h - 2, 60, t);
   drawGames(t);
+}
+// De vergaderkamer: blauw kleed, whiteboard met een stroomschema en een tafel met stoelen. Alleen decor.
+function drawMeeting(t) {
+  const M = meeting; if (!M) return;
+  const x = Math.round(M.x), y = Math.round(M.y), w = Math.round(M.w), h = Math.round(M.h), th = MEET_THEME;
+  px(x, y, w, h, '#3a2d22');
+  ctx.save(); ctx.translate(x + 1, y + 1); ctx.fillStyle = floorPattern(th); ctx.fillRect(0, 0, w - 2, h - 2); ctx.restore();
+  px(x + 1, y + 1, w - 2, 13, th.wall); px(x + 1, y + 1, w - 2, 1, '#fbf1d6'); px(x + 1, y + 13, w - 2, 2, th.trim);
+  drawDecor(2, x + 5, y + 3, true, 0);
+  drawDecor(1, x + 32, y + 4, true, 3);
+  const ry = y + 26, rh = Math.min(30, h - 32);
+  px(x + 6, ry, w - 12, rh, '#5f6fb8'); px(x + 6, ry, w - 12, 1, '#7d8cd0'); px(x + 6, ry + rh - 1, w - 12, 1, '#4a569a');
+  const tw = Math.min(46, w - 20), tx = x + Math.round((w - tw) / 2), ty = ry + 4;
+  px(tx, ty + 2, tw, 5, '#e9c9a0'); px(tx, ty + 2, tw, 1, '#f9e6c8'); px(tx, ty + 7, tw, 1, '#a97a4a');
+  px(tx + 4, ty + 8, 3, Math.min(8, rh - 14), '#7a5236'); px(tx + tw - 7, ty + 8, 3, Math.min(8, rh - 14), '#7a5236');
+  px(tx + tw / 2 - 2, ty + 3, 5, 3, '#58b368'); px(tx + tw / 2 - 1, ty + 2, 3, 1, '#7fd07a');
+  for (let i = 0; i < 3; i++) {
+    const sx = tx + 5 + i * Math.round((tw - 16) / 2);
+    px(sx, ty + 12, 6, 4, '#3a6ea8'); px(sx, ty + 12, 6, 1, '#5f9bd8'); px(sx + 1, ty + 16, 4, 1, '#1b1730');
+    px(sx, ty - 3, 6, 3, '#3a6ea8'); px(sx, ty - 3, 6, 1, '#5f9bd8');
+  }
+  drawRoomPlant(x + 4, y + h - 2, 30, t);
 }
 // Onderkant van een staand poppetje: broek, korte broek of rok, sokken en schoenen komen uit het personage.
 function outfit(seed) {
@@ -1779,7 +1866,8 @@ function drawEmptyDesk(w, t) {
   // Alleen bij de koffie: het bureau staat er nog, zonder baasje. Onderweg draagt hij het zelf mee.
   if (w.deskX === undefined) return;
   const dx = Math.round(w.deskX - UW / 2), dy = Math.round(w.deskY - UH);
-  ctx.drawImage(deskFrame(w.a.name, 'empty'), dx, dy);
+  drawChair(dx, dy);
+  ctx.drawImage(deskFrame(w.a.name, 'empty'), dx - DDX, dy - DDY);
   drawEngineMark(dx, dy, w.a.engine);
 }
 // Lopen als een papieren knipfiguurtje: stijf als een plankje, en in twee schokkerige standen heen en weer.
@@ -1794,7 +1882,7 @@ function drawWalker(w, t) {
   ctx.translate(fx, fy - hop); ctx.rotate(ang); ctx.translate(-fx, -fy);
   drawLower(w, x, y, 0);
   ctx.drawImage(devFrame(w.a.name, { blink: 0, hands: 0, mood: w.route === 'out' || w.lounge ? 'happy' : 'n', wave: 0 }), x, y - 3);
-  ctx.drawImage(deskFrame(w.a.name, 'empty'), x, y);                // hij draagt zijn eigen bureau naar de nieuwe plek
+  ctx.drawImage(deskFrame(w.a.name, 'empty'), x - DDX, y - DDY);    // hij draagt zijn eigen bureau naar de nieuwe plek
   drawEngineMark(x, y, w.a.engine);
   ctx.restore();
 }
@@ -1837,6 +1925,7 @@ function frame() {
   ctx.fillStyle = getVoid(); ctx.fillRect(0, 0, W, H);
   drawOffice(t);
   drawLounge(t);
+  drawMeeting(t);
   const order = [...rooms.values()].filter((r) => r.x !== null).sort((a, b) => a.active - b.active);
   for (const r of order) drawCubicle(r, t);
   const ws = [...workers.values()].filter((w) => w.pos && !outOfFocus(w.a.project)).sort((a, b) => a.pos.y - b.pos.y);
@@ -2162,26 +2251,38 @@ function engineKey(a) { return a && ENGINE_MARK[a.engine] ? a.engine : 'claude';
 function engineLabel(a) { return ENGINE_LABEL[engineKey(a)]; }
 function drawEngineMark(x, y, engine) {
   const m = ENGINE_MARK[engine] || ENGINE_MARK.claude, rows = MARK_LETTERS[m.letter];
-  const bx = x + 2, by = y + 19;                     // 7x7 in de linkerbovenhoek van het bureau
+  const bx = x + 21, by = y + 16;                    // 7x7 rechts op het bureau, naast de monitor
   px(bx - 1, by - 1, 9, 9, '#0e0b1a');
-  px(bx, by, 7, 7, m.bg);
+  px(bx, by, 7, 7, m.bg); px(bx, by, 7, 1, 'rgba(255,255,255,.25)');
   for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (rows[r][c] === '#') px(bx + 1 + c, by + r, 1, 1, '#fffdf3');
+}
+// Bureaustoel achter de werknemer: de rugleuning piept boven zijn schouders uit, de zitting zie je onder het bureau.
+function drawChair(x, y) {
+  // rugleuning: breder dan het poppetje, zodat hij links en rechts achter de schouders uitkomt
+  px(x + 1, y + 12, 32, 19, '#1b1730'); px(x + 2, y + 13, 30, 17, '#3a6ea8');
+  px(x + 3, y + 14, 28, 4, '#4f8bcc'); px(x + 5, y + 13, 24, 1, '#5f9bd8');
+  px(x + 3, y + 24, 3, 4, '#2f5c90'); px(x + 28, y + 24, 3, 4, '#2f5c90');
+  // zitting, poot en wieltjes, zichtbaar in de opening onder het bureau
+  px(x + 5, y + 31, 24, 5, '#1b1730'); px(x + 6, y + 32, 22, 3, '#3a6ea8'); px(x + 6, y + 32, 22, 1, '#5f9bd8');
+  px(x + 16, y + 36, 3, 4, '#1b1730'); px(x + 17, y + 36, 1, 4, '#6b6f88');
+  px(x + 10, y + 40, 14, 2, '#1b1730'); px(x + 12, y + 40, 10, 1, '#6b6f88');
+  px(x + 9, y + 42, 3, 2, '#1b1730'); px(x + 15, y + 42, 3, 2, '#1b1730'); px(x + 21, y + 42, 3, 2, '#1b1730');
 }
 function drawDeskExtras(w, t, x, y) {
   const st = w.a.status, col = w.a.apiError && st === 'idle' ? '#b03a2e' : LAMP[st] || '#9d97bd';
-  if (w.a.apiError && st === 'idle') { px(x + 27, y + 10, 7, 7, '#0e0b1a'); px(x + 28, y + 11, 5, 5, '#e2503c'); px(x + 30, y + 12, 1, 2, '#fff'); px(x + 30, y + 15, 1, 1, '#fff'); }
-  else if (w.a.lastError && serverNow() - w.a.lastError.t < 45000 && Math.floor(t * 2) % 2) { px(x + 28, y + 11, 5, 5, '#0e0b1a'); px(x + 29, y + 12, 3, 3, '#f7c948'); px(x + 30, y + 12, 1, 2, '#1d1730'); }
+  if (w.a.apiError && st === 'idle') { px(x + 30, y + 8, 7, 7, '#0e0b1a'); px(x + 31, y + 9, 5, 5, '#e2503c'); px(x + 33, y + 10, 1, 2, '#fff'); px(x + 33, y + 13, 1, 1, '#fff'); }
+  else if (w.a.lastError && serverNow() - w.a.lastError.t < 45000 && Math.floor(t * 2) % 2) { px(x + 31, y + 9, 5, 5, '#0e0b1a'); px(x + 32, y + 10, 3, 3, '#f7c948'); px(x + 33, y + 10, 1, 2, '#1d1730'); }
   const blinkOff = st === 'waiting' && !reduceMotion.matches && Math.floor(t * 3) % 2;
-  // een bureaulampje rechts op het blad: voetje, steeltje en een gekleurde kap
-  px(x + 28, y + 25, 5, 2, '#0e0b1a'); px(x + 29, y + 25, 3, 1, '#4a4466');
-  px(x + 30, y + 21, 1, 4, '#0e0b1a');
-  px(x + 28, y + 17, 5, 5, '#0e0b1a'); px(x + 29, y + 18, 3, 3, blinkOff ? '#5a2a2a' : col);
-  if (!blinkOff) { px(x + 29, y + 18, 1, 1, '#ffffff'); if (st === 'waiting' || st === 'working') px(x + 27, y + 19, 1, 1, col); }
+  // bureaulampje links op het blad: voetje, steel en een gekleurde kap die de status aangeeft
+  px(x - 3, y + 24, 5, 2, '#0e0b1a'); px(x - 2, y + 24, 3, 1, '#4a4466');
+  px(x - 2, y + 20, 1, 4, '#0e0b1a');
+  px(x - 4, y + 17, 5, 5, '#0e0b1a'); px(x - 3, y + 18, 3, 3, blinkOff ? '#5a2a2a' : col);
+  if (!blinkOff) { px(x - 3, y + 18, 1, 1, '#ffffff'); if (st === 'waiting' || st === 'working') px(x - 5, y + 19, 1, 1, col); }
   if (st === 'idle' || st === 'gone') {
-    px(x + 2, y + 22, 5, 5, '#1d1730'); px(x + 3, y + 23, 3, 3, '#f1ede4'); px(x + 3, y + 24, 3, 1, '#a0522d'); px(x + 6, y + 24, 1, 1, '#f1ede4');
+    px(x + 3, y + 20, 5, 5, '#1d1730'); px(x + 4, y + 21, 3, 3, '#f1ede4'); px(x + 4, y + 22, 3, 1, '#a0522d'); px(x + 7, y + 22, 1, 1, '#f1ede4');
     if (!reduceMotion.matches) for (let i = 0; i < 3; i++) {
       const p = (t * 0.9 + i / 3 + w.ph) % 1;
-      px(x + 4 + Math.round(Math.sin(p * 7 + i * 2)), Math.round(y + 21 - p * 7), 1, 1, `rgba(255,255,255,${(0.85 * (1 - p)).toFixed(2)})`);
+      px(x + 5 + Math.round(Math.sin(p * 7 + i * 2)), Math.round(y + 19 - p * 7), 1, 1, `rgba(255,255,255,${(0.85 * (1 - p)).toFixed(2)})`);
     }
   }
 }
@@ -2458,7 +2559,9 @@ function openHelp(first) {
   localStorage.setItem('studio-help-seen', '1');
   const items = [
     ['🏢', 'Eén open kantoor', 'Elk project dat bezig is, is een groepje bureaus in een eigen werkhoek, met lage kantoormuren eromheen die met de groep meegroeien. Het bordje op het bureau zegt aan welk project iemand werkt: klik erop om het project te hernoemen. Met <kbd>F</kbd> zet je één project groot in beeld.'],
-    ['🚪', 'Eén groot kantoor met een deur', 'Nieuwe agents komen bovenin door de deur binnen, met hun eigen bureau, en zetten dat neer bij hun opdrachtgever. Wie klaar is, loopt aan het eind weer de deur uit en zijn bureau verdwijnt. Verhuist een groepje of komt er iemand bij, dan pakken de agents hun bureau op en zetten het op hun nieuwe plek; de lage kantoormuren eromheen groeien vanzelf mee. Heeft een agent 30 seconden niets te doen, dan wacht hij in de <b>koffiehoek</b> links. Staan er twee, dan gaan ze tafelvoetballen of darten; na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau.'],
+    ['🏢', 'Een echt kantoor', 'Eén grote werkvloer met houten planken, een lange raamstrook met uitzicht op de stad (die de echte klok volgt), planten op de vensterbank, links de <b>koffiehoek</b> en de <b>vergaderkamer</b>, en onderin de glazen entree. Elk groepje zit in een eigen werkhoek met lage kantoormuren eromheen; het bordje op het bureau zegt aan welk project iemand werkt (klik erop om het te hernoemen). Met <kbd>F</kbd> zet je één project groot in beeld.'],
+    ['🚪', 'De deur en het bureau', 'Nieuwe agents komen onderin door de deur binnen, met hun eigen bureau, en zetten dat neer bij hun opdrachtgever. Wie klaar is, loopt aan het eind weer de deur uit. Verhuist een groepje of komt er iemand bij, dan pakken de agents hun bureau op en zetten het op hun nieuwe plek; de kantoormuren eromheen groeien vanzelf mee. Op elk bureau staat een monitor met code, een lampje (de status), een mok, een bureaustoel erachter en het merkje van wie hij is. Heeft een agent 30 seconden niets te doen, dan wacht hij in de <b>koffiehoek</b>. Staan er twee, dan gaan ze tafelvoetballen of darten; na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau.'],
+    ['🟠', 'Claude, Hermes of ChatGPT', 'Aan de hoek van het bureau staat een klein merkje: <b>C</b> oranje voor Claude, <b>H</b> blauw voor Hermes en <b>G</b> groen voor ChatGPT (Codex). Zo zie je in één oogopslag wie van welke kant komt, ook als ze aan hetzelfde project werken. In het kaartje en het Team-overzicht staat het er ook bij, met het model.'],
     ['🧑‍💻', 'Elke developer is een Claude-agent', 'De <b>lead developer</b> is je eigen sessie. Collega\'s eronder zijn helpers die de lead inschakelt; ze zitten samen in dezelfde <b>werkhoek</b>, met een stippellijn naar hun lead.'],
     ['🎭', 'Tekenfilmfiguren', 'Elke developer is één van de <b>tachtig</b> bekende tekenfilmfiguren, van SpongeBob, Pikachu en Homer Simpson tot Bender, Garfield, Boes en de Powerpuff Girls. Je naam en je uiterlijk horen bij elkaar. Alle tachtig staan op <code>/#sprites</code>.'],
     ['💬', 'De ballon', 'Bovenaan het doel van de agent, daaronder wat hij nu doet. Klik erop voor de hele gedachtenstroom.'],

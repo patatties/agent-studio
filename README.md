@@ -26,7 +26,10 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
 - Iedereen staat bij naam en soort: een **agent** of een **subagent van …**, op zijn naambordje, in het kaartje, in het logboek, en op het takenbord.
   Het **Team**-overzicht toont de hele instance: per project elke agent met de subagents die onder hem werken (ook Hermes-helpers).
 - De ramen volgen de echte klok, en de plant in de werkhoek groeit mee met het aantal wijzigingen van vandaag.
-- Het scherm is één groot kantoor met één werkvloer. Nieuwe agents komen bovenin door de **deur** binnen, met hun eigen bureau, en zetten dat neer bij hun opdrachtgever,
+- Het scherm is één groot pixelkantoor: een werkvloer van houten planken, een lange raamstrook met uitzicht op de stad (die de echte klok volgt) en planten op de vensterbank.
+  Links staan de **koffiehoek** en de **vergaderkamer** (blauw kleed, whiteboard, tafel met stoelen); onderin is de glazen entree. Elk groepje heeft een werkhoek met lage kantoormuren eromheen.
+  Op elk bureau staan een monitor met code, een lampje (de status), een mok, een bureaustoel erachter en het **merkje** van wie hij is: `C` oranje (Claude), `H` blauw (Hermes), `G` groen (ChatGPT/Codex).
+- Nieuwe agents komen onderin door de **deur** binnen, met hun eigen bureau, en zetten dat neer bij hun opdrachtgever,
   netjes om de bureaus van anderen heen. Verhuist een groepje of komt er iemand bij, dan neemt iedereen zijn bureau mee en schuiven de kantoormuren mee. Wie klaar is, loopt aan het eind de deur weer uit en neemt zijn bureau mee; heeft een lead 30 seconden niets te doen,
   dan wacht hij in de **koffiehoek** (met twee tegelijk gaan ze tafelvoetballen of darten) en na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau. Groepjes groeien in stapjes en krimpen pas na een tijdje, zodat het beeld rustig blijft.
 - Een fout bij Claude zelf (zoals een rate limit) zie je direct, met een rood uitroepteken op het bureau.
