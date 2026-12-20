@@ -1394,7 +1394,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (url === '/events') {
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
     res.write(`data: ${snapshot()}\n\n`);
     clients.add(res);
     req.on('close', () => clients.delete(res));
@@ -1405,7 +1405,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (url === '/state') {
-    res.writeHead(200, { 'Content-Type': 'application/json' }).end(snapshot());
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(snapshot());
     return;
   }
   if (url === '/kantoor.png') {

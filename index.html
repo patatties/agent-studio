@@ -2338,26 +2338,64 @@ if (location.hash === '#sprites') {
     ctx.fillText(c.name, x + UW * Z / 2, y + (UH + 3) * Z + 4);
   });
 } else {
-  // Live verbinding. Valt die weg, dan wordt het kantoor grijs en proberen we het steeds opnieuw (tot elke 30 s).
-  let version = null, es = null, retry = 1000, retryTimer = null;
-  const offline = (on) => { document.body.classList.toggle('offline', on); $('#conn').textContent = on ? 'geen verbinding' : 'live'; $('#conn').className = on ? 'off' : ''; };
+  // Sommige proxies houden een deel van de berichtenstroom vast. Haal in dat
+  // geval de volledige stand apart op, ook bij het openen van het dashboard.
+  let version = null, lastStream = 0, pending = false;
+  function receive(st) {
+    // Een nagekomen bericht mag een nieuwere stand niet overschrijven.
+    if (state.now && st.now < state.now) return;
+    if (version && st.version && version !== st.version) { location.reload(); return; }
+    version = st.version || version;
+    document.body.classList.remove('offline');
+    $('#conn').className = '';
+    setText($('#conn'), 'live');
+    sync(st);
+  }
+  async function refresh() {
+    if (pending || Date.now() - lastStream < 15000) return;
+    pending = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    let st;
+    try {
+      const response = await fetch('/state', { cache: 'no-store', signal: controller.signal });
+      if (!response.ok) throw Error(response.status);
+      st = await response.json();
+    } catch {
+      if (Date.now() - lastStream >= 15000) {
+        document.body.classList.add('offline');
+        $('#conn').className = 'off';
+        setText($('#conn'), 'geen verbinding');
+      }
+    } finally {
+      clearTimeout(timeout);
+      pending = false;
+    }
+    if (st) receive(st);
+  }
+  let es, reconnect;
   function connect() {
-    clearTimeout(retryTimer);
+    clearTimeout(reconnect);
+    es?.close();
     es = new EventSource('/events');
-    es.onmessage = (e) => {
+    es.onmessage = e => {
       const st = JSON.parse(e.data);
-      // Nieuwe versie van het dashboard (bijgewerkte image)? Dan ververst de pagina zichzelf.
-      if (st.version) { if (version && st.version !== version) { location.reload(); return; } version = st.version; }
-      retry = 1000; offline(false); sync(st);
+      if (state.now && st.now < state.now) return;
+      lastStream = Date.now();
+      receive(st);
     };
     es.onerror = () => {
-      offline(true);
-      if (es.readyState === EventSource.CLOSED) { retryTimer = setTimeout(connect, retry); retry = Math.min(30000, retry * 2); }
+      lastStream = 0;
+      refresh();
+      if (es.readyState === EventSource.CLOSED) reconnect = setTimeout(connect, 10000);
     };
   }
   moveCards();
   connect();
-  addEventListener('online', connect);
+  refresh();
+  setInterval(() => { if (!document.hidden) refresh(); }, 10000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  addEventListener('online', () => { connect(); refresh(); });
   requestAnimationFrame(frame);
   setInterval(updateTimes, 15000);
 }
