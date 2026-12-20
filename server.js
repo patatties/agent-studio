@@ -82,10 +82,17 @@ function touchProject(cwd) {
   return p;
 }
 
-const NAMES = ['Sanne', 'Daan', 'Lotte', 'Bram', 'Fleur', 'Jesse', 'Noor', 'Thijs', 'Eva', 'Ruben',
-  'Iris', 'Stijn', 'Maud', 'Luuk', 'Femke', 'Niels', 'Anouk', 'Joris', 'Lisa', 'Sem', 'Roos', 'Koen',
-  'Jasmijn', 'Wouter', 'Merel', 'Pim', 'Sophie', 'Hugo', 'Yara', 'Floris', 'Esmee', 'Gijs', 'Nina',
-  'Teun', 'Vera', 'Mees', 'Zoë', 'Casper', 'Isa', 'Olivier'];
+// Vijftig South Park-personages; de volgorde is gelijk aan de kast in index.html.
+const NAMES = ['Stan', 'Kyle', 'Cartman', 'Kenny', 'Butters',
+  'Randy', 'Sharon', 'Gerald', 'Sheila', 'Liane',
+  'Wendy', 'Mr. Garrison', 'Mr. Mackey', 'Chef', 'Clyde',
+  'Craig', 'Tweek', 'Tolkien', 'Jimmy', 'Timmy',
+  'Scott Malkinson', 'Bebe', 'Red', 'Heidi', 'Nichole',
+  'Pip', 'Ike', 'Shelley', 'Principal Victoria', 'PC Principal',
+  'Mr. Adler', 'Officer Barbrady', 'Sergeant Yates', 'Big Gay Al', 'Jesus',
+  'Satan', 'Santa', 'Death', 'Dr. Mephesto', 'Tuong Lu Kim',
+  'Jimbo', 'Ned', 'Terrance', 'Phillip', 'Scott Tenorman',
+  'Trent Boyett', 'Henrietta', 'Mintberry Crunch', 'Mayor McDaniels', 'Al Gore'];
 
 const ROLES = {
   Explore: 'Verkenner', Plan: 'Architect', 'general-purpose': 'Allrounder', claude: 'Allrounder',
