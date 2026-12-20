@@ -999,16 +999,35 @@ function drawDecor(kind, x, y, lit, seed) {
   }
 }
 
-// Een project is geen eigen kamertje meer, maar een plek in het grote kantoor: een vloerkleed met de bureaus van dat team.
-function drawRoom(r, t) {
+// Een project is een werkhoek in het ene grote kantoor: een groepje bureaus met lage kantoormuren eromheen.
+// De muren volgen dezelfde rechthoek als de groep, dus komt er iemand bij of gaat er iemand weg, dan schuiven de
+// wanden vanzelf mee. Standaard kantoorspul: lichte panelen, met per team een gekleurde band.
+const WALL = { edge: '#2b2640', hi: '#f2f5fb', face: '#c9d3e6', shade: '#94a1be' };
+function wallH(x, y, w, accent) {
+  px(x, y, w, 1, WALL.edge);
+  px(x, y + 1, w, 1, WALL.hi);
+  px(x, y + 2, w, 1, accent);
+  px(x, y + 3, w, 1, WALL.shade);
+  px(x, y + 4, w, 1, 'rgba(20,16,44,.14)');                      // schaduw op de vloer
+}
+function wallV(x, y, h, accent) {
+  px(x, y, 1, h, WALL.edge);
+  px(x + 1, y, 1, h, WALL.hi);
+  px(x + 2, y, 1, h, accent);
+  px(x + 3, y, 1, h, WALL.shade);
+  px(x + 4, y, 1, h, 'rgba(20,16,44,.14)');
+  px(x, y, 5, 1, WALL.edge);
+  px(x, y + h - 1, 5, 1, WALL.edge);
+}
+function drawCubicle(r, t) {
   if (!r.active) return;
   const x = Math.round(r.x), y = Math.round(r.y), w = Math.round(r.w), h = Math.round(r.h);
-  if (w < 12 || h < 12) return;
-  const th = r.theme;
-  px(x + 2, y + h, w - 2, 2, 'rgba(29,23,48,.18)');                     // schaduw onder het kleed
-  px(x, y + 1, w, h - 2, tone(th.c, -1)); px(x + 1, y, w - 2, h, tone(th.c, -1));   // afgeronde rand
-  ctx.save(); ctx.translate(x + 2, y + 2); ctx.fillStyle = floorPattern(th); ctx.fillRect(0, 0, w - 4, h - 4); ctx.restore();
-  px(x + 3, y + 3, w - 6, 1, 'rgba(255,255,255,.18)');
+  if (w < 16 || h < 16) return;
+  const accent = tone(r.theme.b, 1);
+  const top = y - 6, side = Math.max(12, Math.round(h * 0.6));
+  wallH(x - 4, top, w + 8, accent);
+  wallV(x - 4, top, side + 4, accent);
+  wallV(x + w, top, side + 4, accent);
   if (w > 70 && h > 50) drawRoomPlant(x + w - 11, y + h - 3, (r.stats || {}).wijzigingen || 0, t);
 }
 function dimRoom(r) {
@@ -1350,8 +1369,8 @@ function layout(t) {
       r.weight = r.seats * SLOT_W * SLOT_H + 700;
       total += r.weight; N += r.seats;
     }
-    // Elk team krijgt een eigen stuk van de vloer; daarbinnen ligt een kleed dat net groot genoeg is voor de bureaus.
-    // Zo staan de groepjes verspreid door het kantoor, met looppaden ertussen.
+    // Elk team krijgt een eigen werkhoek op de vloer, met lage kantoormuren eromheen; daartussen looppaden.
+    // Zo staan de groepjes verspreid door het kantoor, als afdelingen in een standaardkantoor.
     splitRects(active, main.x, main.y, main.w, main.h);
     fighting = false;
     for (const r of active) {
@@ -1379,7 +1398,7 @@ function fitQ(n, aw, ah) {
   for (let c = 1; c <= n; c++) { const rr = Math.ceil(n / c), q = Math.min(aw / c / SLOT_W, ah / rr / SLOT_H); if (!best || q > best.q) best = { c, r: rr, q }; }
   return best;
 }
-// Een lead en zijn collega's vormen een team: ze zitten in dezelfde rij, naast elkaar, op een eigen kleed.
+// Een lead en zijn collega's vormen een team: ze zitten bij elkaar in dezelfde werkhoek, in dezelfde rij naast elkaar.
 // Piramide: elke lead staat bovenaan zijn eigen blok, met zijn collega's in rijen eronder.
 // Blokken staan naast elkaar op planken; we kiezen de breedte waarbij alles het grootst past.
 function pyramid(teams, C) {
@@ -1426,21 +1445,6 @@ function slotsFor(r) {
     top += shelf.h;
   }
 }
-// Een kleed onder elk team, zodat je ziet wie bij wie hoort.
-function drawRugs(ws) {
-  const groups = new Map();
-  for (const w of ws) { if (!w.pos || w.dying || w.route || w.lounge) continue; const k = w.a.project + '|' + w.team; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); }
-  for (const g of groups.values()) {
-    if (g.length < 2) continue;
-    const xs = g.map((w) => w.pos.x), ys = g.map((w) => w.pos.y);
-    const x0 = Math.round(Math.min(...xs) - UW / 2 - 4), x1 = Math.round(Math.max(...xs) + UW / 2 + 4);
-    const y0 = Math.round(Math.min(...ys) - UH + 8), y1 = Math.round(Math.max(...ys) + 3);
-    const col = tone(traits(g[0].team).cloth, 1);
-    px(x0, y0, x1 - x0, y1 - y0, col + '40');
-    px(x0, y0, x1 - x0, 1, col + '90'); px(x0, y1, x1 - x0, 1, col + '90');
-  }
-}
-
 function spring(o, key, vkey, target, k, c, dt) { o[vkey] += (k * (target - o[key]) - c * o[vkey]) * dt; o[key] += o[vkey] * dt; }
 
 // ───────────────────────── tekenen ─────────────────────────
@@ -1771,12 +1775,9 @@ function arrived(w) {
   rings.push({ x: w.pos.x, y: w.pos.y - 14, age: 0, col: '#fff7c2' });
 }
 function drawEmptyDesk(w, t) {
-  // Het bureau staat al klaar als je binnenkomt, en verdwijnt rustig als je vertrekt.
-  const sx = w.route === 'out' ? w.seatX : w.lounge ? w.deskX : w.tx, sy = w.route === 'out' ? w.seatY : w.lounge ? w.deskY : w.ty;
-  if (sx === undefined) return;
-  const a = w.route === 'out' ? clamp(1 - (t - w.dying) / 0.6, 0, 1) : 1;   // wie naar huis gaat, neemt zijn bureau mee
-  if (a <= 0) return;
-  ctx.globalAlpha = a; ctx.drawImage(deskFrame(w.a.name, 'empty'), Math.round(sx - UW / 2), Math.round(sy - UH)); ctx.globalAlpha = 1;
+  // Alleen bij de koffie: het bureau staat er nog, zonder baasje. Onderweg draagt hij het zelf mee.
+  if (w.deskX === undefined) return;
+  ctx.drawImage(deskFrame(w.a.name, 'empty'), Math.round(w.deskX - UW / 2), Math.round(w.deskY - UH));
 }
 // Lopen als een papieren knipfiguurtje: stijf als een plankje, en in twee schokkerige standen heen en weer.
 // Stand 1: even van de vloer en naar achteren gekanteld. Stand 2: terug op de vloer en naar voren gekanteld.
@@ -1790,6 +1791,7 @@ function drawWalker(w, t) {
   ctx.translate(fx, fy - hop); ctx.rotate(ang); ctx.translate(-fx, -fy);
   drawLower(w, x, y, 0);
   ctx.drawImage(devFrame(w.a.name, { blink: 0, hands: 0, mood: w.route === 'out' || w.lounge ? 'happy' : 'n', wave: 0 }), x, y - 3);
+  ctx.drawImage(deskFrame(w.a.name, 'empty'), x, y);                // hij draagt zijn eigen bureau naar de nieuwe plek
   ctx.restore();
 }
 
@@ -1832,12 +1834,9 @@ function frame() {
   drawOffice(t);
   drawLounge(t);
   const order = [...rooms.values()].filter((r) => r.x !== null).sort((a, b) => a.active - b.active);
-  for (const r of order) {
-    drawRoom(r, t);
-  }
+  for (const r of order) drawCubicle(r, t);
   const ws = [...workers.values()].filter((w) => w.pos && !outOfFocus(w.a.project)).sort((a, b) => a.pos.y - b.pos.y);
-  drawRugs(ws);
-  for (const w of ws) if (w.route || w.lounge) drawEmptyDesk(w, t);
+  for (const w of ws) if (w.lounge) drawEmptyDesk(w, t);
   for (const w of ws) { const p = workers.get(w.a.parent); if (p && p.pos && !p.route && !w.route && !p.lounge && !w.lounge && !w.dying && w.a.status !== 'gone' && (w.subRow || 1) <= 1) drawLink(p, w, t); }
   for (const w of ws) if (w.route) drawWalker(w, t); else if (w.lounge) drawLounger(w, t); else drawWorker(w, t);
   drawDarts(t);
@@ -2436,9 +2435,9 @@ function lampHtml(c) { return `<span class="lamp" style="background:${c}"></span
 function openHelp(first) {
   localStorage.setItem('studio-help-seen', '1');
   const items = [
-    ['🏢', 'Eén open kantoor', 'Elk project dat bezig is, is een groepje bureaus op een eigen vloerkleed. Het bordje op het bureau zegt aan welk project iemand werkt: klik erop om het project te hernoemen. Met <kbd>F</kbd> zet je één project groot in beeld.'],
-    ['🚪', 'Eén groot kantoor met een deur', 'Nieuwe agents komen bovenin door de deur binnen en lopen naar hun bureau, bij hun opdrachtgever. Wie klaar is, loopt aan het eind weer de deur uit en zijn bureau verdwijnt. Heeft een agent 30 seconden niets te doen, dan wacht hij in de <b>koffiehoek</b> links. Staan er twee, dan gaan ze tafelvoetballen of darten; na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau.'],
-    ['🧑‍💻', 'Elke developer is een Claude-agent', 'De <b>lead developer</b> is je eigen sessie. Collega\'s eronder zijn helpers die de lead inschakelt; ze staan samen op een gekleurd <b>kleed</b>, met een stippellijn naar hun lead.'],
+    ['🏢', 'Eén open kantoor', 'Elk project dat bezig is, is een groepje bureaus in een eigen werkhoek, met lage kantoormuren eromheen die met de groep meegroeien. Het bordje op het bureau zegt aan welk project iemand werkt: klik erop om het project te hernoemen. Met <kbd>F</kbd> zet je één project groot in beeld.'],
+    ['🚪', 'Eén groot kantoor met een deur', 'Nieuwe agents komen bovenin door de deur binnen, met hun eigen bureau, en zetten dat neer bij hun opdrachtgever. Wie klaar is, loopt aan het eind weer de deur uit en zijn bureau verdwijnt. Verhuist een groepje of komt er iemand bij, dan pakken de agents hun bureau op en zetten het op hun nieuwe plek; de lage kantoormuren eromheen groeien vanzelf mee. Heeft een agent 30 seconden niets te doen, dan wacht hij in de <b>koffiehoek</b> links. Staan er twee, dan gaan ze tafelvoetballen of darten; na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau.'],
+    ['🧑‍💻', 'Elke developer is een Claude-agent', 'De <b>lead developer</b> is je eigen sessie. Collega\'s eronder zijn helpers die de lead inschakelt; ze zitten samen in dezelfde <b>werkhoek</b>, met een stippellijn naar hun lead.'],
     ['🎭', 'Tekenfilmfiguren', 'Elke developer is één van de <b>tachtig</b> bekende tekenfilmfiguren, van SpongeBob, Pikachu en Homer Simpson tot Bender, Garfield, Boes en de Powerpuff Girls. Je naam en je uiterlijk horen bij elkaar. Alle tachtig staan op <code>/#sprites</code>.'],
     ['💬', 'De ballon', 'Bovenaan het doel van de agent, daaronder wat hij nu doet. Klik erop voor de hele gedachtenstroom.'],
     [lampHtml('#f7c948') + lampHtml('#5aa2ff'), 'Het lampje op het bureau', `${lampHtml('#f7c948')} werkt · ${lampHtml('#5aa2ff')} denkt na · ${lampHtml('#ff5a43')} wacht op jou (knippert) · ${lampHtml('#3fd18b')} klaar.`],
@@ -2446,7 +2445,7 @@ function openHelp(first) {
     ['✉️', 'Enveloppen', 'Een witte envelop is een klus van de lead naar een collega; een groene met vinkje is het resultaat dat terugkomt.'],
     ['☕', 'Koffie en Zzz', 'Wie klaar is, krijgt koffie. Zie je <b>Zzz</b>, dan heeft die agent al minuten niets gemeld: misschien zit hij vast, of draait er een lang commando.'],
     ['📋', 'Cijfers van vandaag', 'Beweeg over het bordje op een bureau voor de cijfers van dat project: opdrachten, afgeronde jobs, wijzigingen, testrondes en tokens. De <b>Week</b>-knop toont de afgelopen 14 dagen.'],
-    ['🪴', 'De plant op het kleed', 'Groeit mee met het aantal wijzigingen van vandaag. Bij 150 bloeit hij.'],
+    ['🪴', 'De plant in de werkhoek', 'Groeit mee met het aantal wijzigingen van vandaag. Bij 150 bloeit hij.'],
     ['🟦', 'Claude rechtsboven', 'Hoeveel er nog over is van je weekquotum en 5-uursvenster, tot wanneer, en hoe snel tokens nu gaan.'],
     ['🤖', 'ChatGPT rechtsboven', 'Onder het Claude-bord staat je <b>ChatGPT-quotum</b>: hoeveel je van je ChatGPT-abonnement (Codex) nog over hebt in het weekvenster en het 5-uursvenster, en wanneer het reset. Dat komt uit de sessiebestanden van Codex op de computer waar Codex draait; er gaan alleen percentages en resettijden naar het dashboard.'],
     ['💳', 'OpenRouter', 'Staat er een OpenRouter-sleutel op de server, dan zie je onder het Claude-bord je kosten van de laatste 30 dagen (met een staafje per dag) en het tegoed dat over is.'],
