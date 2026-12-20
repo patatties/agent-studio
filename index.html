@@ -1487,6 +1487,7 @@ function drawWorker(w, t) {
   ctx.drawImage(devFrame(w.a.name, poseFor(w, t)), x, y + bob);
   ctx.drawImage(deskFrame(w.a.name, st === 'working' && Math.floor(t * 3 + w.ph) % 5 ? 'on' : lit ? 'on' : 'dim'), x, y);
   drawDeskExtras(w, t, x, y);
+  drawEngineMark(x, y, w.a.engine);
   ctx.restore();
 }
 function drawMini(w, t) {                         // als er geen plek is voor een tekstballon
@@ -1777,7 +1778,9 @@ function arrived(w) {
 function drawEmptyDesk(w, t) {
   // Alleen bij de koffie: het bureau staat er nog, zonder baasje. Onderweg draagt hij het zelf mee.
   if (w.deskX === undefined) return;
-  ctx.drawImage(deskFrame(w.a.name, 'empty'), Math.round(w.deskX - UW / 2), Math.round(w.deskY - UH));
+  const dx = Math.round(w.deskX - UW / 2), dy = Math.round(w.deskY - UH);
+  ctx.drawImage(deskFrame(w.a.name, 'empty'), dx, dy);
+  drawEngineMark(dx, dy, w.a.engine);
 }
 // Lopen als een papieren knipfiguurtje: stijf als een plankje, en in twee schokkerige standen heen en weer.
 // Stand 1: even van de vloer en naar achteren gekanteld. Stand 2: terug op de vloer en naar voren gekanteld.
@@ -1792,6 +1795,7 @@ function drawWalker(w, t) {
   drawLower(w, x, y, 0);
   ctx.drawImage(devFrame(w.a.name, { blink: 0, hands: 0, mood: w.route === 'out' || w.lounge ? 'happy' : 'n', wave: 0 }), x, y - 3);
   ctx.drawImage(deskFrame(w.a.name, 'empty'), x, y);                // hij draagt zijn eigen bureau naar de nieuwe plek
+  drawEngineMark(x, y, w.a.engine);
   ctx.restore();
 }
 
@@ -1933,7 +1937,7 @@ function placeDom(t) {
     w.tag.innerHTML = '';
     w.tag.title = `${fullName(a)} · ${a.role} · ${STATUS[a.status] || a.status}`;
     w.tag.append(a.name + ' ');
-    const role = document.createElement('i'); role.textContent = (a.engine ? 'Hermes · ' : '') + relOf(a) + ' · ' + a.role + ' · ' + (STATUS[a.status] || a.status); w.tag.append(role);
+    const role = document.createElement('i'); role.textContent = (a.engine ? engineLabel(a) + ' · ' : '') + relOf(a) + ' · ' + a.role + ' · ' + (STATUS[a.status] || a.status); w.tag.append(role);
     // Token-burn van deze agent: een meter (logaritmisch, vol bij 50k per minuut) en het getal.
     if (a.burn > 0) {
       const m = document.createElement('span'); m.className = 'burn'; m.title = `Token-burn: ${a.burn.toLocaleString('nl-NL')} tokens per minuut (laatste 5 minuten)`;
@@ -1975,7 +1979,7 @@ function renderPanel() {
   // Bovenaan: de opdracht en het actuele werk, met daaronder de technische stap voor wie wil verdiepen.
   const brief = el('div', 'msg');
   brief.append(el('b', '', `Opdracht: ${a.goal || '…'}`), document.createElement('br'), document.createTextNode(`Nu: ${a.short || '…'}`));
-  brief.append(document.createElement('br'), el('small', '', `${a.sub ? `Subagent van ${parentNameOf(a)}` : 'Agent'} · rol: ${a.role}${a.engine ? ' · Hermes' + (a.model ? ' · ' + a.model : '') : ''}`));
+  brief.append(document.createElement('br'), el('small', '', `${a.sub ? `Subagent van ${parentNameOf(a)}` : 'Agent'} · rol: ${a.role}${a.engine ? ' · ' + engineLabel(a) + (a.model ? ' · ' + a.model : '') : ''}`));
   if (a.tech) brief.append(el('small', '', `Technisch: ${a.tech}`));
   stream.append(brief);
   panelExtras(a, stream);
@@ -2146,6 +2150,23 @@ function drawRoomPlant(x, y, n, t) {
 
 // Statuslampje op het bureau, en koffie met stoom voor wie klaar is.
 const LAMP = { waiting: '#ff5a43', working: '#f7c948', thinking: '#5aa2ff', idle: '#3fd18b', gone: '#3fd18b' };
+// ── Wie werkt waarmee: een klein merkje op de hoek van het bureau (Claude, Hermes of ChatGPT) ──
+const ENGINE_MARK = { claude: { bg: '#d97757', letter: 'C' }, hermes: { bg: '#3a8fe0', letter: 'H' }, codex: { bg: '#10a37f', letter: 'G' } };
+const ENGINE_LABEL = { claude: 'Claude', hermes: 'Hermes', codex: 'ChatGPT' };
+const MARK_LETTERS = {
+  C: ['.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'],
+  H: ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  G: ['.###.', '#...#', '#....', '#.###', '#...#', '#...#', '.###.'],
+};
+function engineKey(a) { return a && ENGINE_MARK[a.engine] ? a.engine : 'claude'; }
+function engineLabel(a) { return ENGINE_LABEL[engineKey(a)]; }
+function drawEngineMark(x, y, engine) {
+  const m = ENGINE_MARK[engine] || ENGINE_MARK.claude, rows = MARK_LETTERS[m.letter];
+  const bx = x + 2, by = y + 19;                     // 7x7 in de linkerbovenhoek van het bureau
+  px(bx - 1, by - 1, 9, 9, '#0e0b1a');
+  px(bx, by, 7, 7, m.bg);
+  for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (rows[r][c] === '#') px(bx + 1 + c, by + r, 1, 1, '#fffdf3');
+}
 function drawDeskExtras(w, t, x, y) {
   const st = w.a.status, col = w.a.apiError && st === 'idle' ? '#b03a2e' : LAMP[st] || '#9d97bd';
   if (w.a.apiError && st === 'idle') { px(x + 27, y + 10, 7, 7, '#0e0b1a'); px(x + 28, y + 11, 5, 5, '#e2503c'); px(x + 30, y + 12, 1, 2, '#fff'); px(x + 30, y + 15, 1, 1, '#fff'); }
@@ -2309,7 +2330,8 @@ function showHover(w, cx, cy) {
   hoverId = w.id; cv.style.cursor = 'pointer';
   const a = w.a, team = state.agents.filter((o) => o.parent === a.id);
   const rows = [['Soort', a.sub ? `Subagent van ${parentNameOf(a)}` : 'Agent'], ['Rol', a.role], ['Status', STATUS[a.status] || a.status], ['Project', a.projectName], ['Opdracht', a.goal || '–']];
-  if (a.engine) rows.push(['Draait op', `Hermes${a.model ? ' · ' + a.model : ''}`]);
+  if (a.engine) rows.push(['Draait op', `${engineLabel(a)}${a.model ? ' · ' + a.model : ''}`]);
+  else rows.push(['Draait op', 'Claude' + (a.model ? ' · ' + a.model : '')]);
   if (a.sub) rows.push(['Werkt voor', parentNameOf(a)]); else if (team.length) rows.push(['Team', team.map((o) => `${o.name} (subagent · ${o.role})`).join(', ')]);
   rows.push(['Aan tafel', mins(serverNow() - (a.since || serverNow()))]);
   rows.push(['Laatste teken', quietFor(a) < 60000 ? 'zojuist' : `${mins(quietFor(a))} geleden`]);
@@ -2403,7 +2425,7 @@ function openTeam() {
     body.append(el('h5', '', room));
     const leads = all.filter((a) => !a.sub).sort((x, y) => String(x.name).localeCompare(String(y.name)));
     const shown = new Set();
-    const statusOf = (a) => `${STATUS[a.status] || a.status}${a.engine ? ' · Hermes' : ''}`;
+    const statusOf = (a) => `${STATUS[a.status] || a.status}${a.engine ? ' · ' + engineLabel(a) : ''}`;
     for (const lead of leads) {
       const subs = all.filter((o) => o.sub && o.parent === lead.id).sort((x, y) => String(x.name).localeCompare(String(y.name)));
       subs.forEach((s) => shown.add(s.id));

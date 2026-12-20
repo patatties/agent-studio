@@ -222,6 +222,21 @@ function refreshQuota() {
   } catch { /* niets */ }
 }
 
+// Codex (ChatGPT) laten meedoen: één wachter die de sessiebestanden van Codex leest (codex.js). Start hem
+// als hij nog niet loopt; hij stopt vanzelf als Codex een poos stil is en wordt dan bij een volgende hook weer gestart.
+function ensureCodex() {
+  try {
+    const dir = process.env.CLAUDE_PLUGIN_DATA || os.tmpdir();
+    const lock = path.join(dir, '.agent-studio-codex.lock');
+    let pid = 0;
+    try { pid = Number(fs.readFileSync(lock, 'utf8').trim()); } catch { /* nog niet */ }
+    if (pid) { try { process.kill(pid, 0); return; } catch { /* loopt niet meer */ } }
+    const child = require('child_process').spawn(process.execPath, [path.join(__dirname, 'codex.js')],
+      { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, AGENT_STUDIO_URL: SERVER, AGENT_STUDIO_TOKEN: TOKEN } });
+    child.unref();
+  } catch { /* niets */ }
+}
+
 let raw = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (d) => { raw += d; });
@@ -231,6 +246,7 @@ process.stdin.on('end', () => {
   delete input.tool_response;
   if (input.hook_event_name === 'SessionStart') installStatusline();
   if (!process.env.AGENT_STUDIO_NO_QUOTA) refreshQuota();
+  if (!process.env.AGENT_STUDIO_NO_CODEX) ensureCodex();
   const body = { v: 6, hook: shrink(input), transcript: transcriptLines(input), dirs: dirs(input), repo: repoOf(input), first: firstPrompt(input) };
   if (input.hook_event_name === 'SessionStart') body.projects = projects();
   post('/event', JSON.stringify(body));
