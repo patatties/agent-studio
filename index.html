@@ -381,8 +381,8 @@ const circ = (hx, hy, cx, cy, r) => (hx - cx) ** 2 + (hy - cy) ** 2 <= r * r;
 
 // Tachtig bekende tekenfilmfiguren uit de jaren 90/00, in dezelfde pixelstijl als de rest van het kantoor.
 // Naam en uiterlijk horen bij elkaar: heet je SpongeBob, dan zie je eruit als SpongeBob.
-const S_KID = '#ffd9b8', S_TAN = '#f6c49c', S_TKID = '#f0b98a', S_DARK = '#8a5a3c', S_PALE = '#e6dcd6', S_WHITE = '#f2efe8', S_YEL = '#f7d03a', S_PEACH = '#f8c9a0', S_METAL = '#b9bcc8', S_TEAL = '#8fc9b8';
-const H_BLACK = '#241d2e', H_BROWN = '#6b4428', H_AUBURN = '#a8502a', H_BLOND = '#f0cf6a', H_GREY = '#b9bcc8', H_BLOND2 = '#f2d64a', H_LBROWN = '#a06a3a';
+const S_BONE = '#e2ded4', S_KID = '#ffd9b8', S_TAN = '#f6c49c', S_TKID = '#f0b98a', S_DARK = '#8a5a3c', S_PALE = '#e6dcd6', S_WHITE = '#f2efe8', S_YEL = '#f7d03a', S_PEACH = '#f8c9a0', S_METAL = '#b9bcc8', S_TEAL = '#8fc9b8';
+const H_BLACK = '#241d2e', H_BROWN = '#6b4428', H_AUBURN = '#a8502a', H_BLOND = '#f0cf6a', H_GREY = '#b9bcc8', H_BLOND2 = '#f2d64a', H_LBLOND = '#e8d27a', H_LBROWN = '#a06a3a';
 const SP_DEF = { skin: S_KID, hair: H_BLACK, hs: 0, hat: '', hc: '', hc2: '', coat: '#7a4a2a', coat2: '', pants: '#3a5a8c', shoe: '#1d1730', mitt: '', lower: 'pants', item: 0, blush: 0, body: '', glasses: 0, mustache: '', beard: '', freckles: 0, tie: '', apron: '', scarf: '', cape: '', crutch: 0, horns: 0, mask: 0,
   kind: '', nose: '', tail: '', collar: '', wings: '', shell: '', bigbrain: 0, oneeye: 0, buckteeth: 0, braces: 0, cigar: 0, antenna: 0, arrow: 0, hair2: 0, stripes: 0, stubble: 0, cheeks: 0, sailor: 0, cane: 0, patch: 0, medal: 0, rednose: 0 };
 const SP = [
@@ -470,9 +470,63 @@ const SP = [
   { n: 'Angela Anaconda', skin: '#f0d8b8', hair: H_BLACK, hs: 16, nose: 'round', freckles: 1, coat: '#e86f8a', coat2: '#c2506a', lower: 'skirt', pants: '#f4f4ec', shoe: '#2a2830', mitt: '#f0d8b8', blush: 1, item: 0 },
 ].map((c) => ({ ...SP_DEF, name: c.n, ...c }));
 const SP_BY_NAME = new Map(SP.map((c) => [c.name, c]));
+// Oude namen: agents die nog van de vorige ronde (South Park) in agents.json staan, houden hun eigen uiterlijk.
+const LEGACY = [
+  { n: 'Stan', hair: H_BLACK, hat: 'beanie', hc: '#2f6fd6', hc2: '#d83a2e', coat: '#8a5a34', coat2: '#6b4224', mitt: '#d83a2e', blush: 1, item: 1 },
+  { n: 'Kyle', hair: H_BLACK, hat: 'ushanka', hc: '#3d9a4d', hc2: '#2a7038', coat: '#e0762a', coat2: '#b2561c', mitt: '#3d9a4d', blush: 1, item: 2 },
+  { n: 'Cartman', hair: '#3a2a20', hs: 1, hat: 'beanie', hc: '#56c4e0', hc2: '#f2c744', coat: '#d83a2e', coat2: '#a82a22', mitt: '#f2c744', body: 'wide', blush: 1, item: 6 },
+  { n: 'Kenny', hair: H_LBROWN, hat: 'hood', coat: '#e07a1f', coat2: '#c0641a', pants: '#5a3e2a', shoe: '#3a2a1e', mitt: '#6b4a32', item: 0 },
+  { n: 'Butters', hair: H_BLOND, coat: '#7fc8e8', coat2: '#5aa8cc', mitt: '#7fc8e8', blush: 1, item: 2 },
+  { n: 'Randy', skin: S_TAN, hair: H_BLACK, mustache: H_BLACK, coat: '#9a7440', coat2: '#7a5a30', item: 1 },
+  { n: 'Sharon', hair: H_BROWN, hs: 2, coat: '#4f9a7a', coat2: '#3d7a60', blush: 1, item: 2 },
+  { n: 'Gerald', skin: S_TAN, hair: H_BLACK, glasses: 1, coat: '#5a7a9a', coat2: '#42596e', item: 0 },
+  { n: 'Sheila', hair: H_AUBURN, hs: 2, coat: '#3d8a4a', coat2: '#2c6a36', mitt: '#3d8a4a', blush: 1, item: 0 },
+  { n: 'Liane', hair: H_BLOND, hs: 3, coat: '#e86fa0', coat2: '#c2507e', blush: 1, item: 2 },
+  { n: 'Wendy', hair: H_BLACK, hs: 2, hat: 'beret', hc: '#e86fa0', hc2: '#c2507e', coat: '#8a5bd0', coat2: '#6a44aa', mitt: '#e86fa0', blush: 1, item: 2 },
+  { n: 'Mr. Garrison', skin: S_TAN, hair: H_BROWN, glasses: 1, mustache: H_BROWN, coat: '#e0a03a', coat2: '#b87a24', pants: '#5a4a3a', item: 1 },
+  { n: 'Mr. Mackey', skin: S_TAN, hair: H_BROWN, hs: 5, glasses: 1, coat: '#6a5a4a', coat2: '#4e4236', tie: '#3a6fc8', pants: '#4a4038', item: 1 },
+  { n: 'Chef', skin: S_DARK, hair: H_BLACK, hat: 'chef', hc: S_WHITE, coat: S_WHITE, coat2: '#cfccc2', mustache: H_BLACK, pants: '#3a5a8c', body: 'wide', item: 1 },
+  { n: 'Clyde', hair: H_BROWN, hs: 1, coat: '#4a6fd0', coat2: '#3452a0', mitt: '#4a6fd0', blush: 1, item: 0 },
+  { n: 'Craig', hair: H_BLACK, hat: 'beanie', hc: '#2f5fd0', hc2: '#f2c744', coat: '#2f6ea0', coat2: '#22507a', mitt: '#f2c744', blush: 1, item: 0 },
+  { n: 'Tweek', hair: H_LBLOND, hs: 4, coat: '#4f8a5a', coat2: '#3a6a44', pants: '#5a4a3a', mitt: '#4f8a5a', item: 1 },
+  { n: 'Tolkien', skin: S_DARK, hair: H_BLACK, coat: '#4a5fc8', coat2: '#3546a0', pants: '#c9b48a', mitt: '#4a5fc8', item: 0 },
+  { n: 'Jimmy', hair: H_LBROWN, hs: 1, coat: '#2f7ac0', coat2: '#225c96', pants: '#c9b48a', mitt: '#2f7ac0', crutch: 1, blush: 1, item: 0 },
+  { n: 'Timmy', hair: H_LBROWN, hs: 6, coat: '#4a9a4a', coat2: '#3a7a3a', mitt: '#4a9a4a', blush: 1, item: 0 },
+  { n: 'Scott Malkinson', hair: H_BLOND, hs: 1, coat: '#dfe8f0', coat2: '#8ab8d8', mitt: '#dfe8f0', item: 0 },
+  { n: 'Bebe', hair: H_BLOND, hs: 3, coat: '#e86fa0', coat2: '#c2507e', blush: 1, item: 2 },
+  { n: 'Red', hair: H_AUBURN, hs: 2, coat: '#2f7a7a', coat2: '#225c5c', mitt: '#2f7a7a', blush: 1, item: 0 },
+  { n: 'Heidi', hair: H_BROWN, hs: 3, coat: '#7a5bc8', coat2: '#5c44a0', blush: 1, item: 0 },
+  { n: 'Nichole', skin: S_DARK, hair: H_BLACK, hs: 3, coat: '#e86f8a', coat2: '#c2506a', mitt: '#e86f8a', blush: 1, item: 0 },
+  { n: 'Pip', hair: H_LBROWN, hs: 1, coat: '#7a3a4a', coat2: '#efe9dc', pants: '#5a4a3a', mitt: '#efe9dc', blush: 1, item: 0 },
+  { n: 'Ike', hair: H_BLACK, coat: '#3a8ac0', coat2: '#2a6a9a', mitt: '#d83a2e', item: 0 },
+  { n: 'Shelley', hair: H_BLOND, hs: 3, coat: '#8a4fc0', coat2: '#6a3a9a', blush: 1, item: 0 },
+  { n: 'Principal Victoria', skin: S_TAN, hair: H_GREY, hs: 7, glasses: 1, coat: '#8a7ab8', coat2: '#6a5c94', pants: '#5a5670', lower: 'skirt', item: 2 },
+  { n: 'PC Principal', skin: S_TKID, hair: H_BROWN, hs: 1, coat: '#3a6fc8', coat2: '#efe9dc', pants: '#c9b48a', body: 'wide', item: 5 },
+  { n: 'Mr. Adler', skin: S_TAN, hair: H_BROWN, hs: 5, mustache: H_BROWN, coat: '#b0603a', coat2: '#8a4a2a', pants: '#5a4a3a', item: 0 },
+  { n: 'Officer Barbrady', skin: S_TAN, hair: H_BROWN, hat: 'police', hc: '#2f4fa8', hc2: '#1f3a80', mustache: H_BROWN, coat: '#2f4fa8', coat2: '#1f3a80', pants: '#2a3a6a', mitt: '#1f3a80', item: 1 },
+  { n: 'Sergeant Yates', skin: S_DARK, hair: H_BLACK, hat: 'sheriff', hc: '#b8945a', hc2: '#8a6a3a', mustache: H_BLACK, coat: '#3a5a9a', coat2: '#2a447a', pants: '#2a3a6a', mitt: '#2a447a', item: 1 },
+  { n: 'Big Gay Al', hair: H_LBROWN, hs: 1, mustache: H_BROWN, coat: S_WHITE, coat2: '#e86fa0', tie: '#e86fa0', pants: '#3a5a8c', blush: 1, item: 2 },
+  { n: 'Ms. Choksondik', skin: S_TAN, hair: H_BROWN, hs: 7, glasses: 1, coat: '#c86fa8', coat2: '#a3508a', lower: 'skirt', pants: '#5a5670', blush: 1, item: 2 },
+  { n: 'Mr. Hankey', skin: '#8a5a3c', hair: '', hs: 8, hat: 'santa', hc: '#d83a2e', hc2: S_WHITE, coat: '#8a5a3c', coat2: '#6b4224', pants: '#8a5a3c', shoe: '#3a2a1e', mitt: '#8a5a3c', item: 0 },
+  { n: 'Santa', hair: S_WHITE, hat: 'santa', hc: '#d83a2e', hc2: S_WHITE, beard: 'big', coat: '#d83a2e', coat2: S_WHITE, pants: '#c03028', mitt: S_WHITE, body: 'wide', blush: 1, item: 1 },
+  { n: 'Death', skin: S_BONE, hair: '', hs: 8, hat: 'hood', hc: '#2a2438', hc2: '#4a4458', coat: '#2a2438', coat2: '#4a4458', pants: '#241d2e', mitt: '#4a4458', item: 0 },
+  { n: 'Dr. Mephesto', skin: S_TAN, hair: S_WHITE, hs: 5, glasses: 1, coat: S_WHITE, coat2: '#c8cad8', pants: '#5a5670', item: 4 },
+  { n: 'Tuong Lu Kim', skin: S_TKID, hair: H_BLACK, coat: S_WHITE, coat2: '#d83a2e', apron: '#d83a2e', pants: '#3a3a44', item: 1 },
+  { n: 'Jimbo', skin: S_TAN, hair: H_BROWN, hat: 'camo', hc: '#5a6a3a', hc2: '#3a4a2a', mustache: H_BROWN, coat: '#5a4a3a', coat2: '#3a3a2a', pants: '#3a4a5a', item: 0 },
+  { n: 'Ned', skin: S_TAN, hair: H_LBROWN, hat: 'camo', hc: '#6a5a3a', hc2: '#4a3e2a', mustache: H_BROWN, coat: '#7a6a4a', coat2: '#5a4e36', pants: '#4a4a3a', item: 0 },
+  { n: 'Terrance', hair: H_BROWN, hs: 1, hat: 'beanie', hc: '#3d9a4d', hc2: '#f2c744', coat: '#8a5a34', coat2: '#6b4224', mitt: '#f2c744', blush: 1, item: 0 },
+  { n: 'Phillip', hair: H_BLACK, hs: 1, hat: 'beanie', hc: '#d83a2e', hc2: S_WHITE, coat: '#5a6a8a', coat2: '#44506a', mitt: '#d83a2e', blush: 1, item: 0 },
+  { n: 'Scott Tenorman', hair: H_AUBURN, hs: 1, freckles: 1, coat: '#3a3a4a', coat2: '#2a2a38', mitt: '#3a3a4a', item: 0 },
+  { n: 'Trent Boyett', skin: S_TAN, hair: H_BLACK, coat: '#2a2830', coat2: '#4a4854', mitt: '#2a2830', item: 0 },
+  { n: 'Henrietta', skin: S_PALE, hair: H_BLACK, hs: 3, coat: '#4a3a6a', coat2: '#7a4fc0', lower: 'skirt', pants: '#2a2438', mitt: '#7a4fc0', item: 0 },
+  { n: 'Mintberry Crunch', hair: H_BLOND, hs: 1, mask: 1, coat: '#7a4fc0', coat2: '#7fe0b0', cape: '#7fe0b0', mitt: '#7fe0b0', pants: '#5a3a9a', item: 0 },
+  { n: 'Mayor McDaniels', skin: S_TAN, hair: '#e8c25a', hs: 2, coat: '#3a5fa8', coat2: S_WHITE, lower: 'skirt', pants: '#2f4a80', blush: 1, item: 2 },
+  { n: 'Al Gore', skin: S_TAN, hair: H_GREY, coat: '#3a3a4a', coat2: '#2a2a38', tie: '#d83a2e', pants: '#3a3a4a', item: 0 },
+].map((c) => ({ ...SP_DEF, name: c.n, ...c }));
+const LEGACY_BY_NAME = new Map(LEGACY.map((c) => [c.name, c]));
 
 function traits(seed) {
-  const c = SP_BY_NAME.get(seed) || SP[hash(String(seed)) % SP.length];
+  const c = SP_BY_NAME.get(seed) || LEGACY_BY_NAME.get(seed) || SP[hash(String(seed)) % SP.length];
   const h = hash(String(seed));
   return {
     c, name: c.name, skin: c.skin, hair: c.hair || H_BLACK, cloth: c.coat, cloth2: c.coat2 || tone(c.coat, -1),
