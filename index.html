@@ -1670,15 +1670,22 @@ function floorGrid(self) {
     for (let cy = Math.max(0, Math.floor(y0 / CELL)); cy <= Math.min(rows - 1, Math.floor(y1 / CELL)); cy++)
       for (let cx = Math.max(0, Math.floor(x0 / CELL)); cx <= Math.min(cols - 1, Math.floor(x1 / CELL)); cx++) g[cy * cols + cx] = 1;
   };
-  // de vaste architectuur van de achtergrond is dicht: bovenmuur, linkerkolom, ondermuur en het serverhok
+  // de vaste architectuur van de achtergrond is dicht: bovenmuur, ondermuur, de muren van de koffiehoek
+  // (met de doorgang erin), de vergaderkamer, de kasten, de planten en het serverhok. De koffiehoek zelf
+  // en het middenpad blijven juist open, zodat er echt naartoe gelopen kan worden.
   const o = office, FX = bg.fx, FY = bg.fy;
-  block(0, 0, W, FY(135)); block(0, 0, FX(276), FY(560)); block(0, 0, FX(365), H);
-  block(0, FY(900), W, H); block(o.x + o.w, 0, W, H);
+  block(0, 0, W, FY(135)); block(0, FY(900), W, H); block(o.x + o.w, 0, W, H);
+  block(0, FY(135), FX(256), FY(198));                                                              // de koffiebar
+  block(FX(256), FY(135), FX(284), FY(298)); block(FX(256), FY(362), FX(284), FY(560));              // muur koffiehoek, met doorgang
+  block(0, FY(560), FX(366), FY(1024));                                                             // vergaderkamer
+  block(FX(292), FY(170), FX(398), FY(330)); block(FX(718), FY(162), FX(892), FY(318));              // kast en printer
+  block(FX(1252), FY(158), W, H); block(FX(1230), FY(350), W, H);                                   // serverrek, planten en kast rechts
+  block(FX(368), FY(356), FX(438), FY(506));                                                        // plant links
   // de entree onderin is vrij
   for (let cy = Math.max(0, Math.floor((FY(880)) / CELL)); cy <= Math.min(rows - 1, Math.floor(FY(910) / CELL)); cy++)
-    for (let cx = Math.floor(FX(690) / CELL); cx <= Math.floor(FX(840) / CELL); cx++) if (cx >= 0 && cx < cols) g[cy * cols + cx] = 0;
-  if (lounge) block(lounge.x + 2, lounge.y, lounge.x + lounge.w, FY(196));                          // de koffiebar
+    for (let cx = Math.floor(FX(700) / CELL); cx <= Math.floor(FX(830) / CELL); cx++) if (cx >= 0 && cx < cols) g[cy * cols + cx] = 0;
   block(FX(30), FY(300), FX(66), FY(410)); block(FX(96), FY(436), FX(152), FY(542));                 // dartbord en tafelvoetbal
+  block(FX(20), FY(520), FX(140), FY(560)); block(FX(200), FY(520), FX(250), FY(560));               // zitje en plant in de koffiehoek
   const G = games();
   if (G) { block(G.fx - 9, G.ftop - 3, G.fx + 9, G.ftop + 37); block(G.board.x - 6, G.board.y - 6, G.board.x + 6, G.board.y + 28); }   // tafelvoetbal en dartbord
   // elk bureau dat er staat, behalve dat van jezelf
@@ -1898,9 +1905,8 @@ function drawWalker(w, t) {
   ctx.translate(fx, fy - hop); ctx.rotate(ang); ctx.translate(-fx, -fy);
   drawLower(w, x, y, 0);
   ctx.drawImage(devFrame(w.a.name, { blink: 0, hands: 0, mood: w.route === 'out' || w.lounge ? 'happy' : 'n', wave: 0 }), x, y - 3);
-  // Zijn bureau draagt hij alleen mee naar een nieuwe werkplek; naar de koffiehoek of de vergaderkamer
-  // gaat hij met lege handen en laat hij zijn bureau gewoon staan (dat blijft daar leeg achter).
-  if (!w.lounge && w.deskX === undefined) { ctx.drawImage(deskFrame(w.a.name, 'empty'), x - DDX, y - DDY); drawEngineMark(x, y, w.a.engine); }
+  // Een lopende agent draagt nooit een bureau: het bureau blijft op zijn werkplek staan (alleen wie op zijn
+  // plek zit tekent het, in drawWorker; bij de koffie tekent drawEmptyDesk het lege bureau).
   ctx.restore();
 }
 
