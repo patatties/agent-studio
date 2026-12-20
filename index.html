@@ -369,7 +369,7 @@ class Pix {
   }
 }
 
-// ───────────────────────── developers: South Park-personages ─────────────────────────
+// ───────────────────────── developers: tekenfilmfiguren ─────────────────────────
 const UW = 34, UH = 38, OX = 9, OY = 7;           // sprite-eenheid; (hx,hy)=(0,0) is linksboven van het hoofd
 const CLOTH = ['#e0564a', '#f08a3c', '#f2c744', '#58b368', '#2fa59a', '#4a8fe0', '#6a5be0', '#b05bd0', '#e86fa0', '#5d6688', '#f1ede4', '#3b3f58'];
 const WOOD = ['#c8935a', '#a9744a', '#d9b77e', '#94705c', '#e4ded2'];
@@ -379,62 +379,95 @@ const se = (hx, hy, a, b, cx = 6.5, cy = 5.5, n = 2.8) => Math.pow(Math.abs((hx 
 const inHead = (hx, hy) => se(hx, hy, 8.6, 7.6, 6.5, 5.5, 2.3);
 const circ = (hx, hy, cx, cy, r) => (hx - cx) ** 2 + (hy - cy) ** 2 <= r * r;
 
-// Vijftig bekende karakters uit South Park, in dezelfde pixelstijl als de rest van het kantoor.
-// Naam en uiterlijk horen bij elkaar: heet je Stan, dan zie je eruit als Stan.
-const S_KID = '#ffd9b8', S_TAN = '#f6c49c', S_TKID = '#f0b98a', S_DARK = '#8a5a3c', S_PALE = '#e6dcd6', S_RED = '#d6423a', S_BONE = '#e2ded4', S_WHITE = '#f2efe8';
-const H_BLACK = '#241d2e', H_BROWN = '#6b4428', H_AUBURN = '#a8502a', H_BLOND = '#f0cf6a', H_GREY = '#b9bcc8', H_LBLOND = '#e8d27a', H_LBROWN = '#a06a3a';
-const SP_DEF = { skin: S_KID, hair: H_BLACK, hs: 0, hat: '', hc: '', hc2: '', coat: '#7a4a2a', coat2: '', pants: '#3a5a8c', shoe: '#1d1730', mitt: '', lower: 'pants', item: 0, blush: 0, body: '', glasses: 0, mustache: '', beard: '', freckles: 0, tie: '', apron: '', scarf: '', cape: '', crutch: 0, horns: 0, mask: 0 };
+// Tachtig bekende tekenfilmfiguren uit de jaren 90/00, in dezelfde pixelstijl als de rest van het kantoor.
+// Naam en uiterlijk horen bij elkaar: heet je SpongeBob, dan zie je eruit als SpongeBob.
+const S_KID = '#ffd9b8', S_TAN = '#f6c49c', S_TKID = '#f0b98a', S_DARK = '#8a5a3c', S_PALE = '#e6dcd6', S_WHITE = '#f2efe8', S_YEL = '#f7d03a', S_PEACH = '#f8c9a0', S_METAL = '#b9bcc8', S_TEAL = '#8fc9b8';
+const H_BLACK = '#241d2e', H_BROWN = '#6b4428', H_AUBURN = '#a8502a', H_BLOND = '#f0cf6a', H_GREY = '#b9bcc8', H_BLOND2 = '#f2d64a', H_LBROWN = '#a06a3a';
+const SP_DEF = { skin: S_KID, hair: H_BLACK, hs: 0, hat: '', hc: '', hc2: '', coat: '#7a4a2a', coat2: '', pants: '#3a5a8c', shoe: '#1d1730', mitt: '', lower: 'pants', item: 0, blush: 0, body: '', glasses: 0, mustache: '', beard: '', freckles: 0, tie: '', apron: '', scarf: '', cape: '', crutch: 0, horns: 0, mask: 0,
+  kind: '', nose: '', tail: '', collar: '', wings: '', shell: '', bigbrain: 0, oneeye: 0, buckteeth: 0, braces: 0, cigar: 0, antenna: 0, arrow: 0, hair2: 0, stripes: 0, stubble: 0, cheeks: 0, sailor: 0, cane: 0, patch: 0, medal: 0, rednose: 0 };
 const SP = [
-  { n: 'Stan', hair: H_BLACK, hat: 'beanie', hc: '#2f6fd6', hc2: '#d83a2e', coat: '#8a5a34', coat2: '#6b4224', mitt: '#d83a2e', blush: 1, item: 1 },
-  { n: 'Kyle', hair: H_BLACK, hat: 'ushanka', hc: '#3d9a4d', hc2: '#2a7038', coat: '#e0762a', coat2: '#b2561c', mitt: '#3d9a4d', blush: 1, item: 2 },
-  { n: 'Cartman', hair: '#3a2a20', hs: 1, hat: 'beanie', hc: '#56c4e0', hc2: '#f2c744', coat: '#d83a2e', coat2: '#a82a22', mitt: '#f2c744', body: 'wide', blush: 1, item: 6 },
-  { n: 'Kenny', hair: H_LBROWN, hat: 'hood', coat: '#e07a1f', coat2: '#c0641a', pants: '#5a3e2a', shoe: '#3a2a1e', mitt: '#6b4a32', item: 0 },
-  { n: 'Butters', hair: H_BLOND, coat: '#7fc8e8', coat2: '#5aa8cc', mitt: '#7fc8e8', blush: 1, item: 2 },
-  { n: 'Randy', skin: S_TAN, hair: H_BLACK, mustache: H_BLACK, coat: '#9a7440', coat2: '#7a5a30', item: 1 },
-  { n: 'Sharon', hair: H_BROWN, hs: 2, coat: '#4f9a7a', coat2: '#3d7a60', blush: 1, item: 2 },
-  { n: 'Gerald', skin: S_TAN, hair: H_BLACK, glasses: 1, coat: '#5a7a9a', coat2: '#42596e', item: 0 },
-  { n: 'Sheila', hair: H_AUBURN, hs: 2, coat: '#3d8a4a', coat2: '#2c6a36', mitt: '#3d8a4a', blush: 1, item: 0 },
-  { n: 'Liane', hair: H_BLOND, hs: 3, coat: '#e86fa0', coat2: '#c2507e', blush: 1, item: 2 },
-  { n: 'Wendy', hair: H_BLACK, hs: 2, hat: 'beret', hc: '#e86fa0', hc2: '#c2507e', coat: '#8a5bd0', coat2: '#6a44aa', mitt: '#e86fa0', blush: 1, item: 2 },
+  // 1-50
+  { n: 'SpongeBob', kind: 'sponge', skin: '#f7d84a', hair: '', hs: 8, tie: '#d83a2e', pants: '#8a5a2e', shoe: '#2a2430', mitt: '#f7d84a', item: 0 },
+  { n: 'Pikachu', kind: 'pika', skin: '#f7d03a', hair: '', hs: 8, coat: '#f7d03a', pants: '#f7d03a', shoe: '#e0b02a', mitt: '#f7d03a', cheeks: 1, item: 0 },
+  { n: 'Homer Simpson', skin: S_YEL, hair: S_YEL, hs: 8, hair2: 1, stubble: 1, coat: '#f4f4ec', coat2: '#d8d8d0', pants: '#3a5a9a', shoe: '#6b4a35', mitt: S_YEL, body: 'wide', item: 6 },
+  { n: 'Eric Cartman', hair: '#3a2a20', hs: 1, hat: 'beanie', hc: '#56c4e0', hc2: '#f2c744', coat: '#d83a2e', coat2: '#a82a22', mitt: '#f2c744', body: 'wide', blush: 1, item: 6 },
+  { n: 'Patrick Ster', kind: 'star', skin: '#f09ab8', hair: '', hs: 8, coat: '#f09ab8', pants: '#7ac04a', lower: 'shorts', shoe: '#e07a9a', mitt: '#f09ab8', item: 0 },
+  { n: 'Bart Simpson', skin: S_YEL, hair: S_YEL, hs: 4, coat: '#e0562e', coat2: '#b8401e', pants: '#3a5a9c', lower: 'shorts', shoe: '#3a6fd0', mitt: S_YEL, item: 0 },
+  { n: 'Peter Griffin', skin: S_PEACH, hair: H_BROWN, glasses: 1, coat: '#f4f4ec', coat2: '#d8d8d0', pants: '#4a8a3a', shoe: '#3a2a1e', mitt: S_PEACH, body: 'wide', item: 0 },
+  { n: 'Kenny McCormick', hair: H_LBROWN, hat: 'hood', coat: '#e07a1f', coat2: '#c0641a', pants: '#5a3e2a', shoe: '#3a2a1e', mitt: '#6b4a32', item: 0 },
+  { n: 'Ash Ketchum', hair: H_BLACK, hs: 1, hat: 'cap', hc: '#d83a2e', hc2: '#f4f4ec', coat: '#3a6fd0', coat2: '#f4f4ec', pants: '#3a5a8c', shoe: '#d83a2e', mitt: '#3d9a4d', blush: 1, item: 0 },
+  { n: 'Johnny Bravo', skin: S_TAN, hair: H_BLOND2, hs: 13, glasses: 2, coat: '#2a2830', coat2: '#4a4854', pants: '#3a5a9c', shoe: '#1d1730', mitt: S_TAN, body: 'wide', item: 0 },
+  { n: 'Shin Chan', skin: '#f6c49a', hair: H_BLACK, coat: '#d83a2e', coat2: '#a82a22', pants: '#f2c744', lower: 'shorts', shoe: '#f4f4ec', mitt: '#f6c49a', blush: 1, item: 0 },
+  { n: 'Stewie Griffin', kind: 'football', skin: S_PEACH, hair: H_BROWN, hs: 0, hair2: 1, coat: '#d83a2e', coat2: '#f2c744', pants: '#d83a2e', lower: 'shorts', shoe: '#f4f4ec', mitt: S_PEACH, item: 0 },
+  { n: 'Goku', skin: S_TAN, hair: H_BLOND2, hs: 11, coat: '#e0762a', coat2: '#3a5fc0', pants: '#e0762a', shoe: '#3a5fc0', mitt: S_TAN, item: 0 },
+  { n: 'Dexter', skin: S_TAN, hair: '#e07a2a', glasses: 1, coat: '#f4f2ec', coat2: '#d8d5cc', pants: '#5a5670', shoe: '#1d1730', mitt: '#9a5bd0', item: 4 },
+  { n: 'Octo Tentakel', kind: 'squid', skin: S_TEAL, hair: '', hs: 8, nose: 'long', coat: '#8a6a4a', coat2: '#6b5038', pants: S_TEAL, shoe: S_TEAL, mitt: S_TEAL, item: 0 },
+  { n: 'Timmy Turner', hair: H_BROWN, hs: 1, hat: 'beanie', hc: '#e86fa0', hc2: '#f4f4ec', buckteeth: 1, coat: '#f4f4ec', coat2: '#d8d8d0', pants: '#3a5a8c', mitt: S_KID, blush: 1, item: 0 },
+  { n: 'Scooby-Doo', kind: 'dog', skin: '#a86a3a', hair: '#8a5228', hs: 8, coat: '#a86a3a', pants: '#a86a3a', shoe: '#8a5228', mitt: '#a86a3a', collar: '#2f6fd6', tail: '#8a5228', item: 0 },
+  { n: 'Bugs Bunny', kind: 'bunny', skin: '#a7aec2', hair: '#8a90a6', hs: 8, coat: '#a7aec2', pants: '#a7aec2', shoe: '#a7aec2', mitt: '#f4f4ec', item: 0 },
+  { n: 'Donald Duck', kind: 'duck', skin: '#f4f4ec', hair: '', hs: 8, hat: 'sailor', hc: '#3a5fc8', hc2: '#f4f4ec', coat: '#3a5fc8', coat2: '#f4f4ec', pants: '#f4f4ec', shoe: '#f0a02a', mitt: '#f4f4ec', sailor: 1, item: 0 },
+  { n: 'Aang', skin: S_TAN, hair: '', hs: 8, arrow: 1, coat: '#e0a03a', coat2: '#f2c744', pants: '#e0a03a', shoe: '#8a5a2e', mitt: S_TAN, item: 0 },
+  { n: 'Jimmy Neutron', hair: H_BROWN, hs: 13, coat: '#f4f4ec', coat2: '#d83a2e', pants: '#3a5a8c', shoe: '#3a5a8c', mitt: S_KID, blush: 1, item: 0, medal: 1 },
+  { n: 'Bender', kind: 'robot', skin: '#c8ccd6', hair: '', hs: 8, antenna: 1, cigar: 1, oneeye: 1, coat: '#a7aec2', coat2: '#8a90a6', pants: '#a7aec2', shoe: '#8a90a6', mitt: S_METAL, item: 0 },
+  { n: 'Shaggy', skin: S_TAN, hair: H_BROWN, hs: 1, beard: H_BROWN, coat: '#4a9a3a', coat2: '#3a7a2a', pants: '#8a5a34', shoe: '#5a3e2a', mitt: S_TAN, item: 0 },
+  { n: 'Dagobert Duck', kind: 'duck', skin: '#f4f4ec', hair: '', hs: 8, hat: 'tophat', hc: '#2a2830', hc2: '#d83a2e', glasses: 1, coat: '#d83a2e', coat2: '#2a2830', pants: '#f4f4ec', shoe: '#f0a02a', mitt: '#f4f4ec', cane: 1, item: 0 },
+  { n: 'Kyle Broflovski', hair: H_BLACK, hat: 'ushanka', hc: '#3d9a4d', hc2: '#2a7038', coat: '#e0762a', coat2: '#b2561c', mitt: '#3d9a4d', blush: 1, item: 2 },
+  { n: 'Stan Marsh', hair: H_BLACK, hat: 'beanie', hc: '#2f6fd6', hc2: '#d83a2e', coat: '#8a5a34', coat2: '#6b4224', mitt: '#d83a2e', blush: 1, item: 1 },
+  { n: 'Clover', hair: H_BLOND, hs: 3, coat: '#d83a2e', coat2: '#a82a22', pants: '#d83a2e', shoe: '#2a2830', mitt: '#d83a2e', blush: 1, item: 0 },
+  { n: 'Alfred Jodocus Kwak', kind: 'duck', skin: '#f2d84a', hair: '', hs: 8, coat: '#f2d84a', scarf: '#d83a2e', pants: '#f2d84a', shoe: '#f0a02a', mitt: '#f2d84a', item: 0 },
+  { n: 'Garfield', kind: 'cat', skin: '#e08a2a', hair: '#b0661a', hs: 8, stripes: 1, coat: '#e08a2a', pants: '#e08a2a', shoe: '#e08a2a', mitt: '#e08a2a', tail: '#b0661a', body: 'wide', item: 0 },
+  { n: 'Otto Rocket', skin: S_TAN, hair: '#c0502a', hs: 15, glasses: 2, coat: '#3a8ac0', coat2: '#f4f4ec', pants: '#c9b48a', shoe: '#3a2a1e', mitt: S_TAN, item: 0 },
+  { n: 'Kim Possible', hair: '#e07a2a', hs: 3, coat: '#2a2830', coat2: '#3a3a44', pants: '#8a8a5a', shoe: '#2a2830', mitt: '#2a2830', blush: 1, item: 0 },
+  { n: 'Vegeta', skin: S_TAN, hair: H_BLACK, hs: 12, coat: '#2f5fc8', coat2: '#f4f4ec', pants: '#2f5fc8', shoe: '#f4f4ec', mitt: '#f4f4ec', item: 0 },
+  { n: 'Brian Griffin', kind: 'dog', skin: '#f4f2ec', hair: '#d8d5cc', hs: 8, coat: '#f4f2ec', pants: '#f4f2ec', shoe: '#d8d5cc', mitt: '#f4f2ec', collar: '#d83a2e', tail: '#d8d5cc', item: 0 },
+  { n: 'Arnold', kind: 'football', skin: S_TAN, hair: H_BROWN, hs: 0, hat: 'tinycap', hc: '#3a5fc8', hc2: '#f4f4ec', coat: '#4a6fd0', coat2: '#3452a0', pants: '#5a4a3a', shoe: '#f4f4ec', mitt: S_TAN, item: 0 },
+  { n: 'Courage', kind: 'dog', skin: '#e88aa8', hair: '#2a2830', hs: 8, coat: '#e88aa8', pants: '#e88aa8', shoe: '#d06a8a', mitt: '#e88aa8', tail: '#e88aa8', item: 0 },
+  { n: 'Inspector Gadget', skin: S_TAN, hair: H_GREY, hat: 'fedora', hc: '#8a8a94', hc2: '#4a4a54', antenna: 1, coat: '#8a8a94', coat2: '#5a5a64', pants: '#5a5a64', shoe: '#2a2830', mitt: '#c8cad8', item: 0 },
+  { n: 'Yugi Muto', hair: H_BLACK, hs: 11, coat: '#3a4a8a', coat2: '#2a3566', pants: '#3a4a8a', shoe: '#2a2830', mitt: S_TAN, medal: 1, item: 0 },
+  { n: 'Dee Dee', hair: H_BLOND, hs: 16, coat: '#e86fa0', coat2: '#c2507e', lower: 'skirt', pants: '#f4f4ec', shoe: '#e86fa0', mitt: '#e86fa0', blush: 1, item: 0 },
+  { n: 'Bubbles', hair: H_BLOND, hs: 16, coat: '#4a8fe0', coat2: '#2f6fd0', lower: 'skirt', pants: '#f4f4ec', shoe: '#2a2830', mitt: '#4a8fe0', blush: 1, item: 0 },
+  { n: 'Danny Phantom', hair: '#f4f6fa', hs: 4, coat: '#2a2830', coat2: '#f4f6fa', pants: '#2a2830', shoe: '#f4f6fa', mitt: '#f4f6fa', item: 0 },
+  { n: 'Mojo Jojo', kind: 'monkey', skin: '#4a9a4a', hair: '', hs: 8, bigbrain: 1, cape: '#7a4fc0', coat: '#4a9a4a', coat2: '#3a7a3a', pants: '#4a9a4a', shoe: '#3a7a3a', mitt: '#4a9a4a', item: 0 },
+  { n: 'Dommel', kind: 'dog', skin: '#f4f2ec', hair: '#d8d5cc', hs: 8, rednose: 1, coat: '#f4f2ec', pants: '#f4f2ec', shoe: '#d8d5cc', mitt: '#f4f2ec', tail: '#d8d5cc', body: 'wide', item: 0 },
+  { n: 'Boes', kind: 'cow', skin: '#3a3a44', hair: '#2a2830', hs: 8, horns: 1, coat: '#3a3a44', apron: '#4a6fd0', pants: '#3a3a44', shoe: '#2a2830', mitt: '#3a3a44', item: 0 },
+  { n: 'Sharon Spitz', hair: H_BLOND, hs: 2, braces: 1, coat: '#4f9a8a', coat2: '#3a7a6a', pants: '#3a5a8c', shoe: '#2a2830', blush: 1, item: 0 },
+  { n: 'Cow', kind: 'cow', skin: '#d0563a', hair: '#a83a24', hs: 8, horns: 1, cape: '#d83a2e', coat: '#d0563a', pants: '#d0563a', shoe: '#a83a24', mitt: '#d0563a', item: 0 },
+  { n: 'Meneer Crocker', skin: S_TKID, hair: H_BLACK, hs: 6, glasses: 1, coat: '#f4f4ec', tie: '#3d9a4d', coat2: '#d8d8d0', pants: '#5a4a3a', shoe: '#2a2830', mitt: S_TKID, item: 0 },
+  { n: 'The Brain', kind: 'mouse', skin: '#e8e4dc', hair: '#d0ccc4', hs: 8, coat: '#e8e4dc', pants: '#e8e4dc', shoe: '#d0ccc4', mitt: '#e8e4dc', tail: '#e8a0b8', item: 0 },
+  { n: 'Eek!', kind: 'cat', skin: '#a06fd0', hair: '#7a4fb0', hs: 8, coat: '#a06fd0', pants: '#a06fd0', shoe: '#7a4fb0', mitt: '#a06fd0', tail: '#7a4fb0', item: 0 },
+  { n: 'Andy Larkin', hair: H_BROWN, hs: 1, coat: '#2f7ac0', coat2: '#225c96', pants: '#3a5a8c', shoe: '#2a2830', blush: 1, item: 0 },
+  { n: 'Tito Makani', skin: '#c98a5e', hair: H_BLACK, coat: '#e0762a', coat2: '#f2c744', lower: 'shorts', pants: '#4a8a3a', shoe: '#8a5a2e', mitt: '#c98a5e', item: 0 },
+  // 51-80
+  { n: 'Randy Marsh', skin: S_TAN, hair: H_BLACK, mustache: H_BLACK, coat: '#9a7440', coat2: '#7a5a30', item: 1 },
+  { n: 'Cosmo', kind: 'fairy', hair: '#8ad04a', hs: 1, wings: '#e4eef4', coat: '#4aa84a', coat2: '#f2c744', pants: '#4aa84a', shoe: '#3a8a3a', mitt: S_KID, blush: 1, item: 0 },
+  { n: 'Ed', skin: S_TAN, hair: H_BLACK, hs: 1, coat: '#f2c744', coat2: '#d83a2e', pants: '#3a5a8c', shoe: '#2a2830', mitt: S_TAN, item: 0 },
+  { n: 'Butters Stotch', hair: H_BLOND, coat: '#7fc8e8', coat2: '#5aa8cc', mitt: '#7fc8e8', blush: 1, item: 2 },
+  { n: 'Wanda', kind: 'fairy', hair: '#e86fa0', hs: 2, wings: '#e4eef4', coat: '#e86fa0', coat2: '#f2c744', pants: '#e86fa0', shoe: '#c2507e', mitt: S_KID, blush: 1, item: 0 },
+  { n: 'Edd (Double D)', skin: S_TAN, hair: H_BLACK, hat: 'beanie', hc: '#2a2830', hc2: '#d83a2e', coat: '#d83a2e', coat2: '#a82a22', pants: '#3a5a8c', shoe: '#2a2830', mitt: S_TAN, item: 0 },
   { n: 'Mr. Garrison', skin: S_TAN, hair: H_BROWN, glasses: 1, mustache: H_BROWN, coat: '#e0a03a', coat2: '#b87a24', pants: '#5a4a3a', item: 1 },
+  { n: 'Meneer Krabs', kind: 'crab', skin: '#d83a2e', hair: '', hs: 8, coat: '#7fc8e8', coat2: '#5aa8cc', pants: '#2f5fc8', shoe: '#1d1730', mitt: '#d83a2e', item: 0 },
+  { n: 'Eddy', skin: S_TAN, hair: H_BLACK, hs: 1, coat: '#f2c744', coat2: '#3a5a8c', pants: '#3a5a8c', shoe: '#2a2830', mitt: S_TAN, item: 0 },
   { n: 'Mr. Mackey', skin: S_TAN, hair: H_BROWN, hs: 5, glasses: 1, coat: '#6a5a4a', coat2: '#4e4236', tie: '#3a6fc8', pants: '#4a4038', item: 1 },
+  { n: 'Plankton', kind: 'plankton', skin: '#4a9a6a', hair: '', hs: 8, oneeye: 1, antenna: 1, coat: '#4a9a6a', pants: '#3a7a52', shoe: '#3a7a52', mitt: '#4a9a6a', item: 0 },
+  { n: 'I.R. Baboon', kind: 'monkey', skin: '#8a5a3c', hair: '', hs: 8, coat: '#3a5fc8', coat2: '#f2c744', pants: '#3a3a44', shoe: '#2a2830', mitt: '#8a5a3c', item: 0 },
   { n: 'Chef', skin: S_DARK, hair: H_BLACK, hat: 'chef', hc: S_WHITE, coat: S_WHITE, coat2: '#cfccc2', mustache: H_BLACK, pants: '#3a5a8c', body: 'wide', item: 1 },
-  { n: 'Clyde', hair: H_BROWN, hs: 1, coat: '#4a6fd0', coat2: '#3452a0', mitt: '#4a6fd0', blush: 1, item: 0 },
-  { n: 'Craig', hair: H_BLACK, hat: 'beanie', hc: '#2f5fd0', hc2: '#f2c744', coat: '#2f6ea0', coat2: '#22507a', mitt: '#f2c744', blush: 1, item: 0 },
-  { n: 'Tweek', hair: H_LBLOND, hs: 4, coat: '#4f8a5a', coat2: '#3a6a44', pants: '#5a4a3a', mitt: '#4f8a5a', item: 1 },
-  { n: 'Tolkien', skin: S_DARK, hair: H_BLACK, coat: '#4a5fc8', coat2: '#3546a0', pants: '#c9b48a', mitt: '#4a5fc8', item: 0 },
-  { n: 'Jimmy', hair: H_LBROWN, hs: 1, coat: '#2f7ac0', coat2: '#225c96', pants: '#c9b48a', mitt: '#2f7ac0', crutch: 1, blush: 1, item: 0 },
-  { n: 'Timmy', hair: H_LBROWN, hs: 6, coat: '#4a9a4a', coat2: '#3a7a3a', mitt: '#4a9a4a', blush: 1, item: 0 },
-  { n: 'Scott Malkinson', hair: H_BLOND, hs: 1, coat: '#dfe8f0', coat2: '#8ab8d8', mitt: '#dfe8f0', item: 0 },
-  { n: 'Bebe', hair: H_BLOND, hs: 3, coat: '#e86fa0', coat2: '#c2507e', blush: 1, item: 2 },
-  { n: 'Red', hair: H_AUBURN, hs: 2, coat: '#2f7a7a', coat2: '#225c5c', mitt: '#2f7a7a', blush: 1, item: 0 },
-  { n: 'Heidi', hair: H_BROWN, hs: 3, coat: '#7a5bc8', coat2: '#5c44a0', blush: 1, item: 0 },
-  { n: 'Nichole', skin: S_DARK, hair: H_BLACK, hs: 3, coat: '#e86f8a', coat2: '#c2506a', mitt: '#e86f8a', blush: 1, item: 0 },
-  { n: 'Pip', hair: H_LBROWN, hs: 1, coat: '#7a3a4a', coat2: '#efe9dc', pants: '#5a4a3a', mitt: '#efe9dc', blush: 1, item: 0 },
-  { n: 'Ike', hair: H_BLACK, coat: '#3a8ac0', coat2: '#2a6a9a', mitt: '#d83a2e', item: 0 },
-  { n: 'Shelley', hair: H_BLOND, hs: 3, coat: '#8a4fc0', coat2: '#6a3a9a', blush: 1, item: 0 },
-  { n: 'Principal Victoria', skin: S_TAN, hair: H_GREY, hs: 7, glasses: 1, coat: '#8a7ab8', coat2: '#6a5c94', pants: '#5a5670', lower: 'skirt', item: 2 },
-  { n: 'PC Principal', skin: S_TKID, hair: H_BROWN, hs: 1, coat: '#3a6fc8', coat2: '#efe9dc', pants: '#c9b48a', body: 'wide', item: 5 },
-  { n: 'Mr. Adler', skin: S_TAN, hair: H_BROWN, hs: 5, mustache: H_BROWN, coat: '#b0603a', coat2: '#8a4a2a', pants: '#5a4a3a', item: 0 },
-  { n: 'Officer Barbrady', skin: S_TAN, hair: H_BROWN, hat: 'police', hc: '#2f4fa8', hc2: '#1f3a80', mustache: H_BROWN, coat: '#2f4fa8', coat2: '#1f3a80', pants: '#2a3a6a', mitt: '#1f3a80', item: 1 },
-  { n: 'Sergeant Yates', skin: S_DARK, hair: H_BLACK, hat: 'sheriff', hc: '#b8945a', hc2: '#8a6a3a', mustache: H_BLACK, coat: '#3a5a9a', coat2: '#2a447a', pants: '#2a3a6a', mitt: '#2a447a', item: 1 },
-  { n: 'Big Gay Al', hair: H_LBROWN, hs: 1, mustache: H_BROWN, coat: S_WHITE, coat2: '#e86fa0', tie: '#e86fa0', pants: '#3a5a8c', blush: 1, item: 2 },
-  { n: 'Ms. Choksondik', skin: S_TAN, hair: H_BROWN, hs: 7, glasses: 1, coat: '#c86fa8', coat2: '#a3508a', lower: 'skirt', pants: '#5a5670', blush: 1, item: 2 },
-  { n: 'Mr. Hankey', skin: '#8a5a3c', hair: '', hs: 8, hat: 'santa', hc: '#d83a2e', hc2: S_WHITE, coat: '#8a5a3c', coat2: '#6b4224', pants: '#8a5a3c', shoe: '#3a2a1e', mitt: '#8a5a3c', item: 0 },
-  { n: 'Santa', hair: S_WHITE, hat: 'santa', hc: '#d83a2e', hc2: S_WHITE, beard: 'big', coat: '#d83a2e', coat2: S_WHITE, pants: '#c03028', mitt: S_WHITE, body: 'wide', blush: 1, item: 1 },
-  { n: 'Death', skin: S_BONE, hair: '', hs: 8, hat: 'hood', hc: '#2a2438', hc2: '#4a4458', coat: '#2a2438', coat2: '#4a4458', pants: '#241d2e', mitt: '#4a4458', item: 0 },
-  { n: 'Dr. Mephesto', skin: S_TAN, hair: S_WHITE, hs: 5, glasses: 1, coat: S_WHITE, coat2: '#c8cad8', pants: '#5a5670', item: 4 },
-  { n: 'Tuong Lu Kim', skin: S_TKID, hair: H_BLACK, coat: S_WHITE, coat2: '#d83a2e', apron: '#d83a2e', pants: '#3a3a44', item: 1 },
-  { n: 'Jimbo', skin: S_TAN, hair: H_BROWN, hat: 'camo', hc: '#5a6a3a', hc2: '#3a4a2a', mustache: H_BROWN, coat: '#5a4a3a', coat2: '#3a3a2a', pants: '#3a4a5a', item: 0 },
-  { n: 'Ned', skin: S_TAN, hair: H_LBROWN, hat: 'camo', hc: '#6a5a3a', hc2: '#4a3e2a', mustache: H_BROWN, coat: '#7a6a4a', coat2: '#5a4e36', pants: '#4a4a3a', item: 0 },
-  { n: 'Terrance', hair: H_BROWN, hs: 1, hat: 'beanie', hc: '#3d9a4d', hc2: '#f2c744', coat: '#8a5a34', coat2: '#6b4224', mitt: '#f2c744', blush: 1, item: 0 },
-  { n: 'Phillip', hair: H_BLACK, hs: 1, hat: 'beanie', hc: '#d83a2e', hc2: S_WHITE, coat: '#5a6a8a', coat2: '#44506a', mitt: '#d83a2e', blush: 1, item: 0 },
-  { n: 'Scott Tenorman', hair: H_AUBURN, hs: 1, freckles: 1, coat: '#3a3a4a', coat2: '#2a2a38', mitt: '#3a3a4a', item: 0 },
-  { n: 'Trent Boyett', skin: S_TAN, hair: H_BLACK, coat: '#2a2830', coat2: '#4a4854', mitt: '#2a2830', item: 0 },
-  { n: 'Henrietta', skin: S_PALE, hair: H_BLACK, hs: 3, coat: '#4a3a6a', coat2: '#7a4fc0', lower: 'skirt', pants: '#2a2438', mitt: '#7a4fc0', item: 0 },
-  { n: 'Mintberry Crunch', hair: H_BLOND, hs: 1, mask: 1, coat: '#7a4fc0', coat2: '#7fe0b0', cape: '#7fe0b0', mitt: '#7fe0b0', pants: '#5a3a9a', item: 0 },
-  { n: 'Mayor McDaniels', skin: S_TAN, hair: '#e8c25a', hs: 2, coat: '#3a5fa8', coat2: S_WHITE, lower: 'skirt', pants: '#2f4a80', blush: 1, item: 2 },
-  { n: 'Al Gore', skin: S_TAN, hair: H_GREY, coat: '#3a3a4a', coat2: '#2a2a38', tie: '#d83a2e', pants: '#3a3a4a', item: 0 },
+  { n: 'Sandy Wang', skin: '#a86a3a', hair: '#8a5228', hs: 1, buckteeth: 1, coat: '#f4f4ec', coat2: '#d8d8d0', pants: '#f4f4ec', shoe: '#8a5228', mitt: '#f4f4ec', item: 0 },
+  { n: 'I.M. Weasel', kind: 'dog', skin: '#c98a5e', hair: '#a06a3a', hs: 8, coat: '#c98a5e', pants: '#c98a5e', shoe: '#a06a3a', mitt: '#c98a5e', tail: '#a06a3a', item: 0 },
+  { n: 'Towelie', kind: 'towel', skin: '#e8dcc0', hair: '', hs: 8, hat: 'towel', hc: '#e8dcc0', hc2: '#4a8fe0', coat: '#e8dcc0', coat2: '#d0c4a4', pants: '#e8dcc0', shoe: '#c0b494', mitt: '#e8dcc0', body: 'wide', item: 0 },
+  { n: 'Gerrit de Slak', kind: 'snail', skin: '#e8a0b8', hair: '', hs: 8, shell: '#4a8fe0', coat: '#e8a0b8', pants: '#e8a0b8', shoe: '#c87a96', mitt: '#e8a0b8', item: 0 },
+  { n: 'The Red Guy', skin: '#d83a2e', hair: H_BLACK, hs: 0, nose: 'round', coat: '#d83a2e', coat2: '#a82a22', pants: '#d83a2e', shoe: '#a82a22', mitt: '#d83a2e', item: 0 },
+  { n: 'Glenn Quagmire', skin: S_TAN, hair: H_BLACK, hs: 1, coat: '#f4f4ec', coat2: '#d8d8d0', pants: '#5a4a3a', shoe: '#3a2a1e', mitt: S_TAN, item: 0 },
+  { n: 'Twister', skin: '#c98a5e', hair: H_BLACK, hs: 4, coat: '#e0762a', coat2: '#f2c744', pants: '#3a5a8c', lower: 'shorts', shoe: '#2a2830', mitt: '#c98a5e', blush: 1, item: 0 },
+  { n: 'Mad Jack the Pirate', skin: S_TAN, hair: H_BLACK, hat: 'pirate', hc: '#2a2830', hc2: '#d83a2e', patch: 1, beard: H_BLACK, coat: '#d83a2e', coat2: '#2a2830', pants: '#3a3a44', shoe: '#1d1730', mitt: S_TAN, item: 0 },
+  { n: 'Joe Swanson', skin: S_TAN, hair: H_BROWN, hs: 1, coat: '#3a5fc8', coat2: '#2a447a', pants: '#3a3a44', shoe: '#2a2830', mitt: S_TAN, body: 'wide', item: 0 },
+  { n: 'Reggie Rocket', hair: H_BROWN, hs: 3, coat: '#3a8ac0', coat2: '#f4f4ec', pants: '#5a4a3a', shoe: '#3a8ac0', mitt: S_KID, blush: 1, item: 0 },
+  { n: 'Louie Anderson', skin: S_TAN, hair: H_BROWN, hs: 1, coat: '#4a9a4a', coat2: '#3a7a3a', pants: '#3a5a8c', shoe: '#2a2830', mitt: S_TAN, body: 'wide', blush: 1, item: 0 },
+  { n: 'Cleveland Brown', skin: S_DARK, hair: H_BLACK, mustache: H_BLACK, coat: '#f4f4ec', coat2: '#d8d8d0', pants: '#3a5a9c', shoe: '#3a2a1e', mitt: S_DARK, item: 0 },
+  { n: 'Nigel Thornberry', skin: S_TAN, hair: H_BROWN, mustache: H_AUBURN, glasses: 1, coat: '#c9b48a', coat2: '#a89060', lower: 'shorts', pants: '#c9b48a', shoe: '#6b4a35', mitt: S_TAN, item: 0 },
+  { n: 'Samurai Jack', skin: S_TAN, hair: H_BLACK, coat: '#f4f4ec', coat2: '#d8d8d0', pants: '#f4f4ec', shoe: '#8a8a94', mitt: S_TAN, item: 0 },
+  { n: 'Herbert', skin: S_TKID, hair: H_GREY, hs: 5, glasses: 1, mustache: '#f4f4ec', coat: '#c9a86a', coat2: '#a88a50', pants: '#3a5a8c', shoe: '#3a2a1e', mitt: S_TKID, item: 0 },
+  { n: 'CatDog', kind: 'catdog', skin: '#8aa0b8', hair: '#d08a3a', hs: 8, coat: '#8aa0b8', coat2: '#d08a3a', pants: '#8aa0b8', shoe: '#6a7a90', mitt: '#8aa0b8', item: 0 },
+  { n: 'Angela Anaconda', skin: '#f0d8b8', hair: H_BLACK, hs: 16, nose: 'round', freckles: 1, coat: '#e86f8a', coat2: '#c2506a', lower: 'skirt', pants: '#f4f4ec', shoe: '#2a2830', mitt: '#f0d8b8', blush: 1, item: 0 },
 ].map((c) => ({ ...SP_DEF, name: c.n, ...c }));
 const SP_BY_NAME = new Map(SP.map((c) => [c.name, c]));
 
@@ -457,69 +490,180 @@ function devFrame(seed, pose) {
   const put = (hx, hy, col, reg = 99) => P.set(hx + OX, hy + OY, col, reg);
   const box = (x0, y0, x1, y1, col, reg = 99) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) put(x, y, col, reg); };
   const coat = c.coat, coat2 = t.cloth2, mitt = t.mitt, hat = c.hat, hc = c.hc, hc2 = c.hc2 || c.hc;
-  const wide = c.body === 'wide';
+  const wide = c.body === 'wide', kind = c.kind || '';
+  const split = kind === 'catdog';                  // links een kat, rechts een hond
+  const bodyCol = (hx) => (split ? (hx <= 6 ? c.skin : c.hair) : coat);
 
-  // 1. achterlaag: lang haar en een cape
+  // 1. achterlaag: lang haar, cape, vleugels, schild of staart
   if (c.hs === 2 || c.hs === 3) for (let hy = 4; hy <= (c.hs === 3 ? 20 : 14); hy++) for (let hx = -4; hx <= 17; hx++) put(hx, hy, t.hair, R_BACK);
+  if (c.hs === 16) for (const cx of [-2.4, 15.4]) for (let hy = -2; hy <= 11; hy++) for (let hx = -5; hx <= 18; hx++) if (circ(hx, hy, cx, 9, 2.6)) put(hx, hy, t.hair, R_BACK);
   if (c.cape) for (let hy = 14; hy <= 27; hy++) { const ex = Math.min(7, Math.round((hy - 14) * 0.75)); for (let hx = 1 - ex; hx <= 12 + ex; hx++) put(hx, hy, hy === 27 ? tone(c.cape, -2) : c.cape, R_BACK); }
+  if (c.wings) for (const cxw of [-4.5, 17.5]) for (let hy = 12; hy <= 22; hy++) for (let hx = -8; hx <= 21; hx++) if (se(hx, hy, 2.8, 4.2, cxw, 17, 2.0)) put(hx, hy, c.wings, R_BACK);
+  if (c.shell) {
+    for (let hy = 9; hy <= 22; hy++) for (let hx = 10; hx <= 23; hx++) if (circ(hx, hy, 17, 15.5, 6.0)) put(hx, hy, c.shell, R_BACK);
+    for (let hy = 12; hy <= 19; hy++) for (let hx = 13; hx <= 21; hx++) if (circ(hx, hy, 17, 15.5, 3.3) && !circ(hx, hy, 17, 15.5, 2.2)) put(hx, hy, tone(c.shell, -2), R_BACK);
+  }
+  if (kind === 'pika') {
+    for (const [hx, hy] of [[16,22],[16,23],[17,23],[17,24],[17,25],[18,24],[18,23],[18,22],[19,22],[19,21],[20,21],[20,20],[21,20],[21,19],[21,18],[20,18],[19,17],[19,16],[18,16],[17,15],[17,14]]) put(hx, hy, c.skin, R_BACK);
+    put(15, 25, '#8a5a2e', R_BACK); put(16, 25, '#8a5a2e', R_BACK); put(15, 24, '#8a5a2e', R_BACK);
+  }
+  if (c.tail) {
+    if (kind === 'mouse') for (const [hx, hy] of [[16,25],[17,25],[18,24],[19,24],[20,23],[21,23],[22,22],[22,21]]) put(hx, hy, c.tail, R_BACK);
+    else for (const [hx, hy] of [[16,23],[17,23],[18,23],[18,22],[18,21],[18,20],[18,19],[17,18],[17,17]]) put(hx, hy, c.tail, R_BACK);
+  }
 
   // 2. romp
-  for (let hy = 14; hy <= 24; hy++) {
-    let x0;
-    if (wide) x0 = hy === 14 ? 2 : hy === 15 ? 0 : hy <= 23 ? -1 : 0;
-    else x0 = hy === 14 ? 3 : hy === 15 ? 2 : hy === 16 ? 1 : hy <= 23 ? 0 : 1;
-    for (let hx = x0; hx <= 13 - x0; hx++) put(hx, hy, coat, R_CLOTH);
+  if (kind === 'sponge') {                           // SpongeBob: één gele spons met gaten, wit hemd, rode stropdas, bruine vierkante broek
+    const sp = t.skin, spd = tone(sp, -1);
+    box(-3, 0, 15, 13, sp, R_CLOTH);
+    box(-1, 14, 14, 17, '#f4f2ec', R_CLOTH2);
+    for (let hy = 14; hy <= 18; hy++) { put(6, hy, c.tie, R_CLOTH2); put(7, hy, c.tie, R_CLOTH2); }
+    box(-1, 18, 14, 24, c.pants, R_CLOTH);
+    for (let hx = -1; hx <= 14; hx++) put(hx, 18, tone(c.pants, -2), R_CLOTH);
+    for (const [hx, hy] of [[0,2],[12,4],[3,6],[13,8],[1,10],[10,3],[4,11],[12,11],[2,20],[12,21],[5,22],[9,23]]) for (const [dx, dy] of [[0,0],[1,0],[0,1],[1,1]]) put(hx + dx, hy + dy, spd, R_CLOTH);
+  } else {
+    for (let hy = 14; hy <= 24; hy++) {
+      let x0;
+      if (wide) x0 = hy === 14 ? 2 : hy === 15 ? 0 : hy <= 23 ? -1 : 0;
+      else x0 = hy === 14 ? 3 : hy === 15 ? 2 : hy === 16 ? 1 : hy <= 23 ? 0 : 1;
+      for (let hx = x0; hx <= 13 - x0; hx++) put(hx, hy, bodyCol(hx), R_CLOTH);
+    }
+    if (!split) {
+      for (let hx = 4; hx <= 9; hx++) put(hx, 14, coat2, R_CLOTH2);
+      put(4, 15, coat2, R_CLOTH2); put(9, 15, coat2, R_CLOTH2);
+      for (let hy = 16; hy <= 24; hy++) put(6, hy, tone(coat, -2), R_CLOTH);
+      if (c.sailor) for (const ry of [17, 20, 23]) for (let hx = 1; hx <= 12; hx++) put(hx, ry, coat2, R_CLOTH2);
+      if (c.tie) {
+        box(4, 14, 9, 24, '#f4f2ec', R_CLOTH2);
+        for (let hy = 15; hy <= 21; hy++) { put(6, hy, c.tie, R_CLOTH2); put(7, hy, c.tie, R_CLOTH2); }
+        put(5, 14, coat2, R_CLOTH2); put(8, 14, coat2, R_CLOTH2);
+      }
+      if (c.apron) { box(3, 16, 10, 24, c.apron, R_CLOTH2); put(4, 15, c.apron, R_CLOTH2); put(9, 15, c.apron, R_CLOTH2); }
+      if (c.scarf) for (let hy = 15; hy <= 24; hy++) { const sx = 9 - Math.round((hy - 15) * 0.5); put(sx, hy, c.scarf, R_CLOTH2); put(sx + 1, hy, tone(c.scarf, -1), R_CLOTH2); }
+    }
   }
-  // kraag en rits
-  for (let hx = 4; hx <= 9; hx++) put(hx, 14, coat2, R_CLOTH2);
-  put(4, 15, coat2, R_CLOTH2); put(9, 15, coat2, R_CLOTH2);
-  for (let hy = 16; hy <= 24; hy++) put(6, hy, tone(coat, -2), R_CLOTH);
-  if (c.tie) {                                        // pak met overhemd en stropdas
-    box(4, 14, 9, 24, '#f4f2ec', R_CLOTH2);
-    for (let hy = 15; hy <= 21; hy++) { put(6, hy, c.tie, R_CLOTH2); put(7, hy, c.tie, R_CLOTH2); }
-    put(5, 14, coat2, R_CLOTH2); put(8, 14, coat2, R_CLOTH2);
-  }
-  if (c.apron) { box(3, 16, 10, 24, c.apron, R_CLOTH2); put(4, 15, c.apron, R_CLOTH2); put(9, 15, c.apron, R_CLOTH2); }
-  if (c.scarf) for (let hy = 15; hy <= 24; hy++) { const sx = 9 - Math.round((hy - 15) * 0.5); put(sx, hy, c.scarf, R_CLOTH2); put(sx + 1, hy, tone(c.scarf, -1), R_CLOTH2); }
 
   // 3. mouwen en wanten
   const sx0 = wide ? -3 : -2, sx1 = wide ? 16 : 15;
-  for (let hy = 17; hy <= 21; hy++) { put(sx0, hy, coat, R_ARM); put(sx0 + 1, hy, coat, R_ARM); put(sx1, hy, coat, R_ARM); put(sx1 - 1, hy, coat, R_ARM); }
+  for (let hy = 17; hy <= 21; hy++) { put(sx0, hy, bodyCol(sx0), R_ARM); put(sx0 + 1, hy, bodyCol(sx0), R_ARM); put(sx1, hy, bodyCol(sx1), R_ARM); put(sx1 - 1, hy, bodyCol(sx1), R_ARM); }
   box(sx0, 22, sx0 + 1, 23, mitt, R_HAND); box(sx1 - 1, 22, sx1, 23, mitt, R_HAND);
-  if (pose.mood === 'wave') {                         // zwaaien: rechterarm omhoog
-    for (let hy = 10; hy <= 16; hy++) { put(sx1, hy, coat, R_ARM); put(sx1 - 1, hy, coat, R_ARM); }
+  if (kind === 'crab') { box(sx0 - 1, 21, sx0 + 1, 24, mitt, R_HAND); box(sx1 - 1, 21, sx1 + 1, 24, mitt, R_HAND); }
+  if (pose.mood === 'wave') {
+    for (let hy = 10; hy <= 16; hy++) { put(sx1, hy, bodyCol(sx1), R_ARM); put(sx1 - 1, hy, bodyCol(sx1), R_ARM); }
     const w = pose.wave ? 1 : 0;
     box(sx1 - 1 + w, 6, sx1 + 1 + w, 9, mitt, R_HAND);
-  } else if (pose.mood === 'think') {                 // nadenken: hand aan de kin
-    for (const [hx, hy] of [[14, 16], [14, 15], [13, 15], [13, 14], [12, 14], [12, 13], [11, 13]]) put(hx, hy, coat, R_ARM);
+  } else if (pose.mood === 'think') {
+    for (const [hx, hy] of [[14, 16], [14, 15], [13, 15], [13, 14], [12, 14], [12, 13], [11, 13]]) put(hx, hy, bodyCol(hx), R_ARM);
     box(8, 11, 9, 12, mitt, R_HAND);
-  } else {                                            // handen op het bureau: wie aan de beurt is typt
+  } else {
     if (pose.hands === 1) box(-1, 17, 0, 18, mitt, R_HAND);
     if (pose.hands === 2) box(13, 17, 14, 18, mitt, R_HAND);
   }
 
   // 4. nek, oren en hoofd
-  box(5, 12, 8, 14, t.skin, R_NECK);
-  put(-3, 6, t.skin, R_SKIN); put(-3, 7, t.skin, R_SKIN); put(16, 6, t.skin, R_SKIN); put(16, 7, t.skin, R_SKIN);
-  for (let hy = -3; hy <= 14; hy++) for (let hx = -3; hx <= 16; hx++) if (inHead(hx, hy)) put(hx, hy, t.skin, R_SKIN);
+  const headShape = (hx, hy) => {
+    if (kind === 'sponge') return hx >= -3 && hx <= 15 && hy >= 0 && hy <= 13;
+    if (kind === 'football') return se(hx, hy, 7.8, 8.4, 6.5, 5.4, 2.0) || (hy >= -4 && hy <= -3 && Math.abs(hx - 6.5) <= (hy + 5) * 1.3);
+    return inHead(hx, hy);
+  };
+  if (kind !== 'sponge') {
+    box(5, 12, 8, 14, split ? c.skin : t.skin, R_NECK);
+    if (['', 'football', 'star', 'crab'].includes(kind)) { put(-3, 6, t.skin, R_SKIN); put(-3, 7, t.skin, R_SKIN); put(16, 6, t.skin, R_SKIN); put(16, 7, t.skin, R_SKIN); }
+    for (let hy = -4; hy <= 15; hy++) for (let hx = -4; hx <= 17; hx++) if (headShape(hx, hy)) put(hx, hy, split ? (hx <= 6 ? c.skin : c.hair) : t.skin, R_SKIN);
+  }
+
+  // 4b. soort-specifieke kop: oren, snuit, snavel, horens, voelsprieten
+  const fur = c.hair || tone(t.skin, -2);
+  if (kind === 'dog') {
+    box(-4, 2, -2, 9, fur, R_HAIR); box(15, 2, 17, 9, fur, R_HAIR); put(-4, 10, fur, R_HAIR); put(17, 10, fur, R_HAIR);
+    for (let hy = 8; hy <= 12; hy++) for (let hx = 3; hx <= 10; hx++) if (se(hx, hy, 4.2, 2.6, 6.5, 10.2, 2.2)) put(hx, hy, tone(t.skin, 2), R_SKIN);
+    box(6, 8, 7, 9, '#2a2430', R_HAIR);
+  } else if (kind === 'cat') {
+    for (const [hx, hy] of [[-1,-3],[0,-3],[1,-3],[0,-4],[1,-4],[0,-5],[1,-5],[1,-6],[2,-3]]) put(hx, hy, fur, R_HAIR);
+    for (const [hx, hy] of [[14,-3],[13,-3],[12,-3],[13,-4],[12,-4],[13,-5],[12,-5],[12,-6],[11,-3]]) put(hx, hy, fur, R_HAIR);
+    put(0, -4, '#f0a6b8', R_HAIR); put(13, -4, '#f0a6b8', R_HAIR);
+    for (let hy = 8; hy <= 12; hy++) for (let hx = 3; hx <= 10; hx++) if (se(hx, hy, 4.2, 2.6, 6.5, 10.2, 2.2)) put(hx, hy, tone(t.skin, 2), R_SKIN);
+    box(6, 8, 7, 9, '#f08aa0', R_HAIR);
+    if (c.stripes) for (const [hx, hy] of [[4,-3],[5,-3],[8,-3],[9,-3],[6,-2],[7,-2],[2,0],[11,0]]) put(hx, hy, tone(t.skin, -2), R_HAIR);
+  } else if (kind === 'bunny') {
+    for (const x0 of [1, 10]) { box(x0, -7, x0 + 2, -2, t.skin, R_HAIR); box(x0 + 1, -6, x0 + 1, -3, '#f0a6b8', R_HAIR); }
+    for (let hy = 8; hy <= 12; hy++) for (let hx = 3; hx <= 10; hx++) if (se(hx, hy, 4.0, 2.4, 6.5, 10.4, 2.2)) put(hx, hy, '#f4f2ec', R_SKIN);
+    box(6, 8, 7, 9, '#f08aa0', R_HAIR);
+  } else if (kind === 'duck') {
+    box(4, 8, 9, 9, '#f0a02a', R_HAIR); box(5, 10, 8, 10, '#e08a1a', R_HAIR); put(3, 9, '#e08a1a', R_HAIR); put(10, 9, '#e08a1a', R_HAIR);
+  } else if (kind === 'mouse') {
+    for (const cx of [-0.5, 13.5]) { for (let hy = -5; hy <= 2; hy++) for (let hx = -4; hx <= 17; hx++) if (circ(hx, hy, cx, -1.5, 3.0)) put(hx, hy, fur, R_HAIR); for (let hy = -4; hy <= 1; hy++) for (let hx = -4; hx <= 17; hx++) if (circ(hx, hy, cx, -1.5, 1.8)) put(hx, hy, '#f0a6b8', R_HAIR); }
+    box(6, 8, 7, 8, '#f08aa0', R_HAIR);
+  } else if (kind === 'monkey') {
+    for (const cx of [-0.5, 13.5]) for (let hy = 3; hy <= 8; hy++) for (let hx = -4; hx <= 17; hx++) if (circ(hx, hy, cx, 5.5, 2.2)) put(hx, hy, t.skin, R_HAIR);
+    for (let hy = 8; hy <= 12; hy++) for (let hx = 3; hx <= 10; hx++) if (se(hx, hy, 4.2, 2.6, 6.5, 10.2, 2.2)) put(hx, hy, tone(t.skin, 2), R_SKIN);
+    if (c.bigbrain) for (let hy = -7; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 8.2, 5.4, 6.5, -1.4, 2.1)) put(hx, hy, t.skin, R_HAIR);
+  } else if (kind === 'cow') {
+    for (const [hx, hy] of [[1,-2],[1,-3],[0,-4],[12,-2],[12,-3],[13,-4]]) put(hx, hy, '#f4f2ec', R_HAT);
+    for (let hy = 3; hy <= 6; hy++) { put(-4, hy, fur, R_HAIR); put(-3, hy, fur, R_HAIR); put(16, hy, fur, R_HAIR); put(17, hy, fur, R_HAIR); }
+    for (let hy = 8; hy <= 12; hy++) for (let hx = 3; hx <= 10; hx++) if (se(hx, hy, 4.4, 2.8, 6.5, 10.2, 2.2)) put(hx, hy, '#f0b8c0', R_SKIN);
+    put(5, 10, '#8a5a6a', R_HAIR); put(8, 10, '#8a5a6a', R_HAIR);
+  } else if (kind === 'robot') {
+    put(0, 6, '#8a90a6', R_HAIR); put(13, 6, '#8a90a6', R_HAIR); put(1, 3, '#8a90a6', R_HAIR); put(12, 3, '#8a90a6', R_HAIR);
+  } else if (kind === 'pika') {
+    for (const [hx, hy, bl] of [[0,-2,0],[1,-2,0],[0,-3,0],[1,-3,0],[-1,-4,0],[0,-4,0],[-1,-5,0],[0,-5,0],[-2,-6,1],[-1,-6,1],[-2,-7,1],[-1,-7,1],[12,-2,0],[13,-2,0],[12,-3,0],[13,-3,0],[13,-4,0],[14,-4,0],[13,-5,0],[14,-5,0],[14,-6,1],[15,-6,1],[14,-7,1],[15,-7,1]]) put(hx, hy, bl ? '#2a2430' : t.skin, R_HAIR);
+  } else if (kind === 'star') {
+    for (let i = 0; i < 6; i++) for (let hx = 6 - i; hx <= 7 + i; hx++) put(hx, -3 - i, t.skin, R_HAIR);
+  } else if (kind === 'squid') {
+    for (const [hx, hy] of [[6,-6],[7,-6],[5,-5],[8,-5]])
+      put(hx, hy, t.skin, R_HAIR);
+  } else if (kind === 'catdog') {
+    for (const [hx, hy] of [[-1,-3],[0,-3],[1,-3],[0,-4],[1,-4],[0,-5],[1,-5],[1,-6]]) put(hx, hy, c.skin, R_HAIR);
+    box(15, 2, 17, 9, c.hair, R_HAIR); put(17, 10, c.hair, R_HAIR);
+  } else if (kind === 'snail') {
+    box(2, -4, 3, -2, t.skin, R_HAIR); box(10, -4, 11, -2, t.skin, R_HAIR);
+    put(2, -5, '#fffdf3', R_HAIR); put(3, -5, '#fffdf3', R_HAIR); put(2, -6, '#2a2430', R_HAIR); put(3, -6, '#2a2430', R_HAIR);
+    put(10, -5, '#fffdf3', R_HAIR); put(11, -5, '#fffdf3', R_HAIR); put(10, -6, '#2a2430', R_HAIR); put(11, -6, '#2a2430', R_HAIR);
+  } else if (kind === 'crab') {
+    box(1, -4, 2, -2, t.skin, R_HAIR); box(11, -4, 12, -2, t.skin, R_HAIR);
+    put(1, -5, '#fffdf3', R_HAIR); put(2, -5, '#fffdf3', R_HAIR); put(1, -6, '#2a2430', R_HAIR); put(2, -6, '#2a2430', R_HAIR);
+    put(11, -5, '#fffdf3', R_HAIR); put(12, -5, '#fffdf3', R_HAIR); put(11, -6, '#2a2430', R_HAIR); put(12, -6, '#2a2430', R_HAIR);
+  }
+  if (c.arrow) for (const [hx, hy] of [[6,-1],[7,-1],[5,0],[6,0],[7,0],[8,0],[6,1],[7,1],[6,2],[7,2]]) put(hx, hy, '#3a8ac0', R_HAIR);
+  if (c.collar) { box(3, 12, 10, 13, c.collar, R_CLOTH2); put(6, 14, '#f2c744', R_CLOTH2); put(7, 14, '#f2c744', R_CLOTH2); put(6, 15, '#f2c744', R_CLOTH2); put(7, 15, '#f2c744', R_CLOTH2); }
+  if (c.rednose) { box(5, 8, 8, 9, '#e2503c', R_HAIR); }
+  if (c.nose === 'long') { box(6, 8, 7, 11, tone(t.skin, -1), R_HAIR); box(5, 11, 8, 11, tone(t.skin, -1), R_HAIR); }
+  if (c.nose === 'round') { box(4, 8, 9, 10, '#f08aa0', R_HAIR); put(5, 9, '#e0708a', R_HAIR); put(8, 9, '#e0708a', R_HAIR); }
 
   // 5. haar (muts of kap valt er straks overheen)
   const hair = t.hair;
-  if (c.hs !== 8 && hair) {
-    if (c.hs === 5) {                                 // kalend: alleen haar opzij
+  if (c.hs !== 8 && hair && kind !== 'sponge') {
+    if (c.hs === 5) {
       for (let hy = 2; hy <= 8; hy++) for (let hx = -3; hx <= 16; hx++) if (se(hx, hy, 9.0, 8.0, 6.5, 5.2, 2.2) && (hx <= 0 || hx >= 13)) put(hx, hy, hair, R_HAIR);
     } else {
       for (let hy = -4; hy <= 1; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 9.0, 8.0, 6.5, 5.2, 2.2)) put(hx, hy, hair, R_HAIR);
       for (let hy = 2; hy <= 6; hy++) for (let hx = -3; hx <= 16; hx++) if (se(hx, hy, 9.0, 8.0, 6.5, 5.2, 2.2) && (hx <= 0 || hx >= 13)) put(hx, hy, hair, R_HAIR);
     }
     if (c.hs === 1) for (let hx = 1; hx <= 12; hx++) { put(hx, 2, hair, R_HAIR); if (hx % 4 !== 2) put(hx, 3, hair, R_HAIR); }
-    if (c.hs === 4) for (const [hx, hy] of [[1, -4], [2, -5], [4, -6], [5, -4], [6, -6], [8, -6], [9, -5], [11, -6], [12, -4], [13, -3]]) put(hx, hy, hair, R_HAIR);
+    if (c.hs === 4) for (const [hx, hy] of [[1,-4],[2,-5],[4,-6],[5,-4],[6,-6],[8,-6],[9,-5],[11,-6],[12,-4],[13,-3]]) put(hx, hy, hair, R_HAIR);
     if (c.hs === 6) {
       for (let hy = -5; hy <= 4; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 9.8, 8.6, 6.5, 4.4, 2.2)) put(hx, hy, hair, R_HAIR);
       for (const [cx, cy, r] of [[1.5, -2, 1.8], [5.5, -4, 1.9], [10, -4, 1.9], [13.5, -2, 1.8]]) for (let hy = -6; hy <= 1; hy++) for (let hx = -2; hx <= 16; hx++) if (circ(hx, hy, cx, cy, r)) put(hx, hy, hair, R_HAIR);
     }
     if (c.hs === 7) for (let hy = -6; hy <= -1; hy++) for (let hx = 3; hx <= 10; hx++) if (circ(hx, hy, 6.5, -3.6, 2.4)) put(hx, hy, hair, R_HAIR);
+    if (c.hs === 11) {                               // Super Saiyan: hoge pieken
+      for (let hy = -6; hy <= 2; hy++) for (let hx = -5; hx <= 18; hx++) if (se(hx, hy, 9.8, 7.8, 6.5, 1.0, 2.2)) put(hx, hy, hair, R_HAIR);
+      for (const [hx, hy] of [[-1,-4],[-2,-5],[0,-6],[1,-5],[2,-6],[3,-7],[4,-6],[5,-7],[6,-6],[7,-7],[8,-7],[9,-6],[10,-6],[11,-7],[12,-6],[13,-6],[14,-5],[15,-4],[13,-5]]) put(hx, hy, hair, R_HAIR);
+    }
+    if (c.hs === 12) {                               // weduwenpiek (Vegeta)
+      for (const [hx, hy] of [[1,-4],[2,-5],[4,-5],[5,-6],[8,-6],[9,-5],[11,-5],[12,-4],[6,-6],[7,-6],[6,2],[7,2],[5,2],[8,2],[6,3],[7,3]]) put(hx, hy, hair, R_HAIR);
+    }
+    if (c.hs === 13) {                               // kuif (Johnny Bravo, Jimmy Neutron)
+      for (let hy = -7; hy <= -1; hy++) for (let hx = 0; hx <= 13; hx++) if (se(hx, hy, 7.6, 6.2, 6.5, -2.2, 2.2)) put(hx, hy, hair, R_HAIR);
+      for (const [hx, hy] of [[9,-5],[10,-6],[11,-5],[8,-6],[2,-4],[3,-5]]) put(hx, hy, hair, R_HAIR);
+    }
+    if (c.hs === 15) {                               // dreadlocks (Otto Rocket)
+      for (const [hx, hy] of [[-1,-4],[-2,-5],[0,-5],[0,-6],[2,-6],[3,-5],[4,-6],[6,-6],[8,-6],[9,-5],[10,-6],[12,-5],[13,-4],[14,-3],[13,-5]]) put(hx, hy, hair, R_HAIR);
+      for (let hy = 3; hy <= 9; hy++) { put(-3, hy, hair, R_HAIR); put(16, hy, hair, R_HAIR); }
+    }
   }
+  if (c.hair2) for (const [hx, hy] of [[4,-3],[5,-4],[5,-5],[9,-3],[8,-4],[8,-5]]) put(hx, hy, hair, R_HAIR);
+  if (c.stubble) for (let hy = 9; hy <= 13; hy++) for (let hx = 1; hx <= 12; hx++) if (P.reg(hx + OX, hy + OY) === R_SKIN) put(hx, hy, tone(t.skin, -1), R_SKIN);
 
   // 6. muts, kap of ander hoofddeksel
   if (hat === 'beanie') {
@@ -544,13 +688,10 @@ function devFrame(seed, pose) {
     put(5, -5, hc, R_HAT); put(6, -6, hc, R_HAT);
   } else if (hat === 'police') {
     for (let hy = -6; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 9.4, 5.8, 6.5, -1.2, 2.2)) put(hx, hy, hc, R_HAT);
-    box(-2, 1, 15, 2, hc2, R_HAT);
-    box(6, 1, 7, 1, '#f2c744', R_HAT);
-    box(0, 3, 13, 3, '#161a2e', R_HAT);
+    box(-2, 1, 15, 2, hc2, R_HAT); box(6, 1, 7, 1, '#f2c744', R_HAT); box(0, 3, 13, 3, '#161a2e', R_HAT);
   } else if (hat === 'sheriff') {
     for (let hy = -6; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 6.8, 5.0, 6.5, -1.6, 2.2)) put(hx, hy, hc, R_HAT);
-    box(-1, 1, 14, 1, hc2, R_HAT);
-    box(-4, 2, 17, 2, hc, R_HAT); box(-3, 3, 16, 3, tone(hc, -1), R_HAT);
+    box(-1, 1, 14, 1, hc2, R_HAT); box(-4, 2, 17, 2, hc, R_HAT); box(-3, 3, 16, 3, tone(hc, -1), R_HAT);
     put(6, 1, '#f2c744', R_HAT); put(7, 1, '#f2c744', R_HAT);
   } else if (hat === 'camo') {
     for (let hy = -5; hy <= 1; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 8.8, 5.4, 6.5, 0.2, 2.2)) {
@@ -562,6 +703,30 @@ function devFrame(seed, pose) {
     for (let hy = -6; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 8.4, 5.6, 6.5, -0.8, 2.2)) put(hx, hy, hc, R_HAT);
     box(-2, 1, 15, 2, hc2, R_HAT);
     for (let hy = -7; hy <= -3; hy++) for (let hx = 8; hx <= 16; hx++) if (circ(hx, hy, 12.5, -5.5, 2.2)) put(hx, hy, hc2, R_HAT);
+  } else if (hat === 'cap') {
+    for (let hy = -5; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 9.0, 5.6, 6.5, 0.2, 2.2)) put(hx, hy, hc, R_HAT);
+    box(-2, 1, 3, 2, hc, R_HAT); box(4, 1, 9, 2, hc2, R_HAT); box(10, 1, 15, 2, hc, R_HAT);
+    box(-1, 3, 14, 3, tone(hc, -2), R_HAT);
+  } else if (hat === 'sailor') {
+    for (let hy = -4; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 8.6, 5.0, 6.5, -0.4, 2.2)) put(hx, hy, hc, R_HAT);
+    box(-2, 1, 15, 1, hc2, R_HAT);
+    box(-1, 2, 14, 2, '#1d1730', R_HAT); box(-1, 3, 14, 3, tone(hc, -1), R_HAT);
+  } else if (hat === 'tophat') {
+    box(0, -7, 13, 0, hc, R_HAT); box(0, 1, 13, 1, hc2, R_HAT);
+    box(-2, 2, 15, 2, hc, R_HAT); box(-1, 3, 14, 3, tone(hc, -1), R_HAT);
+  } else if (hat === 'fedora') {
+    for (let hy = -5; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 7.6, 4.8, 6.5, -0.2, 2.2)) put(hx, hy, hc, R_HAT);
+    box(-1, 0, 14, 0, hc2, R_HAT);
+    box(-4, 1, 17, 1, hc, R_HAT); box(-3, 2, 16, 2, tone(hc, -1), R_HAT);
+  } else if (hat === 'pirate') {
+    for (let hy = -5; hy <= 0; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 9.4, 5.2, 6.5, 0.0, 2.2)) put(hx, hy, hc, R_HAT);
+    box(-2, 0, 15, 0, hc2, R_HAT); box(-4, 1, 17, 1, hc, R_HAT); box(-2, 2, 15, 2, hc, R_HAT);
+    put(6, -1, '#f4f2ec', R_HAT); put(7, -1, '#f4f2ec', R_HAT); put(5, -2, '#f4f2ec', R_HAT); put(8, -2, '#f4f2ec', R_HAT);
+  } else if (hat === 'tinycap') {
+    box(3, -5, 10, -3, hc, R_HAT); box(4, -2, 9, -2, hc2, R_HAT);
+  } else if (hat === 'towel') {
+    for (let hy = -5; hy <= 1; hy++) for (let hx = -4; hx <= 17; hx++) if (se(hx, hy, 9.4, 6.4, 6.5, 1.0, 2.2)) put(hx, hy, hc, R_HAT);
+    box(-2, 2, 15, 2, hc2, R_HAT); box(-2, 3, 15, 3, hc, R_HAT);
   }
   if (c.horns) for (const [hx, hy] of [[1, -2], [1, -3], [0, -4], [0, -5], [1, -6], [12, -2], [12, -3], [13, -4], [13, -5], [12, -6]]) put(hx, hy, '#efe9dc', R_HAT);
   if (c.mask) box(0, 4, 13, 8, coat2, R_CLOTH2);
@@ -586,72 +751,83 @@ function devFrame(seed, pose) {
     const R = regAt(hx, hy), col = colAt(hx, hy);
     if (col && (R === R_HAIR || R === R_HAT)) feat(hx, hy, tone(col, 2));
   }
-  // 8. gezicht: South Park-ogen (wit met een stip) en per emotie andere wenkbrauwen en mond
+  // 8. gezicht: ogen met een stip en per emotie andere wenkbrauwen en mond
   const DARK = '#2b2238', WHITE = '#fffdf3', lid = tone(t.skin, -2), brow = hair ? mix(hair, DARK, 0.5) : DARK, lip = mix(tone(t.skin, -3), '#b0303f', 0.45);
   const fill = (x0, y0, x1, y1, col) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) feat(x, y, col); };
   const skin = (hx, hy, col) => { if (regAt(hx, hy) === R_SKIN) feat(hx, hy, col); };
   const eyes = (top, bottom, px = 1, pr = null) => {
+    if (c.oneeye) { fill(3, top, 10, bottom + 1, WHITE); const r = Math.min(bottom, top + 1); fill(6, r, 7, r + 1, DARK); return; }
     for (const x of [2, 9]) {
       fill(x, top, x + 2, bottom, WHITE);
       for (const r of (pr || [top, Math.min(bottom, top + 1)])) if (r >= top && r <= bottom) feat(x + px, r, DARK);
     }
   };
-  const arcs = () => { for (const x of [2, 9]) { feat(x, 6, DARK); feat(x + 1, 5, DARK); feat(x + 2, 6, DARK); } };
+  const arcs = () => {
+    if (c.oneeye) { for (const [hx, hy] of [[5, 6], [6, 5], [7, 4], [8, 5], [9, 6]]) feat(hx, hy, DARK); return; }
+    for (const x of [2, 9]) { feat(x, 6, DARK); feat(x + 1, 5, DARK); feat(x + 2, 6, DARK); }
+  };
   const bRow = c.glasses ? 3 : 4;
-  const flatBrows = (row = bRow) => { for (const x of [2, 3, 4, 9, 10, 11]) feat(x, row, brow); };
+  const flatBrows = (row = bRow) => { if (c.oneeye) { feat(4, row, brow); feat(5, row, brow); feat(8, row, brow); feat(9, row, brow); return; } for (const x of [2, 3, 4, 9, 10, 11]) feat(x, row, brow); };
   const emo = pose.emo || { think: 'denkt', wave: 'wacht', happy: 'blij' }[pose.mood] || 'kalm';
   const closed = pose.blink && !['blij', 'trots', 'moe'].includes(emo);
-  if (closed) for (const x of [2, 9]) fill(x, 6, x + 2, 6, DARK);
-  else if (emo === 'zone') {                          // in de zone: smalle ogen, platte wenkbrauwen, strak mondje
+  if (closed) { if (c.oneeye) fill(3, 6, 10, 6, DARK); else for (const x of [2, 9]) fill(x, 6, x + 2, 6, DARK); }
+  else if (emo === 'zone') {
     eyes(6, 7, 1, [6, 7]); flatBrows(); fill(5, 9, 8, 9, lip);
-  } else if (emo === 'denkt') {                       // nadenken: blik schuin omhoog, één wenkbrauw op
+  } else if (emo === 'denkt') {
     eyes(4, 6, 2, [4, 5]);
     for (const x of [2, 3, 4]) feat(x, bRow, brow); for (const x of [9, 10, 11]) feat(x, bRow - 1, brow);
     fill(6, 9, 8, 9, lip); feat(9, 8, lip);
-  } else if (emo === 'leest') {                       // lezen: oogleden half dicht, blik omlaag
+  } else if (emo === 'leest') {
     eyes(5, 7, 1, [6, 7]); for (const x of [2, 9]) fill(x, 4, x + 2, 4, lid);
     flatBrows(3); fill(5, 10, 8, 10, lip);
-  } else if (emo === 'wacht') {                       // wachten op jou: ogen en wenkbrauwen omhoog, mondje "o"
+  } else if (emo === 'wacht') {
     eyes(4, 7, 1, [5, 6]); for (const x of [2, 3, 10, 11]) feat(x, bRow - 1, brow);
     fill(6, 9, 7, 10, DARK); feat(6, 10, '#c0405a'); feat(7, 10, '#c0405a');
-  } else if (emo === 'blij') {                        // blij: ^^ en een lach
+  } else if (emo === 'blij') {
     arcs(); for (const [hx, hy] of [[5, 9], [8, 9], [6, 10], [7, 10]]) feat(hx, hy, DARK);
-  } else if (emo === 'trots') {                       // trots na een klus: ^^, brede grijns en rode wangen
+  } else if (emo === 'trots') {
     arcs(); for (const [hx, hy] of [[4, 9], [9, 9], [5, 10], [8, 10], [6, 11], [7, 11]]) feat(hx, hy, DARK); feat(6, 10, '#ff8fa0'); feat(7, 10, '#ff8fa0');
     for (const bx of [1, 2, 11, 12]) skin(bx, 8, mix(t.skin, '#ff5d73', 0.6));
-  } else if (emo === 'boos') {                        // gefrustreerd na een mislukte stap: V-wenkbrauwen, mond omlaag
+  } else if (emo === 'boos') {
     eyes(5, 7, 1, [6, 7]);
     for (const [hx, hy] of [[2, bRow], [3, bRow + 1], [4, bRow + 1], [11, bRow], [10, bRow + 1], [9, bRow + 1]]) feat(hx, hy, brow);
     for (const [hx, hy] of [[5, 10], [8, 10], [6, 9], [7, 9]]) feat(hx, hy, DARK);
     for (const [hx, hy] of [[13, 2], [14, 3], [14, 2], [13, 3]]) feat(hx, hy, '#e0564a');
-  } else if (emo === 'stress') {                      // gestrest (geheugen bijna vol): bezorgde wenkbrauwen, bibbermond, zweetdruppel
+  } else if (emo === 'stress') {
     eyes(5, 7, 1, [5, 6]);
     for (const [hx, hy] of [[2, bRow + 1], [3, bRow + 1], [4, bRow], [11, bRow + 1], [10, bRow + 1], [9, bRow]]) feat(hx, hy, brow);
     for (const [hx, hy] of [[5, 9], [6, 10], [7, 9], [8, 10]]) feat(hx, hy, lip);
     feat(14, 3, '#d8f2ff'); for (const [hx, hy] of [[13, 4], [14, 4], [13, 5]]) feat(hx, hy, '#6cc4ff');
-  } else if (emo === 'moe') {                         // slaperig: oogleden half dicht, af en toe een gaap
-    eyes(6, 7, 1, [6, 7]); for (const x of [2, 9]) fill(x, 5, x + 2, 5, lid);
+  } else if (emo === 'moe') {
+    eyes(6, 7, 1, [6, 7]); if (!c.oneeye) for (const x of [2, 9]) fill(x, 5, x + 2, 5, lid);
     if (pose.yawn) { fill(6, 9, 7, 11, DARK); fill(6, 10, 7, 10, '#c0405a'); }
     else { feat(6, 9, lip); feat(7, 9, lip); }
-  } else if (emo === 'sip') {                         // verdrietig (gestopt door een fout): wenkbrauwen schuin omhoog, traantje
+  } else if (emo === 'sip') {
     eyes(5, 7, 1, [5, 6]);
     for (const [hx, hy] of [[2, bRow + 1], [3, bRow + 1], [4, bRow], [11, bRow + 1], [10, bRow + 1], [9, bRow]]) feat(hx, hy, brow);
     for (const [hx, hy] of [[5, 10], [8, 10], [6, 9], [7, 9]]) feat(hx, hy, lip);
     feat(2, 8, '#6cc4ff'); feat(2, 9, '#6cc4ff'); feat(2, 10, '#d8f2ff');
-  } else {                                            // kalm (onderweg, aan de koffie)
+  } else {
     eyes(5, 7, 1, [5, 6]); feat(6, 9, lip); feat(7, 9, lip); feat(5, 8, lip); feat(8, 8, lip);
   }
+  if (c.buckteeth) { fill(5, 10, 9, 11, WHITE); feat(7, 10, '#e8e4dc'); feat(7, 11, '#e8e4dc'); }
+  if (c.braces) { fill(5, 10, 8, 10, '#cfd6e0'); feat(6, 10, '#8a90a6'); feat(7, 10, '#8a90a6'); }
+  if (c.cheeks) { fill(1, 8, 2, 9, '#e2503c'); fill(11, 8, 12, 9, '#e2503c'); }
   if (t.blush && c.beard !== 'big' && emo !== 'trots') for (const bx of [1, 2, 11, 12]) if (regAt(bx, 9) === R_SKIN && !(emo === 'sip' && bx === 2)) feat(bx, 9, mix(t.skin, '#ff5d73', 0.4));
   if (c.freckles) for (const [hx, hy] of [[2, 8], [4, 8], [9, 8], [11, 8]]) if (regAt(hx, hy) === R_SKIN) feat(hx, hy, mix(t.skin, tone(t.skin, -5), 0.7));
-  if (c.glasses) {                                    // dunne bril, zodat de ogen zichtbaar blijven
-    const soft = mix(t.skin, DARK, 0.55);
-    for (const [x0, x1] of [[1, 5], [8, 12]]) { fill(x0, 4, x1, 4, soft); fill(x0, 8, x1, 8, soft); fill(x0, 5, x0, 7, soft); fill(x1, 5, x1, 7, soft); }
-    fill(6, 5, 7, 5, soft);
+  if (c.patch) { fill(9, 5, 11, 7, '#1a1622'); for (const [hx, hy] of [[1, 4], [2, 4], [3, 5], [4, 5], [12, 5], [13, 4], [14, 4]]) feat(hx, hy, '#1a1622'); }
+  if (c.glasses) {
+    if (c.glasses === 2) { fill(1, 4, 5, 8, '#26222e'); fill(8, 4, 12, 8, '#26222e'); fill(6, 5, 7, 5, '#26222e'); feat(2, 5, '#c8ced8'); feat(9, 5, '#c8ced8'); }
+    else { const soft = mix(t.skin, DARK, 0.55); for (const [x0, x1] of [[1, 5], [8, 12]]) { fill(x0, 4, x1, 4, soft); fill(x0, 8, x1, 8, soft); fill(x0, 5, x0, 7, soft); fill(x1, 5, x1, 7, soft); } fill(6, 5, 7, 5, soft); }
   }
-  if (c.crutch) {                                     // Jimmy's kruk
+  if (c.medal) for (const [hx, hy] of [[6, 14], [7, 14], [6, 15], [7, 15], [5, 16], [6, 16], [7, 16], [8, 16], [6, 17], [7, 17]]) feat(hx, hy, '#f2c744');
+  if (c.cigar) { for (let hx = 8; hx <= 12; hx++) feat(hx, 9, '#6b4a2a'); feat(13, 9, '#e2503c'); feat(12, 8, '#8a6a4a'); }
+  if (c.antenna) { for (let hy = -6; hy <= -2; hy++) { put(6, hy, '#8a90a6', 99); put(7, hy, '#8a90a6', 99); } put(5, -7, '#e2503c', 99); put(6, -7, '#e2503c', 99); put(7, -7, '#e2503c', 99); put(8, -7, '#e2503c', 99); }
+  if (c.crutch) {
     for (let hy = 12; hy <= 30; hy++) { put(16, hy, '#c8cad8', 99); put(17, hy, '#a7aec2', 99); }
     put(15, 11, '#3a3f5c', 99); put(15, 12, '#3a3f5c', 99); put(16, 11, '#3a3f5c', 99); put(17, 11, '#3a3f5c', 99); put(18, 11, '#3a3f5c', 99); put(18, 12, '#3a3f5c', 99);
   }
+  if (c.cane) { for (let hy = 15; hy <= 30; hy++) put(16, hy, '#6b4a2a', 99); put(15, 14, '#6b4a2a', 99); put(16, 14, '#6b4a2a', 99); put(14, 15, '#6b4a2a', 99); put(15, 15, '#6b4a2a', 99); }
   P.outline();
   cvs = P.canvas();
   devCache.set(key, cvs);
@@ -1435,23 +1611,26 @@ function drawLounge(t) {
   drawRoomPlant(x + w - 10, y + h - 2, 60, t);
   drawGames(t);
 }
-// Onderkant van een staand poppetje: broek of rok, sokken en schoenen komen uit het personage.
+// Onderkant van een staand poppetje: broek, korte broek of rok, sokken en schoenen komen uit het personage.
 function outfit(seed) {
   const t = traits(seed), c = t.c;
-  return { kind: c.lower === 'skirt' ? 2 : 0, pants: c.pants, shoe: c.shoe, sock: '#f1ede4', skin: c.skin, skirt: t.cloth2 };
+  const kind = c.lower === 'skirt' ? 2 : c.lower === 'shorts' ? 1 : 0;
+  return { kind, pants: c.pants, shoe: c.shoe, sock: '#f1ede4', skin: c.skin, skirt: t.cloth2 };
 }
 function drawLower(w, x, y, shuffle) {
   const o = outfit(w.a.name), top = y + OY + 25, lx = x + OX + 3, rx = x + OX + 8, L = 4;
   if (o.kind === 2) { px(x + OX, top - 1, 14, 4, o.skirt); px(x + OX, top + 2, 14, 1, tone(o.skirt, -1)); }   // rok
   for (let dy = 0; dy < L; dy++) {
     if (o.kind === 2 && dy < 3) continue;
-    px(lx, top + dy, 3, 1, o.pants); px(rx, top + dy, 3, 1, o.pants);
-    px(lx, top + dy, 1, 1, tone(o.pants, 1)); px(rx + 2, top + dy, 1, 1, tone(o.pants, -1));
+    const col = o.kind === 1 && dy >= 2 ? o.skin : o.pants;                                              // korte broek: blote benen
+    px(lx, top + dy, 3, 1, col); px(rx, top + dy, 3, 1, col);
+    px(lx, top + dy, 1, 1, tone(col, 1)); px(rx + 2, top + dy, 1, 1, tone(col, -1));
   }
-  if (o.kind !== 2) { px(lx, top + L - 1, 3, 1, o.sock); px(rx, top + L - 1, 3, 1, o.sock); }               // sokken
+  if (o.kind === 0) { px(lx, top + L - 1, 3, 1, o.sock); px(rx, top + L - 1, 3, 1, o.sock); }               // sokken
   px(lx - 1 + (shuffle > 0 ? 1 : 0), top + L, 4, 2, o.shoe); px(rx + (shuffle < 0 ? -1 : 0), top + L, 4, 2, o.shoe);   // schoenen
   px(lx - 1 + (shuffle > 0 ? 1 : 0), top + L + 1, 4, 1, tone(o.shoe, -2)); px(rx + (shuffle < 0 ? -1 : 0), top + L + 1, 4, 1, tone(o.shoe, -2));
 }
+
 // Wie koffie drinkt, staat met een beker in de hand bij de bar. Wie speelt, voetbalt of gooit pijltjes.
 function drawLounger(w, t) {
   const x = Math.round(w.pos.x - UW / 2), y = Math.round(w.pos.y - UH) - 3;
@@ -2173,7 +2352,7 @@ function openHelp(first) {
     ['🏢', 'Eén open kantoor', 'Elk project dat bezig is, is een groepje bureaus op een eigen vloerkleed. Het bordje op het bureau zegt aan welk project iemand werkt: klik erop om het project te hernoemen. Met <kbd>F</kbd> zet je één project groot in beeld.'],
     ['🚪', 'Eén groot kantoor met een deur', 'Nieuwe agents komen bovenin door de deur binnen en lopen naar hun bureau, bij hun opdrachtgever. Wie klaar is, loopt aan het eind weer de deur uit en zijn bureau verdwijnt. Heeft een agent 30 seconden niets te doen, dan wacht hij in de <b>koffiehoek</b> links. Staan er twee, dan gaan ze tafelvoetballen of darten; na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau.'],
     ['🧑‍💻', 'Elke developer is een Claude-agent', 'De <b>lead developer</b> is je eigen sessie. Collega\'s eronder zijn helpers die de lead inschakelt; ze staan samen op een gekleurd <b>kleed</b>, met een stippellijn naar hun lead.'],
-    ['🎭', 'South Park-personages', 'Elke developer is één van de <b>vijftig</b> bekendste karakters uit South Park, van Stan, Kyle, Cartman en Kenny tot Chef, Mr. Mackey en Death. Je naam en je uiterlijk horen bij elkaar. Alle vijftig staan op <code>/#sprites</code>.'],
+    ['🎭', 'Tekenfilmfiguren', 'Elke developer is één van de <b>tachtig</b> bekende tekenfilmfiguren, van SpongeBob, Pikachu en Homer Simpson tot Bender, Garfield, Boes en de Powerpuff Girls. Je naam en je uiterlijk horen bij elkaar. Alle tachtig staan op <code>/#sprites</code>.'],
     ['💬', 'De ballon', 'Bovenaan het doel van de agent, daaronder wat hij nu doet. Klik erop voor de hele gedachtenstroom.'],
     [lampHtml('#f7c948') + lampHtml('#5aa2ff'), 'Het lampje op het bureau', `${lampHtml('#f7c948')} werkt · ${lampHtml('#5aa2ff')} denkt na · ${lampHtml('#ff5a43')} wacht op jou (knippert) · ${lampHtml('#3fd18b')} klaar.`],
     ['😤', 'Tien gezichtjes', 'Je ziet aan het gezicht hoe het gaat: <b>in de zone</b> (smalle ogen, typt snel), <b>nadenken</b> (kijkt schuin omhoog), <b>lezen</b> (kijkt omlaag), <b>wacht op jou</b> (wenkbrauwen op, mondje open), <b>blij</b> (klaar), <b>trots</b> (net klaar, rode wangen), <b>gefrustreerd</b> (een stap mislukte), <b>gestrest</b> (geheugen bijna vol, zweetdruppel), <b>slaperig</b> (al minuten stil, gaapt) en <b>verdrietig</b> (gestopt door een fout).'],
@@ -2256,7 +2435,7 @@ function panelExtras(a, stream) {
 }
 
 // ───────────────────────── start ─────────────────────────
-if (location.hash === '#sprites') {               // galerij met alle vijftig personages, van top tot teen
+if (location.hash === '#sprites') {               // galerij met alle tachtig figuren, van top tot teen
   for (const id of ['#bar', '#quota', '#openrouter']) $(id).style.display = 'none';
   const cellW = UW + 10;
   let Z = 4, cols = Math.max(1, Math.floor((innerWidth - 12) / (cellW * Z))), rows = Math.ceil(SP.length / cols), cellH = (UH + 6) * Z + 22;
