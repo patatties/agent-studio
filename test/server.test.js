@@ -257,7 +257,7 @@ test('meldingen van het systeem tussen blokhaken zijn geen opdracht', () => {
 });
 
 test('elke agent heet naar een eigen South Park-personage', () => {
-  const personages = ['Stan', 'Kyle', 'Cartman', 'Kenny', 'Butters', 'Randy', 'Sharon', 'Gerald', 'Sheila', 'Liane', 'Wendy', 'Mr. Garrison', 'Mr. Mackey', 'Chef', 'Clyde', 'Craig', 'Tweek', 'Tolkien', 'Jimmy', 'Timmy', 'Scott Malkinson', 'Bebe', 'Red', 'Heidi', 'Nichole', 'Pip', 'Ike', 'Shelley', 'Principal Victoria', 'PC Principal', 'Mr. Adler', 'Officer Barbrady', 'Sergeant Yates', 'Big Gay Al', 'Jesus', 'Satan', 'Santa', 'Death', 'Dr. Mephesto', 'Tuong Lu Kim', 'Jimbo', 'Ned', 'Terrance', 'Phillip', 'Scott Tenorman', 'Trent Boyett', 'Henrietta', 'Mintberry Crunch', 'Mayor McDaniels', 'Al Gore'];
+  const personages = ['Stan', 'Kyle', 'Cartman', 'Kenny', 'Butters', 'Randy', 'Sharon', 'Gerald', 'Sheila', 'Liane', 'Wendy', 'Mr. Garrison', 'Mr. Mackey', 'Chef', 'Clyde', 'Craig', 'Tweek', 'Tolkien', 'Jimmy', 'Timmy', 'Scott Malkinson', 'Bebe', 'Red', 'Heidi', 'Nichole', 'Pip', 'Ike', 'Shelley', 'Principal Victoria', 'PC Principal', 'Mr. Adler', 'Officer Barbrady', 'Sergeant Yates', 'Big Gay Al', 'Mr. Hankey', 'Ms. Choksondik', 'Santa', 'Death', 'Dr. Mephesto', 'Tuong Lu Kim', 'Jimbo', 'Ned', 'Terrance', 'Phillip', 'Scott Tenorman', 'Trent Boyett', 'Henrietta', 'Mintberry Crunch', 'Mayor McDaniels', 'Al Gore'];
   for (let i = 0; i < 12; i++) S.onEvent({ v: 5, hook: { session_id: 'sp-t' + i, cwd: '/home/dev/spel', hook_event_name: 'SessionStart' } });
   const nieuw = [...S.agents.values()].filter((a) => a.id.startsWith('sp-t'));
   assert.strictEqual(nieuw.length, 12);

@@ -89,8 +89,8 @@ const NAMES = ['Stan', 'Kyle', 'Cartman', 'Kenny', 'Butters',
   'Craig', 'Tweek', 'Tolkien', 'Jimmy', 'Timmy',
   'Scott Malkinson', 'Bebe', 'Red', 'Heidi', 'Nichole',
   'Pip', 'Ike', 'Shelley', 'Principal Victoria', 'PC Principal',
-  'Mr. Adler', 'Officer Barbrady', 'Sergeant Yates', 'Big Gay Al', 'Jesus',
-  'Satan', 'Santa', 'Death', 'Dr. Mephesto', 'Tuong Lu Kim',
+  'Mr. Adler', 'Officer Barbrady', 'Sergeant Yates', 'Big Gay Al', 'Ms. Choksondik',
+  'Mr. Hankey', 'Santa', 'Death', 'Dr. Mephesto', 'Tuong Lu Kim',
   'Jimbo', 'Ned', 'Terrance', 'Phillip', 'Scott Tenorman',
   'Trent Boyett', 'Henrietta', 'Mintberry Crunch', 'Mayor McDaniels', 'Al Gore'];
 
