@@ -1,46 +1,21 @@
 # Agent Studio
 
-Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent op dit moment denkt en doet.
+Agent Studio laat live zien waar je agents in Claude Code, Codex en Hermes aan werken.
 
-![Het kantoor op een druk moment](docs/druk.png)
+![De werkvloer van Agent Studio](kantoor.png)
 
-- Het scherm is één groot, open kantoor met één werkvloer. Elk project dat bezig is, is een groepje bureaus in een eigen werkhoek, met lage kantoormuren eromheen die met de groep meegroeien; tussen de groepjes lopen looppaden als in een gewoon kantoor.
-  Het bordje op elk bureau zegt aan welk project die agent werkt. Rustige projecten staan er niet.
-- Schakelt een lead een collega in, dan vliegt er een envelop heen; het resultaat vliegt terug.
-- Is een lead klaar, dan kun je hem met het kruisje van kantoor halen. Dat doet niets met Claude zelf. Helpers verdwijnen vanzelf na het inleveren.
-- Klik op een developer of tekstballon voor de hele gedachtenstroom.
-- Het kantoor kijkt alleen mee: je kunt er niets naar je agents sturen. Opdrachten geven, toestemming en antwoorden doe je in Claude zelf.
-- Klik op het bordje op een bureau om het project een eigen naam te geven; beweeg erover voor de cijfers van vandaag. Projecten met dezelfde naam worden één team.
-- Weet je niet wat je ziet? Klik rechtsboven op **?** (of druk op `?`) voor de uitleg. Bij je eerste bezoek opent die vanzelf.
-- Beweeg over een developer voor een kaartje met rol, project, team, hoe lang hij al bezig is en zijn tokens.
-- Het lampje op elk bureau zegt hoe het gaat: geel werkt, blauw denkt na, rood (knipperend) wacht op jou, groen klaar.
-  Wie klaar is krijgt koffie; wie al minuten niets meldt krijgt **Zzz**.
-- **Tien gezichtjes**: in de zone, nadenken (blik schuin omhoog), lezen, wacht op jou, blij, trots, gefrustreerd, gestrest, slaperig en verdrietig. Het gezicht volgt wat de agent doet.
-- **Tekenfilmfiguren**: elke developer is één van de tachtig bekende figuren uit tekenfilms en series (SpongeBob, Pikachu, Homer Simpson, Eric Cartman, Bender, Garfield, Donald Duck, Boes, de Powerpuff Girls…), in dezelfde pixelstijl als het kantoor.
-  Naam en uiterlijk horen bij elkaar: elke agent heet naar zijn figuur. `/#sprites` toont alle tachtig van top tot teen.
-- Bovenin staat hoeveel agents op je wachten: klik erop (of druk op `W`) en je springt naar de eerstvolgende.
-  Met het belletje krijg je een melding van je browser, en het tabblad-icoon krijgt een rood bolletje.
-- Is een lead klaar, dan volgt er confetti. Mijlpalen (eerste testronde, 100 wijzigingen, 1M tokens…) verschijnen als melding onderin.
-- **Logboek** (`L`) toont wat er gebeurde, **Week** (`S`) de cijfers van de afgelopen 14 dagen per project, **Team** (`T`) wie werkt voor wie.
-  Met `F` zet je één project groot in beeld.
-- Iedereen staat bij naam en soort: een **agent** of een **subagent van …**, op zijn naambordje, in het kaartje, in het logboek, en op het takenbord.
-  Het **Team**-overzicht toont de hele instance: per project elke agent met de subagents die onder hem werken (ook Hermes-helpers).
-- De ramen volgen de echte klok, en de plant in de werkhoek groeit mee met het aantal wijzigingen van vandaag.
-- Het scherm is één groot pixel-art-kantoor, letterlijk overgenomen uit het ontwerpvoorbeeld: een parketvloer, een licht gemetselde bovenmuur met twee grote ramen (uitzicht op de stad, volgt de echte klok),
-  planten op de vensterbank en hangplanten, links de **koffiehoek** (koffiebar, waterkoeler, tafeltje, tafelvoetbal, dartbord) en de **vergaderkamer** (glazen wand, whiteboard, blauw kleed, tafel met zes stoelen),
-  langs de bovenmuur de boekenkast, de printer en het kasthoekje, rechts de planten en de kast, en onderin de glazen entree met plantenbakken. De afbeelding is schoon gemaakt (zonder de bureaus, personen, tekstballonnen en naambordjes van het voorbeeld); die tekent het dashboard er zelf overheen.
-  Elk groepje krijgt een werkhoek met blauwgrijze scheidingspanelen; de vaste plekken (koffiehoek, vergaderkamer, werkvloer, deur) staan in verhoudingen van de achtergrond, zodat alles altijd precies aansluit.
-  Op elk bureau staan een monitor met code, een lampje (de status), een mok, een bureaustoel erachter en het **merkje** van wie hij is: `C` oranje (Claude), `H` blauw (Hermes), `G` groen (ChatGPT/Codex).
-- Nieuwe agents komen onderin door de **deur** binnen, met hun eigen bureau, en zetten dat neer bij hun opdrachtgever,
-  netjes om de bureaus van anderen heen. Verhuist een groepje of komt er iemand bij, dan neemt iedereen zijn bureau mee en schuiven de kantoormuren mee. Wie klaar is, loopt aan het eind de deur weer uit en neemt zijn bureau mee; heeft een lead 30 seconden niets te doen,
-  dan wacht hij in de **koffiehoek** (met twee tegelijk gaan ze tafelvoetballen of darten) en na 15 minuten gaat hij naar huis. Met een nieuwe opdracht loopt hij terug naar zijn bureau. Groepjes groeien in stapjes en krimpen pas na een tijdje, zodat het beeld rustig blijft.
-- Een fout bij Claude zelf (zoals een rate limit) zie je direct, met een rood uitroepteken op het bureau.
-- Rechts staat het **serverhok**: drie racks naast elkaar, één per platform, met de quotumstand erop (groot percentage,
-  ledbalk en knipperende lampjes): **Claude** (weekquotum), **ChatGPT** (Codex-quotum) en **OpenRouter** (verbruikt van je tegoed).
-  Zodra je met de muis bij het serverhok komt, klappen de grote uitleesborden open: het **Claude**-bord (week- en 5-uursvenster en tot wanneer),
-  het **OpenRouter**-bord (kosten van de laatste 30 dagen met een staafje per dag, vandaag, deze week, deze maand en het tegoed; zie [OpenRouter-statusbord](#openrouter-statusbord))
-  en het **ChatGPT-bord** (hetzelfde venster voor je ChatGPT-abonnement, zoals Codex het bijhoudt).
-- Het paneel van een agent toont ook hoe vol zijn geheugen (context) is, mislukte stappen en de bestanden van de laatste opdracht.
+## Kantoor en Overzicht
+
+**Kantoor** opent standaard. Elke verdieping heeft acht bureaus. Bij meer agents wissel je onderaan van verdieping. Klik op een agent om zijn opdracht en laatste stappen te bekijken. Beweeg over een projectnaam voor de cijfers van vandaag of klik om het project te hernoemen. Projecten met dezelfde naam vormen één team.
+
+- Het lampje is geel tijdens het werk, blauw tijdens het nadenken, rood als iemand op je wacht en groen als het werk klaar is. Bij een fout blijft het lampje rood. Met `W` ga je naar de volgende agent die wacht.
+- Een envelop gaat van de opdrachtgever naar een helper en weer terug. Na 30 seconden rust is er plaats voor twee agents in de koffiehoek. Na 15 minuten gaan ze naar huis. Met een nieuwe opdracht komen ze terug.
+- Met het kruisje haal je een afgeronde agent van de vloer. Dat verandert niets aan de sessie zelf. Geef opdrachten, antwoorden en toestemming in de app van de agent.
+- Klik op het serverhok voor de resterende quota, resettijden en kosten. De meters op de rekken tonen het gebruikte weekquotum van Claude en ChatGPT en het verbruikte tegoed van OpenRouter. Een streepje betekent dat de stand onbekend is.
+
+**Overzicht** toont alle agents, ook wie al naar huis is. Filter op **Bezig**, **Wacht op jou** of **Klaar**. De klok op een kaart toont de tijd sinds de laatste stap. Naast de kaarten vind je het verbruik en de zes recentste gebeurtenissen. Op je telefoon staan de kaarten ook onder de werkvloer. Met **Inzoomen** kun je door het kantoor schuiven.
+
+**Team** (`T`) toont wie voor wie werkt. **Logboek** (`L`) toont de gebeurtenissen en **Week** (`S`) de cijfers per project over de afgelopen 14 dagen. Met `F` bekijk je één project. Rechtsboven regel je geluid en meldingen en vind je de uitleg onder **?**.
 
 Het bestaat uit twee delen: een **plugin** die in Claude Code meldt wat er gebeurt, en een **dashboard** dat het laat zien.
 
@@ -59,7 +34,7 @@ De hooks gelden daarna voor al je projecten. Zonder draaiend dashboard merken je
 
 Sessies die al openstonden doen mee zodra je daarin `/reload-plugins` typt; ze verschijnen bij hun volgende actie.
 Bij de start van elke sessie meldt de plugin ook alle projecten
-waar je de afgelopen 30 dagen met Claude Code aan werkte, zodat ze meteen als kamer in het kantoor staan.
+waar je de afgelopen 30 dagen met Claude Code aan werkte, zodat ze meteen bekend zijn in het dashboard.
 
 Elke gebruiker installeert de plugin in zijn eigen Claude Code, met zijn eigen account; het dashboard ziet alleen wat de hooks melden.
 
@@ -210,7 +185,7 @@ nieuwe `compose.yaml` op, of gebruik de knop in het dashboard.
 
 ## Claude-bord
 
-Het **Claude**-bord rechtsboven toont vooral hoeveel quotum je nog over hebt, voor de week en het 5-uursvenster,
+Het **Claude**-bord bij Verbruik toont vooral hoeveel quotum je nog over hebt, voor de week en het 5-uursvenster,
 en wanneer het weer vol is. Daaronder klein de kosten van je sessies (op een abonnement een schatting van wat het via de API
 zou kosten) en de tokens van vandaag.
 

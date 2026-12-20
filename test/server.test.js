@@ -60,10 +60,14 @@ test('een werkdag: opdracht, collega, wachten en klaar komen in het logboek en o
   assert.ok(Object.values(h.names).includes('webshop'));
 });
 
-test('/health en /stats antwoorden', async () => {
+test('/health, /stats en de kantoorillustratie antwoorden', async () => {
   await new Promise((r) => S.server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${S.server.address().port}`;
   try {
+    const image = await fetch(base + '/kantoor.png');
+    assert.strictEqual(image.headers.get('content-type'), 'image/png');
+    const png = Buffer.from(await image.arrayBuffer());
+    assert.deepStrictEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1672, 941]);
     const health = await (await fetch(base + '/health')).json();
     assert.strictEqual(health.ok, true);
     assert.ok(health.version);
