@@ -16,8 +16,8 @@ Een live pixel-art kantoor waarin je per project ziet wat elke Claude Code-agent
 - Het lampje op elk bureau zegt hoe het gaat: geel werkt, blauw denkt na, rood (knipperend) wacht op jou, groen klaar.
   Wie klaar is krijgt koffie; wie al minuten niets meldt krijgt **Zzz**.
 - **Tien gezichtjes**: in de zone, nadenken (blik schuin omhoog), lezen, wacht op jou, blij, trots, gefrustreerd, gestrest, slaperig en verdrietig. Het gezicht volgt wat de agent doet.
-- **South Park-personages**: elke developer is één van de vijftig bekendste karakters uit South Park (Stan, Kyle, Cartman, Kenny, Butters, Chef, Mr. Mackey, Death…), in dezelfde pixelstijl als het kantoor.
-  Naam en uiterlijk horen bij elkaar: elke agent heet naar zijn personage. `/#sprites` toont alle vijftig van top tot teen.
+- **Tekenfilmfiguren**: elke developer is één van de tachtig bekende figuren uit tekenfilms en series (SpongeBob, Pikachu, Homer Simpson, Eric Cartman, Bender, Garfield, Donald Duck, Boes, de Powerpuff Girls…), in dezelfde pixelstijl als het kantoor.
+  Naam en uiterlijk horen bij elkaar: elke agent heet naar zijn figuur. `/#sprites` toont alle tachtig van top tot teen.
 - Bovenin staat hoeveel agents op je wachten: klik erop (of druk op `W`) en je springt naar de eerstvolgende.
   Met het belletje krijg je een melding van je browser, en het tabblad-icoon krijgt een rood bolletje.
 - Is een lead klaar, dan volgt er confetti. Mijlpalen (eerste testronde, 100 wijzigingen, 1M tokens…) verschijnen als melding onderin.
@@ -148,7 +148,7 @@ komen binnen via de image en de updater, zonder dat je Claude Code opnieuw hoeft
 - `hook.js` krijgt elke gebeurtenis van Claude Code en stuurt die door, samen met het einde van het transcript, de namen in de betrokken mappen en (bij de start van een sessie) je recente projecten.
 - `server.js` houdt per agent bij wat die denkt en doet en streamt dat naar de browser. Bekende projecten staan in `data/projects.json`
   (in Docker: het volume `studio-data`). Een rustig project vergeten: beweeg over het naambordje en klik op ×.
-- `index.html` tekent het kantoor. Elke developer is een van de vijftig South Park-personages (`SP` in `index.html`); `server.js` kiest bij een nieuwe agent een vrije naam uit dezelfde lijst (`NAMES`), zodat naam en uiterlijk bij elkaar horen. `/#sprites` toont de hele galerij.
+- `index.html` tekent het kantoor. Elke developer is een van de tachtig tekenfilmfiguren (`SP` in `index.html`); `server.js` kiest bij een nieuwe agent een vrije naam uit dezelfde lijst (`NAMES`), zodat naam en uiterlijk bij elkaar horen. `/#sprites` toont de hele galerij.
 - `.github/workflows/image.yml` bouwt bij elke push naar `main` en elke tag `v*` een image voor amd64 en arm64 en zet die op
   `ghcr.io/patatties/agent-studio`, en ook op Docker Hub als de secrets hieronder bestaan. Pull requests worden alleen gebouwd, niet gepubliceerd.
 

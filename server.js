@@ -82,17 +82,23 @@ function touchProject(cwd) {
   return p;
 }
 
-// Vijftig South Park-personages; de volgorde is gelijk aan de kast in index.html.
-const NAMES = ['Stan', 'Kyle', 'Cartman', 'Kenny', 'Butters',
-  'Randy', 'Sharon', 'Gerald', 'Sheila', 'Liane',
-  'Wendy', 'Mr. Garrison', 'Mr. Mackey', 'Chef', 'Clyde',
-  'Craig', 'Tweek', 'Tolkien', 'Jimmy', 'Timmy',
-  'Scott Malkinson', 'Bebe', 'Red', 'Heidi', 'Nichole',
-  'Pip', 'Ike', 'Shelley', 'Principal Victoria', 'PC Principal',
-  'Mr. Adler', 'Officer Barbrady', 'Sergeant Yates', 'Big Gay Al', 'Ms. Choksondik',
-  'Mr. Hankey', 'Santa', 'Death', 'Dr. Mephesto', 'Tuong Lu Kim',
-  'Jimbo', 'Ned', 'Terrance', 'Phillip', 'Scott Tenorman',
-  'Trent Boyett', 'Henrietta', 'Mintberry Crunch', 'Mayor McDaniels', 'Al Gore'];
+// Tachtig tekenfilmfiguren; de volgorde is gelijk aan de kast in index.html.
+const NAMES = ['SpongeBob', 'Pikachu', 'Homer Simpson', 'Eric Cartman', 'Patrick Ster',
+  'Bart Simpson', 'Peter Griffin', 'Kenny McCormick', 'Ash Ketchum', 'Johnny Bravo',
+  'Shin Chan', 'Stewie Griffin', 'Goku', 'Dexter', 'Octo Tentakel',
+  'Timmy Turner', 'Scooby-Doo', 'Bugs Bunny', 'Donald Duck', 'Aang',
+  'Jimmy Neutron', 'Bender', 'Shaggy', 'Dagobert Duck', 'Kyle Broflovski',
+  'Stan Marsh', 'Clover', 'Alfred Jodocus Kwak', 'Garfield', 'Otto Rocket',
+  'Kim Possible', 'Vegeta', 'Brian Griffin', 'Arnold', 'Courage',
+  'Inspector Gadget', 'Yugi Muto', 'Dee Dee', 'Bubbles', 'Danny Phantom',
+  'Mojo Jojo', 'Dommel', 'Boes', 'Sharon Spitz', 'Cow',
+  'Meneer Crocker', 'The Brain', 'Eek!', 'Andy Larkin', 'Tito Makani',
+  'Randy Marsh', 'Cosmo', 'Ed', 'Butters Stotch', 'Wanda',
+  'Edd (Double D)', 'Mr. Garrison', 'Meneer Krabs', 'Eddy', 'Mr. Mackey',
+  'Plankton', 'I.R. Baboon', 'Chef', 'Sandy Wang', 'I.M. Weasel',
+  'Towelie', 'Gerrit de Slak', 'The Red Guy', 'Glenn Quagmire', 'Twister',
+  'Mad Jack the Pirate', 'Joe Swanson', 'Reggie Rocket', 'Louie Anderson', 'Cleveland Brown',
+  'Nigel Thornberry', 'Samurai Jack', 'Herbert', 'CatDog', 'Angela Anaconda'];
 
 const ROLES = {
   Explore: 'Verkenner', Plan: 'Architect', 'general-purpose': 'Allrounder', claude: 'Allrounder',
