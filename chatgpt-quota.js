@@ -12,7 +12,6 @@ const https = require('https');
 
 const SERVER = process.env.AGENT_STUDIO_URL || process.env.CLAUDE_PLUGIN_OPTION_SERVER_URL || `http://127.0.0.1:${Number(process.env.AGENT_STUDIO_PORT || 4711)}`;
 const TOKEN = process.env.AGENT_STUDIO_TOKEN || process.env.CLAUDE_PLUGIN_OPTION_TOKEN || '';
-setTimeout(() => process.exit(0), 15000).unref();
 
 function codexDir() { return process.env.CODEX_HOME || path.join(os.homedir(), '.codex'); }
 
@@ -100,6 +99,8 @@ function post(body) {
 }
 
 async function main() {
+  // Alleen het losse hulpscript mag zichzelf stoppen. De server importeert collect().
+  setTimeout(() => process.exit(0), 15000).unref();
   const q = collect();
   if (q) await post({ chatgpt: { five: q.five, week: q.week } });
 }
