@@ -1083,6 +1083,7 @@ function drawAvatar(w, pose, dx = 0, dy = 0) {
   ctx.beginPath();
   ctx.ellipse(x+.8,w.pos.y-1,pose.seated ? 9 : 8,1.65,0,0,Math.PI*2);
   ctx.fill();
+  if (pose.flip) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
   ctx.drawImage(devFrame(w.a.name,pose),x-UW/2,y-UH,UW,UH);
   ctx.restore();
 }
@@ -1381,7 +1382,7 @@ function poseFor(w, t) {
   const st = w.a.status, blink = ((t * 10 + w.ph * 7) % 37) < 1.3 ? 1 : 0, emo = emotion(w);
   const yawn = emo === 'moe' && ((t * 0.35 + w.ph) % 4) < 0.6 ? 1 : 0;
   if (st === 'working') return { blink, hands: emo === 'moe' ? 0 : 1 + (Math.floor(t * (emo === 'zone' ? 11 : 5) + w.ph) % 2), mood: 'n', wave: 0, emo, yawn };
-  if (st === 'thinking') return { blink, hands: 0, mood: emo === 'moe' ? 'n' : 'think', wave: 0, emo, yawn };
+  if (st === 'thinking') return { blink, hands: 0, mood: emo === 'moe' ? 'n' : (Math.floor(t * 1.7 + w.ph) % 3 ? 'think' : 'n'), wave: 0, emo, yawn };   // denkhand op en neer
   if (st === 'waiting') return { blink, hands: 0, mood: 'wave', wave: Math.floor(t * 5) % 2, emo };
   return { blink: 0, hands: 0, mood: emo === 'sip' ? 'n' : 'happy', wave: 0, emo };
 }
@@ -1415,10 +1416,17 @@ function drawMonitor(slot,t) {
 
 function drawWorker(w, t) {
   const {x,y} = w.pos;
-  const a = w.a, pose = poseFor(w, reduceMotion.matches ? 0 : t);
-  const back = a.status === 'working' || a.status === 'thinking';
-  if (back) drawMonitor(w.slot,reduceMotion.matches ? 0 : t);
-  drawAvatar(w, { ...pose, seated:true, back }, 0, back ? 1 : -1.5);
+  const a = w.a, tt = reduceMotion.matches ? 0 : t, pose = poseFor(w, tt);
+  const back = a.status === 'working';                      // werken: met de rug naar ons toe, naar het scherm
+  if (back) drawMonitor(w.slot, tt);
+  if (a.status === 'thinking') {
+    // Nadenken: hij draait in zijn stoel naar je toe, kijkt van rechtsboven naar linksboven heen en weer en
+    // maakt denkbewegingen met zijn hand bij de kin. Zodra hij weer werkt, draait hij terug naar zijn scherm.
+    const q = Math.sin(tt * 1.25 + w.ph * 3);               // langzaam heen en weer kijken
+    drawAvatar(w, { ...pose, seated: true, back: false, flip: q < 0 }, Math.round(q * 2.4), -1.5);
+  } else {
+    drawAvatar(w, { ...pose, seated: true, back }, 0, back ? 1 : -1.5);
+  }
   const light = a.apiError ? '#ff756b' : LAMP[a.status];
   deskArt.oval(x+15.5,y-7.5,2.1,2.1,light,'#292135',.75);
   deskArt.oval(x+15,y-8,.65,.55,'#ffffffaa',null);
