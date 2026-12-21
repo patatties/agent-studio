@@ -638,6 +638,9 @@ function drawBack(a,c,p) {
     round(34,75,15,28,5,light(c.pants,76,103));
     round(31,98,18,9,4,c.shoe);
   });
+  // Denken: vanaf de achterkant zie je de rechterarm omhooggaan met de elleboog naar buiten en de hand
+  // langs de wang. Zo leest de denkhouding ook als de agent met zijn rug naar je toe zit.
+  const think = !p.board && (p.mood === 'think' || p.emo === 'denkt');
   pair(side => {
     if (p.board && side === p.board) return;
     g.save();
@@ -667,6 +670,16 @@ function drawBack(a,c,p) {
   }
   g.restore();
   if (p.board) return;
+  if (think) {
+    // Denkhouding vanaf de achterkant: de rechterarm gaat omhoog met de elleboog naar buiten en de hand
+    // tegen de wang. De arm komt ná het hoofd, anders valt hij achter het haar weg.
+    line('M60 66 Q86 71 88 54 Q88 44 80 36', INK, 12);
+    line('M60 66 Q86 71 88 54 Q88 44 80 36', fabric, 8.4);
+    line('M84 62 l4 -7', '#fff7cc88', 2);
+    oval(80, 35, 5.8, 5.8, light(c.mitt || c.skin, 31, 46), INK, 1.7);
+    // drie denkstipjes die oplopen boven de andere kant van het hoofd
+    for (const [dx, dy, r] of [[27, 14, 2.4], [19, 8, 3], [10, 1, 3.6]]) oval(dx, dy, r, r, light('#fff6dc', 0, 12), INK, 1.5);
+  }
   shape('M28 75 Q28 68 35 67 Q50 64 65 67 Q72 68 72 75 L69 90 Q68 94 62 94 H38 Q32 94 31 90Z',light('#42415a',64,95));
   line('M32 75 Q33 70 39 70 Q54 68 66 71','#938699',1.6);
   round(40,78,20,5,2,'#242135',null);
