@@ -6,11 +6,11 @@ Agent Studio laat live zien waar je agents in Claude Code, Codex en Hermes aan w
 
 ## Kantoor en Overzicht
 
-Elke agent heeft een eigen avatar. Je herkent dezelfde figuur op de werkvloer en op de kaart in Overzicht. Open `/#sprites` om alle tachtig avatars met hun verschillende gezichtsuitdrukkingen te bekijken.
+Elke agent heeft een eigen avatar. Je herkent dezelfde figuur op de werkvloer en op de kaart in Overzicht. Open `/#sprites` om alle 79 avatars met hun verschillende gezichtsuitdrukkingen te bekijken.
 
 Bij het openen haalt het dashboard direct de actuele stand op. Als de liveverbinding stilvalt, vraagt het dashboard de stand regelmatig opnieuw op zolang het tabblad zichtbaar is.
 
-**Kantoor** opent standaard. Elke verdieping heeft acht bureaus. Bij meer agents wissel je onderaan van verdieping. Klik op een agent om zijn opdracht en laatste stappen te bekijken. Beweeg over een projectnaam voor de cijfers van vandaag of klik om het project te hernoemen. Projecten met dezelfde naam vormen één team.
+**Kantoor** opent standaard. Elke verdieping heeft acht bureaus. Zodra er te weinig bureaus zijn, verhuist het grootste team naar de vergaderzaal. Daar zijn vier laptops en twee plekken bij het whiteboard. Grotere teams gebruiken ook de bureaus. Is er dan nog ruimte tekort, dan wissel je onderaan van verdieping. Klik op een agent om zijn opdracht en laatste stappen te bekijken. Beweeg over een projectnaam voor de cijfers van vandaag of klik om het project te hernoemen. Projecten met dezelfde naam vormen één team.
 
 - Het lampje is geel tijdens het werk, blauw tijdens het nadenken, rood als iemand op je wacht en groen als het werk klaar is. Bij een fout blijft het lampje rood. Met `W` ga je naar de volgende agent die wacht.
 - Een envelop gaat van de opdrachtgever naar een helper en weer terug. Na 30 seconden rust is er plaats voor twee agents in de koffiehoek. Na 15 minuten gaan ze naar huis. Met een nieuwe opdracht komen ze terug.
@@ -147,7 +147,7 @@ komen binnen via de image en de updater, zonder dat je Claude Code opnieuw hoeft
 - `server.js` houdt per agent bij wat die denkt en doet en streamt dat naar de browser. Bekende projecten staan in `data/projects.json`
   (in Docker: het volume `studio-data`). Een rustig project vergeten: beweeg over het naambordje en klik op ×.
 - `chatgpt-quota.js` leest het ChatGPT-quotum (Codex) uit de sessiebestanden van Codex; het dashboard bewaart het in `chatgpt.json` naast `quota.json`.
-- `index.html` tekent het kantoor. Werkende en nadenkende agents zitten met hun rug naar je toe. Hun monitor toont groene coderegen, die stilstaat bij verminderde beweging. Wie op invoer wacht, kijkt je aan. Elke developer heeft een van de tachtig avatars (`SP` in `index.html`); `server.js` kiest bij een nieuwe agent een vrije naam uit dezelfde lijst (`NAMES`), zodat naam en uiterlijk bij elkaar horen. `/#sprites` toont de hele galerij.
+- `index.html` tekent het kantoor. Werkende en nadenkende agents zitten met hun rug naar je toe. Hun monitor toont groene coderegen, die stilstaat bij verminderde beweging. Wie op invoer wacht, kijkt je aan. Elke developer heeft een van de 79 avatars (`SP` in `index.html`); `server.js` kiest bij een nieuwe agent een vrije naam uit dezelfde lijst (`NAMES`), zodat naam en uiterlijk bij elkaar horen. `/#sprites` toont de hele galerij.
 - `.github/workflows/image.yml` bouwt bij elke push naar `main` en elke tag `v*` een image voor amd64 en arm64 en zet die op
   `ghcr.io/patatties/agent-studio`, en ook op Docker Hub als de secrets hieronder bestaan. Pull requests worden alleen gebouwd, niet gepubliceerd.
 
