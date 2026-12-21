@@ -83,22 +83,26 @@ function touchProject(cwd) {
 }
 
 // Tachtig tekenfilmfiguren; de volgorde is gelijk aan de kast in index.html.
+function restoredName(name) {
+  const replacements = new Map([['Arnold','Perry the Platypus'],['Dommel','Phineas'],['Boes','Ferb'],['Samurai Jack','Dr. Doofenshmirtz']]);
+  return name?.replace(/^(.*?)(?= \d+$|$)/, base => replacements.get(base) || base);
+}
 const NAMES = ['SpongeBob', 'Pikachu', 'Homer Simpson', 'Eric Cartman', 'Patrick Ster',
   'Bart Simpson', 'Peter Griffin', 'Kenny McCormick', 'Ash Ketchum', 'Johnny Bravo',
   'Shin Chan', 'Stewie Griffin', 'Goku', 'Dexter', 'Octo Tentakel',
   'Timmy Turner', 'Scooby-Doo', 'Bugs Bunny', 'Donald Duck', 'Aang',
   'Jimmy Neutron', 'Bender', 'Shaggy', 'Dagobert Duck', 'Kyle Broflovski',
   'Stan Marsh', 'Clover', 'Alfred Jodocus Kwak', 'Garfield', 'Otto Rocket',
-  'Kim Possible', 'Vegeta', 'Brian Griffin', 'Arnold', 'Courage',
+  'Kim Possible', 'Vegeta', 'Brian Griffin', 'Perry the Platypus', 'Courage',
   'Inspector Gadget', 'Yugi Muto', 'Dee Dee', 'Bubbles', 'Danny Phantom',
-  'Mojo Jojo', 'Dommel', 'Boes', 'Sharon Spitz', 'Cow',
+  'Mojo Jojo', 'Phineas', 'Ferb', 'Sharon Spitz', 'Cow',
   'Meneer Crocker', 'The Brain', 'Eek!', 'Andy Larkin', 'Tito Makani',
   'Randy Marsh', 'Cosmo', 'Ed', 'Butters Stotch', 'Wanda',
   'Edd (Double D)', 'Mr. Garrison', 'Meneer Krabs', 'Eddy', 'Mr. Mackey',
   'Plankton', 'I.R. Baboon', 'Chef', 'Sandy Wang', 'I.M. Weasel',
   'Towelie', 'Gerrit de Slak', 'The Red Guy', 'Glenn Quagmire', 'Twister',
   'Mad Jack the Pirate', 'Joe Swanson', 'Reggie Rocket', 'Louie Anderson', 'Cleveland Brown',
-  'Nigel Thornberry', 'Samurai Jack', 'Herbert', 'CatDog', 'Angela Anaconda'];
+  'Nigel Thornberry', 'Dr. Doofenshmirtz', 'Herbert', 'CatDog', 'Angela Anaconda'];
 
 const ROLES = {
   Explore: 'Verkenner', Plan: 'Architect', 'general-purpose': 'Allrounder', claude: 'Allrounder',
@@ -1236,6 +1240,7 @@ try {
     if (!a || !a.id || now - a.lastSeen > (a.sub ? 10 * 60 * 1000 : 3 * 3600 * 1000)) continue;
     a.pending = Array.isArray(a.pending) ? a.pending : [];
     a.history = Array.isArray(a.history) ? a.history : [];
+    a.name = restoredName(a.name);
     agents.set(a.id, a);
   }
   // Wie voor wie werkt moet ook na een herstart kloppen, ook als alleen de subagent bewaard bleef.
@@ -1438,4 +1443,4 @@ if (require.main === module) server.listen(PORT, HOST, () => {
 });
 
 // Voor de tests (node --test): de server luistert dan niet.
-module.exports = { openrouter, onQuota, isSystemPrompt, onEvent: onEventLogged, onHermes, snapshot, history, projectFromPaths, lift, roleFor, TEST_RUN, agents, projects, stats, feed, server };
+module.exports = { restoredName, openrouter, onQuota, isSystemPrompt, onEvent: onEventLogged, onHermes, snapshot, history, projectFromPaths, lift, roleFor, TEST_RUN, agents, projects, stats, feed, server };

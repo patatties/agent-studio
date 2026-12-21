@@ -268,11 +268,11 @@ test('meldingen van het systeem tussen blokhaken zijn geen opdracht', () => {
 });
 
 test('elke agent heet naar een eigen tekenfilmfiguur', () => {
-  const personages = ['SpongeBob', 'Pikachu', 'Homer Simpson', 'Eric Cartman', 'Patrick Ster', 'Bart Simpson', 'Peter Griffin', 'Kenny McCormick', 'Ash Ketchum', 'Johnny Bravo', 'Shin Chan', 'Stewie Griffin', 'Goku', 'Dexter', 'Octo Tentakel', 'Timmy Turner', 'Scooby-Doo', 'Bugs Bunny', 'Donald Duck', 'Aang', 'Jimmy Neutron', 'Bender', 'Shaggy', 'Dagobert Duck', 'Kyle Broflovski', 'Stan Marsh', 'Clover', 'Alfred Jodocus Kwak', 'Garfield', 'Otto Rocket', 'Kim Possible', 'Vegeta', 'Brian Griffin', 'Arnold', 'Courage', 'Inspector Gadget', 'Yugi Muto', 'Dee Dee', 'Bubbles', 'Danny Phantom', 'Mojo Jojo', 'Dommel', 'Boes', 'Sharon Spitz', 'Cow', 'Meneer Crocker', 'The Brain', 'Eek!', 'Andy Larkin', 'Tito Makani', 'Randy Marsh', 'Cosmo', 'Ed', 'Butters Stotch', 'Wanda', 'Edd (Double D)', 'Mr. Garrison', 'Meneer Krabs', 'Eddy', 'Mr. Mackey', 'Plankton', 'I.R. Baboon', 'Chef', 'Sandy Wang', 'I.M. Weasel', 'Towelie', 'Gerrit de Slak', 'The Red Guy', 'Glenn Quagmire', 'Twister', 'Mad Jack the Pirate', 'Joe Swanson', 'Reggie Rocket', 'Louie Anderson', 'Cleveland Brown', 'Nigel Thornberry', 'Samurai Jack', 'Herbert', 'CatDog', 'Angela Anaconda'];
+  const personages = ['SpongeBob', 'Pikachu', 'Homer Simpson', 'Eric Cartman', 'Patrick Ster', 'Bart Simpson', 'Peter Griffin', 'Kenny McCormick', 'Ash Ketchum', 'Johnny Bravo', 'Shin Chan', 'Stewie Griffin', 'Goku', 'Dexter', 'Octo Tentakel', 'Timmy Turner', 'Scooby-Doo', 'Bugs Bunny', 'Donald Duck', 'Aang', 'Jimmy Neutron', 'Bender', 'Shaggy', 'Dagobert Duck', 'Kyle Broflovski', 'Stan Marsh', 'Clover', 'Alfred Jodocus Kwak', 'Garfield', 'Otto Rocket', 'Kim Possible', 'Vegeta', 'Brian Griffin', 'Perry the Platypus', 'Courage', 'Inspector Gadget', 'Yugi Muto', 'Dee Dee', 'Bubbles', 'Danny Phantom', 'Mojo Jojo', 'Phineas', 'Ferb', 'Sharon Spitz', 'Cow', 'Meneer Crocker', 'The Brain', 'Eek!', 'Andy Larkin', 'Tito Makani', 'Randy Marsh', 'Cosmo', 'Ed', 'Butters Stotch', 'Wanda', 'Edd (Double D)', 'Mr. Garrison', 'Meneer Krabs', 'Eddy', 'Mr. Mackey', 'Plankton', 'I.R. Baboon', 'Chef', 'Sandy Wang', 'I.M. Weasel', 'Towelie', 'Gerrit de Slak', 'The Red Guy', 'Glenn Quagmire', 'Twister', 'Mad Jack the Pirate', 'Joe Swanson', 'Reggie Rocket', 'Louie Anderson', 'Cleveland Brown', 'Nigel Thornberry', 'Dr. Doofenshmirtz', 'Herbert', 'CatDog', 'Angela Anaconda'];
   for (let i = 0; i < 12; i++) S.onEvent({ v: 5, hook: { session_id: 'sp-t' + i, cwd: '/home/dev/spel', hook_event_name: 'SessionStart' } });
   const nieuw = [...S.agents.values()].filter((a) => a.id.startsWith('sp-t'));
   assert.strictEqual(nieuw.length, 12);
-  for (const a of nieuw) assert.ok(personages.includes(a.name), `${a.name} is geen South Park-personage`);
+  for (const a of nieuw) assert.ok(personages.includes(a.name), `${a.name} is geen bekende avatar`);
   const namen = [...S.agents.values()].map((a) => a.name);
   assert.strictEqual(new Set(namen).size, namen.length, 'twee agents met dezelfde naam');
 });
@@ -292,4 +292,12 @@ test('ChatGPT-quotum (Codex) komt in de snapshot, net als Claude-quotum', () => 
   // Onzinnige waarden laten alles ongemoeid.
   S.onQuota({ chatgpt: { five: { used: 'x' } } });
   assert.strictEqual(JSON.parse(S.snapshot()).chatgpt.week.used, 5);
+});
+
+test('bewaarde agents houden hun nummer bij de wisseling van avatars', () => {
+  assert.equal(S.restoredName('Arnold'), 'Perry the Platypus');
+  assert.equal(S.restoredName('Samurai Jack 81'), 'Dr. Doofenshmirtz 81');
+  assert.equal(S.restoredName('Dommel'), 'Phineas');
+  assert.equal(S.restoredName('Boes'), 'Ferb');
+  assert.equal(S.restoredName('Bender'), 'Bender');
 });

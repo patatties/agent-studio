@@ -426,7 +426,7 @@ function mix(a, b, t) {
 // De werkvloer gebruikt vaste maten. De figuur zelf wordt op hogere resolutie getekend.
 const UW = 32, UH = 36;
 
-// Tachtig bekende tekenfilmfiguren uit de jaren 90/00, met het licht en de kleuren van de werkvloer.
+// Tachtig avatars uit de jaren 90/00, met het licht en de kleuren van de werkvloer.
 // Naam en uiterlijk horen bij elkaar: heet je SpongeBob, dan zie je eruit als SpongeBob.
 const S_BONE = '#e2ded4', S_KID = '#ffd9b8', S_TAN = '#f6c49c', S_TKID = '#f0b98a', S_DARK = '#8a5a3c', S_PALE = '#e6dcd6', S_WHITE = '#f2efe8', S_YEL = '#f7d03a', S_PEACH = '#f8c9a0', S_METAL = '#b9bcc8', S_TEAL = '#8fc9b8';
 const H_BLACK = '#241d2e', H_BROWN = '#6b4428', H_AUBURN = '#a8502a', H_BLOND = '#f0cf6a', H_GREY = '#b9bcc8', H_BLOND2 = '#f2d64a', H_LBLOND = '#e8d27a', H_LBROWN = '#a06a3a';
@@ -467,7 +467,7 @@ const SP = [
   { n: 'Kim Possible', hair: '#e07a2a', hs: 3, coat: '#2a2830', coat2: '#3a3a44', pants: '#8a8a5a', shoe: '#2a2830', mitt: '#2a2830', blush: 1, item: 0 },
   { n: 'Vegeta', skin: S_TAN, hair: H_BLACK, hs: 12, coat: '#2f5fc8', coat2: '#f4f4ec', pants: '#2f5fc8', shoe: '#f4f4ec', mitt: '#f4f4ec', item: 0 },
   { n: 'Brian Griffin', kind: 'dog', skin: '#f4f2ec', hair: '#d8d5cc', hs: 8, coat: '#f4f2ec', pants: '#f4f2ec', shoe: '#d8d5cc', mitt: '#f4f2ec', collar: '#d83a2e', tail: '#d8d5cc', item: 0 },
-  { n: 'Arnold', kind: 'football', skin: S_TAN, hair: H_BROWN, hs: 0, hat: 'tinycap', hc: '#3a5fc8', hc2: '#f4f4ec', coat: '#4a6fd0', coat2: '#3452a0', pants: '#5a4a3a', shoe: '#f4f4ec', mitt: S_TAN, item: 0 },
+  { n: 'Perry the Platypus', unit: 1, skin: '#ede4cf', hair: '', hs: 8, coat: '#7378ca', hc: '#ffda7e', mitt: '#e9dfce', pants: '#383748' },
   { n: 'Courage', kind: 'dog', skin: '#e88aa8', hair: '#2a2830', hs: 8, coat: '#e88aa8', pants: '#e88aa8', shoe: '#d06a8a', mitt: '#e88aa8', tail: '#e88aa8', item: 0 },
   { n: 'Inspector Gadget', skin: S_TAN, hair: H_GREY, hat: 'fedora', hc: '#8a8a94', hc2: '#4a4a54', antenna: 1, coat: '#8a8a94', coat2: '#5a5a64', pants: '#5a5a64', shoe: '#2a2830', mitt: '#c8cad8', item: 0 },
   { n: 'Yugi Muto', hair: H_BLACK, hs: 11, coat: '#3a4a8a', coat2: '#2a3566', pants: '#3a4a8a', shoe: '#2a2830', mitt: S_TAN, medal: 1, item: 0 },
@@ -475,8 +475,8 @@ const SP = [
   { n: 'Bubbles', hair: H_BLOND, hs: 16, coat: '#4a8fe0', coat2: '#2f6fd0', lower: 'skirt', pants: '#f4f4ec', shoe: '#2a2830', mitt: '#4a8fe0', blush: 1, item: 0 },
   { n: 'Danny Phantom', hair: '#f4f6fa', hs: 4, coat: '#2a2830', coat2: '#f4f6fa', pants: '#2a2830', shoe: '#f4f6fa', mitt: '#f4f6fa', item: 0 },
   { n: 'Mojo Jojo', kind: 'monkey', skin: '#4a9a4a', hair: '', hs: 8, bigbrain: 1, cape: '#7a4fc0', coat: '#4a9a4a', coat2: '#3a7a3a', pants: '#4a9a4a', shoe: '#3a7a3a', mitt: '#4a9a4a', item: 0 },
-  { n: 'Dommel', kind: 'dog', skin: '#f4f2ec', hair: '#d8d5cc', hs: 8, rednose: 1, coat: '#f4f2ec', pants: '#f4f2ec', shoe: '#d8d5cc', mitt: '#f4f2ec', tail: '#d8d5cc', body: 'wide', item: 0 },
-  { n: 'Boes', kind: 'cow', skin: '#3a3a44', hair: '#2a2830', hs: 8, horns: 1, coat: '#3a3a44', apron: '#4a6fd0', pants: '#3a3a44', shoe: '#2a2830', mitt: '#3a3a44', item: 0 },
+  { n: 'Phineas', unit: 2, skin: '#ede4cf', hair: '', hs: 8, coat: '#36858a', hc: '#93fff2', mitt: '#e9dfce', pants: '#383748' },
+  { n: 'Ferb', unit: 3, skin: '#ede4cf', hair: '', hs: 8, coat: '#de815b', hc: '#ffed95', mitt: '#e9dfce', pants: '#383748' },
   { n: 'Sharon Spitz', hair: H_BLOND, hs: 2, braces: 1, coat: '#4f9a8a', coat2: '#3a7a6a', pants: '#3a5a8c', shoe: '#2a2830', blush: 1, item: 0 },
   { n: 'Cow', kind: 'cow', skin: '#d0563a', hair: '#a83a24', hs: 8, horns: 1, cape: '#d83a2e', coat: '#d0563a', pants: '#d0563a', shoe: '#a83a24', mitt: '#d0563a', item: 0 },
   { n: 'Meneer Crocker', skin: S_TKID, hair: H_BLACK, hs: 6, glasses: 1, coat: '#f4f4ec', tie: '#3d9a4d', coat2: '#d8d8d0', pants: '#5a4a3a', shoe: '#2a2830', mitt: S_TKID, item: 0 },
@@ -511,7 +511,7 @@ const SP = [
   { n: 'Louie Anderson', skin: S_TAN, hair: H_BROWN, hs: 1, coat: '#4a9a4a', coat2: '#3a7a3a', pants: '#3a5a8c', shoe: '#2a2830', mitt: S_TAN, body: 'wide', blush: 1, item: 0 },
   { n: 'Cleveland Brown', skin: S_DARK, hair: H_BLACK, mustache: H_BLACK, coat: '#f4f4ec', coat2: '#d8d8d0', pants: '#3a5a9c', shoe: '#3a2a1e', mitt: S_DARK, item: 0 },
   { n: 'Nigel Thornberry', skin: S_TAN, hair: H_BROWN, mustache: H_AUBURN, glasses: 1, coat: '#c9b48a', coat2: '#a89060', lower: 'shorts', pants: '#c9b48a', shoe: '#6b4a35', mitt: S_TAN, item: 0 },
-  { n: 'Samurai Jack', skin: S_TAN, hair: H_BLACK, coat: '#f4f4ec', coat2: '#d8d8d0', pants: '#f4f4ec', shoe: '#8a8a94', mitt: S_TAN, item: 0 },
+  { n: 'Dr. Doofenshmirtz', unit: 4, skin: '#ede4cf', hair: '', hs: 8, coat: '#ad6496', hc: '#b0e6ff', mitt: '#e9dfce', pants: '#383748' },
   { n: 'Herbert', skin: S_TKID, hair: H_GREY, hs: 5, glasses: 1, mustache: '#f4f4ec', coat: '#c9a86a', coat2: '#a88a50', pants: '#3a5a8c', shoe: '#3a2a1e', mitt: S_TKID, item: 0 },
   { n: 'CatDog', kind: 'catdog', skin: '#8aa0b8', hair: '#d08a3a', hs: 8, coat: '#8aa0b8', coat2: '#d08a3a', pants: '#8aa0b8', shoe: '#6a7a90', mitt: '#8aa0b8', item: 0 },
   { n: 'Angela Anaconda', skin: '#f0d8b8', hair: H_BLACK, hs: 16, nose: 'round', freckles: 1, coat: '#e86f8a', coat2: '#c2506a', lower: 'skirt', pants: '#f4f4ec', shoe: '#2a2830', mitt: '#f0d8b8', blush: 1, item: 0 },
@@ -614,26 +614,86 @@ function atelier(g) {
   return {g,shape,line,oval,round,light,pair};
 }
 
+function drawUnit({round,oval,line,light,pair},c,p) {
+  const r = [0,18,11,22,8][c.unit];
+  pair(() => round(19,34,11,17,5,light(c.coat)));
+  const x = [0,50,35,62,50][c.unit];
+  line('M'+x+' 21 v-10',INK,3);
+  oval(x,10,5,5,c.hc);
+  round(24,18,52,46,r,light(c.skin));
+  round(27,22,46,38,r-3,light(c.coat),null);
+  if (p.back) {
+    for (let i=0;i<c.unit;i++) round(50-4*c.unit+i*8,37,5,10,2,c.hc,INK,1);
+  } else {
+    round(29,28,42,26,12,light('#292737',25,54),INK,1.5);
+    pair(() => round(37,39-(p.blink?0:4),6,p.blink?2:10,3,c.hc,null));
+    line('M47 46 Q50 49 53 46',c.hc,1.5);
+  }
+}
+
+// De stoel staat al op de kantoorvloer. Alleen de gestoffeerde rug zit voor de agent.
+function drawBack(a,c,p) {
+  const {g,oval,line,round,shape,pair,light} = a;
+  const fabric = light(c.coat,47,83);
+  pair(side => {
+    g.save();
+    g.translate(0,p.hands === (side<0 ? 1 : 2) ? -3 : 0);
+    oval(25,49,6,6,light(c.mitt || c.skin,40,58));
+    shape('M34 59 Q30 61 30 53 L19 52 C10 75 28 81 39 73Z',fabric);
+    line('M20 56 l8 1','#fff7cc88',2);
+    g.restore();
+  });
+  round(26,54,48,36,14,fabric);
+  g.save();
+  g.translate(50,59);
+  g.rotate(p.emo === 'denkt' ? .11 : .04);
+  g.translate(-47,-59);
+  if (c.unit) drawUnit(a,c,p);
+  else {
+    drawHead(a,c,true);
+    if (c.hair && !c.hair2 && ![5,8].includes(c.hs) && !['Ed','Eddy','Butters Stotch'].includes(c.name)) {
+      shape('M25 42 C22 11 77 10 75 42 Q75 58 64 63 L64 59 Q52 66 40 60 L41 64 Q25 60 25 42Z',light(c.hair));
+      line('M32 44 Q31 52 37 55 M39 49 L42 53',mix(c.hair,CREAM,.23),2);
+    }
+    if ([2,3].includes(c.hs)) {
+      shape('M25 35 C25 9 75 9 75 35 Q75 54 79 67 Q68 76 46 73 L47 69 Q35 75 20 68 Q25 60 25 35Z',light(c.hair || H_BLACK,19,78));
+      line('M33 31 Q37 24 45 24 M32 43 Q31 57 29 62 M38 51 L37 58','#fff0d447',2);
+    } else drawHair(a,c);
+    drawHat(a,c,true);
+  }
+  g.restore();
+  shape('M28 75 Q28 68 35 67 Q50 64 65 67 Q72 68 72 75 L69 90 Q68 94 62 94 H38 Q32 94 31 90Z',light('#42415a',64,95));
+  line('M32 75 Q33 70 39 70 Q54 68 66 71','#938699',1.6);
+  round(40,78,20,5,2,'#242135',null);
+  line('M44 80 H56','#73657a',1.3);
+}
+
 function devFrame(seed, pose = {}) {
   const c = SP_BY_NAME.get(seed) || LEGACY_BY_NAME.get(seed) || SP[hash(seed) % SP.length];
-  const key = [c.name,pose.emo,pose.mood,pose.blink,pose.yawn,pose.hands,pose.wave,pose.step,pose.cup,pose.seated].join('|');
+  const key = [c.name,pose.emo,pose.mood,pose.blink,pose.yawn,pose.hands,pose.wave,pose.step,pose.cup,pose.seated,pose.back].join('|');
   if (devCache.has(key)) return devCache.get(key);
   const canvas = document.createElement('canvas');
   canvas.width = 200; canvas.height = 224;
   const a = atelier(canvas.getContext('2d'));
   a.g.scale(2,2);
   const emo = pose.emo || ({ wave:'wacht', think:'denkt', happy:'blij' }[pose.mood] || 'kalm');
-  drawOutfit(a,c,pose);
-  a.g.save();
-  a.g.translate(50,59);
-  a.g.rotate(({denkt:-.095, sip:.075, blij:.045, moe:.09, boos:-.045})[emo] || 0);
-  a.g.translate(-50,-59);
-  drawHead(a,c);
-  drawHair(a,c);
-  drawHat(a,c);
-  drawExpression(a,c,emo,pose);
-  a.g.restore();
-  drawHands(a,c,pose);
+  if (pose.back) drawBack(a,c,pose);
+  else {
+    drawOutfit(a,c,pose);
+    a.g.save();
+    a.g.translate(50,59);
+    a.g.rotate(({denkt:-.095, sip:.075, blij:.045, moe:.09, boos:-.045})[emo] || 0);
+    a.g.translate(-50,-59);
+    if (c.unit) drawUnit(a,c,pose);
+    else {
+      drawHead(a,c);
+      drawHair(a,c);
+      drawHat(a,c);
+      drawExpression(a,c,emo,pose);
+    }
+    a.g.restore();
+    drawHands(a,c,pose);
+  }
   // Houd ook bij langdurig gebruik het aantal opgeslagen houdingen begrensd.
   if (devCache.size >= 192) devCache.delete(devCache.keys().next().value);
   devCache.set(key,canvas);
@@ -747,7 +807,7 @@ function drawHands(a,c,p) {
   if (c.cane || c.crutch) line('M75 105 V80 Q75 74 69 78',c.cane ? '#77412b' : '#9dabc5',3);
 }
 
-function drawHead(a,c) {
+function drawHead(a,c,back = false) {
   const {oval,round,shape,line,light,pair} = a;
   const k = c.kind, skin = light(c.skin), hair = light(c.hair || c.skin);
   const animal = ['dog','cat','bunny','cow','catdog','mouse','monkey','pika'].includes(k);
@@ -779,21 +839,21 @@ function drawHead(a,c) {
     if (k === 'sponge') for (const [x,y,r] of [[31,27,3],[43,24,1.8],[66,28,4],[31,55,2],[68,57,2.2],[38,60,1.4]]) oval(x,y,r,r*.8,'#be8716a0',null);
   } else if (k === 'robot') {
     round(29,20,42,45,13,light(c.skin));
-    round(25,33,50,19,9,INK);
+    if (!back) round(25,33,50,19,9,INK);
   } else if (k === 'squid' || k === 'plankton') oval(50,40,k === 'squid' ? 25 : 19,25,skin);
   else if (k === 'football') oval(50,44,31,20,skin);
   else {
     shape('M26 43 C24 12 76 12 74 43 C79 73 21 73 26 43Z',skin);
     if (k === 'catdog') shape('M50 20 Q73 20 73 44 Q76 63 50 64Z',hair,null);
-    if (k === 'monkey') shape('M50 37 C29 20 16 60 50 62 C84 60 71 20 50 37Z',light('#f0bb83'),null);
+    if (!back && k === 'monkey') shape('M50 37 C29 20 16 60 50 62 C84 60 71 20 50 37Z',light('#f0bb83'),null);
     if (c.stripes) pair(() => shape('M28 38 L34 40 L27 43 M27 46 L33 48 L28 50',INK,null));
   }
-  if (c.stubble || c.beard) {
+  if (!back && (c.stubble || c.beard)) {
     const beard = c.beard === 'big' ? '#fff7ed' : c.beard || '#c18e55';
     if (c.beard === 'big') shape('M27 44 Q50 69 73 44 Q74 70 50 77 Q26 70 27 44Z',light(beard,43,76));
     else oval(50,56,c.beard ? 13 : 15,8,light(beard,49,65),null);
   }
-  if (c.arrow) shape('M46 20 L54 20 L54 29 L60 29 L50 38 L40 29 L46 29Z','#6ebad5',null);
+  if (!back && c.arrow) shape('M46 20 L54 20 L54 29 L60 29 L50 38 L40 29 L46 29Z','#6ebad5',null);
   if (c.hair2) line('M42 22 Q41 11 50 21 Q53 10 57 21',INK,1.6);
   if (c.antenna && k === 'plankton') pair(() => line('M43 18 Q43 11 34 6',INK,2.7));
   else if (c.antenna) {
@@ -807,7 +867,7 @@ function drawHead(a,c) {
   if (k === 'crab' || k === 'snail') pair(() => {
     line('M40 41 L36 22',INK,7);
     line('M40 41 L36 22',c.skin,4);
-    oval(36,24,7,10,'#fff6dd');
+    oval(36,24,7,10,back ? skin : '#fff6dd');
   });
   if (!c.hat && c.hs === 8 && !['crab','snail','sponge','star'].includes(k)) line('M35 28 Q39 24 45 24','#fffada85',2.4);
 }
@@ -844,7 +904,6 @@ function drawHair(a,c) {
     for (let x=34; x<=66; x+=5) line('M'+x+' '+(22+(x-50)**2/43)+' l-1 -5',hair,2.4);
     return;
   }
-  if (c.name === 'Samurai Jack') oval(50,13,9,8,fill);
   if (c.name === 'Jimmy Neutron') {
     shape('M26 42 Q21 23 37 18 Q34 7 55 4 Q48 12 65 18 Q81 24 73 44 L64 32 Q48 40 33 33Z',fill);
   } else if (c.name === 'Shaggy') {
@@ -866,12 +925,13 @@ function drawHair(a,c) {
   }
   if (c.kind === 'fairy') shape('M43 14 L39 5 L47 9 L50 3 L54 9 L61 5 L58 14Z',light('#ffca42',4,14),INK,1.6);
 }
-function drawHat(a,c) {
+function drawHat(a,c,back = false) {
   const {oval,round,line,light,shape,pair} = a;
   const fabric = light(c.hc || c.coat,10,39), band = c.hc2 || c.coat2 || '#ede6cf';
   switch (c.hat) {
     case 'hood':
       oval(50,41,29,28,light(c.coat));
+      if (back) break;
       oval(50,45,19,17,light(c.skin,32,63),'#7a3d2c',4);
       line('M46 62 L42 71 M53 62 L56 70',INK,1.5);
       break;
@@ -884,6 +944,7 @@ function drawHat(a,c) {
       break;
     case 'cap': case 'police': case 'camo': case 'beret':
       shape('M23 33 Q23 10 50 12 Q76 12 76 32Z',fabric);
+      if (back) { round(39,29,22,6,3,band); break; }
       shape('M43 30 Q42 13 61 15 Q72 19 73 30Z',band,INK,1.5);
       round(35,29,46,7,3,fabric);
       break;
@@ -1307,10 +1368,39 @@ function poseFor(w, t) {
   return { blink: 0, hands: 0, mood: emo === 'sip' ? 'n' : 'happy', wave: 0, emo };
 }
 const deskArt = atelier(ctx);
+// De binnenranden van de acht schermen in de illustratie, in beeldpixels.
+const screenX = [514,768,1025,1283];
+const symbols = '01<>:+=/{}';
+function drawMonitor(slot,t) {
+  const i = SLOTS.indexOf(slot);
+  if (i < 0) return;
+  ctx.save();
+  ctx.setTransform(1,0,0,1,screenX[i%4],i<4 ? 341 : 559);
+  ctx.beginPath();
+  ctx.roundRect(0,0,65,37,2);
+  ctx.clip();
+  ctx.fillStyle = '#031b19';
+  ctx.fillRect(0,0,65,37);
+  ctx.font = 'bold 7px monospace';
+  for (let x=0;x<13;x++) {
+    const seed = i*47 + x*37 + x*x*13 + Math.floor(x/2);
+    const tick = Math.floor(t*(3+seed%5));
+    const head = (tick+seed)%10;
+    for (let y=0;y<6;y++) {
+      const age = (head-y+10)%10;
+      ctx.fillStyle = age===0 ? '#defff1' : age===1 ? '#58ff98' : age<4 ? '#29e17d' : '#0c633e';
+      ctx.fillText(symbols[(seed+y*13+Math.floor((tick+age)/10))%symbols.length],1+x*5,6+y*6);
+    }
+  }
+  ctx.restore();
+}
+
 function drawWorker(w, t) {
   const {x,y} = w.pos;
   const a = w.a, pose = poseFor(w, reduceMotion.matches ? 0 : t);
-  drawAvatar(w, { ...pose, seated:true }, 0, -1.5);
+  const back = a.status === 'working' || a.status === 'thinking';
+  if (back) drawMonitor(w.slot,reduceMotion.matches ? 0 : t);
+  drawAvatar(w, { ...pose, seated:true, back }, 0, back ? 1 : -1.5);
   const light = a.apiError ? '#ff756b' : LAMP[a.status];
   deskArt.oval(x+15.5,y-7.5,2.1,2.1,light,'#292135',.75);
   deskArt.oval(x+15,y-8,.65,.55,'#ffffffaa',null);
@@ -2205,7 +2295,7 @@ function openHelp() {
     ['🟠', 'Claude, Hermes of ChatGPT', 'Aan de hoek van het bureau staat een klein merkje: <b>C</b> oranje voor Claude, <b>H</b> blauw voor Hermes en <b>G</b> groen voor ChatGPT (Codex). Zo zie je in één oogopslag wie van welke kant komt, ook als ze aan hetzelfde project werken. In het kaartje en het Team-overzicht staat het er ook bij, met het model.'],
     ['🖥️', 'Het serverhok', 'Rechts staan drie racks, één per platform, met de quotumstand erop: <b>Claude</b>, <b>ChatGPT</b> en <b>OpenRouter</b>. Het grote percentage is je weekquotum (bij OpenRouter: hoeveel van je tegoed op is), met een ledbalk eronder. Klik op het serverhok voor de details over vensters, resettijd, kosten en tegoed.'],
 
-    ['🎭', 'Tekenfilmfiguren', 'Elke developer is één van de <b>tachtig</b> bekende tekenfilmfiguren, van SpongeBob, Pikachu en Homer Simpson tot Bender, Garfield, Boes en de Powerpuff Girls. Je naam en je uiterlijk horen bij elkaar. Bekijk alle tachtig figuren in de <a class="link" href="/#sprites" target="_blank" rel="noopener">avatargalerij</a>.'],
+    ['🎭', 'Tekenfilmfiguren', 'Elke developer is één van de <b>tachtig</b> bekende tekenfilmfiguren, van SpongeBob, Pikachu en Homer Simpson tot Bender, Garfield, Ferb en de Powerpuff Girls. Tijdens werk en denkwerk kijk je over hun schouder mee met groene coderegen. Wie op je wacht, draait zich naar je toe. Bekijk alle tachtig figuren in de <a class="link" href="/#sprites" target="_blank" rel="noopener">avatargalerij</a>.'],
 
     [lampHtml('#f7c948') + lampHtml('#5aa2ff'), 'Het lampje op het bureau', `${lampHtml('#f7c948')} werkt · ${lampHtml('#5aa2ff')} denkt na · ${lampHtml('#ff5a43')} wacht op jou · ${lampHtml('#3fd18b')} klaar.`],
     ['😤', 'Tien gezichtjes', 'Je ziet aan het gezicht hoe het gaat: <b>in de zone</b> (smalle ogen, typt snel), <b>nadenken</b> (kijkt schuin omhoog), <b>lezen</b> (kijkt omlaag), <b>wacht op jou</b> (wenkbrauwen op, mondje open), <b>blij</b> (klaar), <b>trots</b> (net klaar, rode wangen), <b>gefrustreerd</b> (een stap mislukte), <b>gestrest</b> (geheugen bijna vol, zweetdruppel), <b>slaperig</b> (al minuten stil, gaapt) en <b>verdrietig</b> (gestopt door een fout).'],
