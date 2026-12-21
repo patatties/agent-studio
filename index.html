@@ -486,13 +486,10 @@ const SP = [
   // 51-80
   { n: 'Randy Marsh', skin: S_TAN, hair: H_BLACK, mustache: H_BLACK, coat: '#9a7440', coat2: '#7a5a30', item: 1 },
   { n: 'Cosmo', kind: 'fairy', hair: '#8ad04a', hs: 1, wings: '#e4eef4', coat: '#4aa84a', coat2: '#f2c744', pants: '#4aa84a', shoe: '#3a8a3a', mitt: S_KID, blush: 1, item: 0 },
-  { n: 'Ed', skin: S_TAN, hair: H_BLACK, hs: 1, coat: '#f2c744', coat2: '#d83a2e', pants: '#3a5a8c', shoe: '#2a2830', mitt: S_TAN, item: 0 },
   { n: 'Butters Stotch', hair: H_BLOND, coat: '#7fc8e8', coat2: '#5aa8cc', mitt: '#7fc8e8', blush: 1, item: 2 },
   { n: 'Wanda', kind: 'fairy', hair: '#e86fa0', hs: 2, wings: '#e4eef4', coat: '#e86fa0', coat2: '#f2c744', pants: '#e86fa0', shoe: '#c2507e', mitt: S_KID, blush: 1, item: 0 },
-  { n: 'Edd (Double D)', skin: S_TAN, hair: H_BLACK, hat: 'beanie', hc: '#2a2830', hc2: '#d83a2e', coat: '#d83a2e', coat2: '#a82a22', pants: '#3a5a8c', shoe: '#2a2830', mitt: S_TAN, item: 0 },
   { n: 'Mr. Garrison', skin: S_TAN, hair: H_BROWN, glasses: 1, mustache: H_BROWN, coat: '#e0a03a', coat2: '#b87a24', pants: '#5a4a3a', item: 1 },
   { n: 'Meneer Krabs', kind: 'crab', skin: '#d83a2e', hair: '', hs: 8, coat: '#7fc8e8', coat2: '#5aa8cc', pants: '#2f5fc8', shoe: '#1d1730', mitt: '#d83a2e', item: 0 },
-  { n: 'Eddy', skin: S_TAN, hair: H_BLACK, hs: 1, coat: '#f2c744', coat2: '#3a5a8c', pants: '#3a5a8c', shoe: '#2a2830', mitt: S_TAN, item: 0 },
   { n: 'Mr. Mackey', skin: S_TAN, hair: H_BROWN, hs: 5, glasses: 1, coat: '#6a5a4a', coat2: '#4e4236', tie: '#3a6fc8', pants: '#4a4038', item: 1 },
   { n: 'Plankton', kind: 'plankton', skin: '#4a9a6a', hair: '', hs: 8, oneeye: 1, antenna: 1, coat: '#4a9a6a', pants: '#3a7a52', shoe: '#3a7a52', mitt: '#4a9a6a', item: 0 },
   { n: 'I.R. Baboon', kind: 'monkey', skin: '#8a5a3c', hair: '', hs: 8, coat: '#3a5fc8', coat2: '#f2c744', pants: '#3a3a44', shoe: '#2a2830', mitt: '#8a5a3c', item: 0 },
@@ -568,6 +565,10 @@ const LEGACY = [
   { n: 'Mintberry Crunch', hair: H_BLOND, hs: 1, mask: 1, coat: '#7a4fc0', coat2: '#7fe0b0', cape: '#7fe0b0', mitt: '#7fe0b0', pants: '#5a3a9a', item: 0 },
   { n: 'Mayor McDaniels', skin: S_TAN, hair: '#e8c25a', hs: 2, coat: '#3a5fa8', coat2: S_WHITE, lower: 'skirt', pants: '#2f4a80', blush: 1, item: 2 },
   { n: 'Al Gore', skin: S_TAN, hair: H_GREY, coat: '#3a3a4a', coat2: '#2a2a38', tie: '#d83a2e', pants: '#3a3a4a', item: 0 },
+  // Ed, Edd en Eddy zijn uit de naam-pool gehaald; bestaande agents met die naam houden wel hun uiterlijk.
+  { n: 'Ed', skin: S_TAN, hair: H_BLACK, hs: 1, coat: '#f2c744', coat2: '#d83a2e', pants: '#3a5a8c', shoe: '#2a2830', mitt: S_TAN, item: 0 },
+  { n: 'Edd (Double D)', skin: S_TAN, hair: H_BLACK, hat: 'beanie', hc: '#2a2830', hc2: '#d83a2e', coat: '#d83a2e', coat2: '#a82a22', pants: '#3a5a8c', shoe: '#2a2830', mitt: S_TAN, item: 0 },
+  { n: 'Eddy', skin: S_TAN, hair: H_BLACK, hs: 1, coat: '#f2c744', coat2: '#3a5a8c', pants: '#3a5a8c', shoe: '#2a2830', mitt: S_TAN, item: 0 },
 ].map((c) => ({ ...SP_DEF, name: c.n, ...c }));
 const LEGACY_BY_NAME = new Map(LEGACY.map((c) => [c.name, c]));
 
