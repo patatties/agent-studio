@@ -82,8 +82,9 @@ function touchProject(cwd) {
   return p;
 }
 
-// Tachtig tekenfilmfiguren; de volgorde is gelijk aan de kast in index.html.
+// Oude namen bij het hervatten van een sessie omzetten naar beschikbare avatars.
 function restoredName(name) {
+  if (/^Mojo Jojo(?: \d+)?$/.test(name)) return null;
   const replacements = new Map([['Arnold','Perry the Platypus'],['Dommel','Phineas'],['Boes','Ferb'],['Samurai Jack','Dr. Doofenshmirtz']]);
   return name?.replace(/^(.*?)(?= \d+$|$)/, base => replacements.get(base) || base);
 }
@@ -95,7 +96,7 @@ const NAMES = ['SpongeBob', 'Pikachu', 'Homer Simpson', 'Eric Cartman', 'Patrick
   'Stan Marsh', 'Clover', 'Alfred Jodocus Kwak', 'Garfield', 'Otto Rocket',
   'Kim Possible', 'Vegeta', 'Brian Griffin', 'Perry the Platypus', 'Courage',
   'Inspector Gadget', 'Yugi Muto', 'Dee Dee', 'Bubbles', 'Danny Phantom',
-  'Mojo Jojo', 'Phineas', 'Ferb', 'Sharon Spitz', 'Cow',
+  'Phineas', 'Ferb', 'Sharon Spitz', 'Cow',
   'Meneer Crocker', 'The Brain', 'Eek!', 'Andy Larkin', 'Tito Makani',
   'Randy Marsh', 'Cosmo', 'Ed', 'Butters Stotch', 'Wanda',
   'Edd (Double D)', 'Mr. Garrison', 'Meneer Krabs', 'Eddy', 'Mr. Mackey',
@@ -1243,6 +1244,8 @@ try {
     a.name = restoredName(a.name);
     agents.set(a.id, a);
   }
+  // Verdeel vrijgekomen namen pas als alle andere stoelen bekend zijn.
+  for (const a of agents.values()) if (!a.name) a.name = pickName(a.id);
   // Wie voor wie werkt moet ook na een herstart kloppen, ook als alleen de subagent bewaard bleef.
   for (const a of agents.values()) if (a.sub) { const p = agents.get(a.parent); if (p) a.boss = p.name; }
   for (const id of saved.jobs || []) jobSeen.add(id);

@@ -426,12 +426,12 @@ function mix(a, b, t) {
 // De werkvloer gebruikt vaste maten. De figuur zelf wordt op hogere resolutie getekend.
 const UW = 32, UH = 36;
 
-// Tachtig avatars uit de jaren 90/00, met het licht en de kleuren van de werkvloer.
+// Avatars, met het licht en de kleuren van de werkvloer.
 // Naam en uiterlijk horen bij elkaar: heet je SpongeBob, dan zie je eruit als SpongeBob.
 const S_BONE = '#e2ded4', S_KID = '#ffd9b8', S_TAN = '#f6c49c', S_TKID = '#f0b98a', S_DARK = '#8a5a3c', S_PALE = '#e6dcd6', S_WHITE = '#f2efe8', S_YEL = '#f7d03a', S_PEACH = '#f8c9a0', S_METAL = '#b9bcc8', S_TEAL = '#8fc9b8';
 const H_BLACK = '#241d2e', H_BROWN = '#6b4428', H_AUBURN = '#a8502a', H_BLOND = '#f0cf6a', H_GREY = '#b9bcc8', H_BLOND2 = '#f2d64a', H_LBLOND = '#e8d27a', H_LBROWN = '#a06a3a';
 const SP_DEF = { skin: S_KID, hair: H_BLACK, hs: 0, hat: '', hc: '', hc2: '', coat: '#7a4a2a', coat2: '', pants: '#3a5a8c', shoe: '#1d1730', mitt: '', lower: 'pants', item: 0, blush: 0, body: '', glasses: 0, mustache: '', beard: '', freckles: 0, tie: '', apron: '', scarf: '', cape: '', crutch: 0, horns: 0, mask: 0,
-  kind: '', nose: '', tail: '', collar: '', wings: '', shell: '', bigbrain: 0, oneeye: 0, buckteeth: 0, braces: 0, cigar: 0, antenna: 0, arrow: 0, hair2: 0, stripes: 0, stubble: 0, cheeks: 0, sailor: 0, cane: 0, patch: 0, medal: 0, rednose: 0 };
+  kind: '', nose: '', tail: '', collar: '', wings: '', shell: '', oneeye: 0, buckteeth: 0, braces: 0, cigar: 0, antenna: 0, arrow: 0, hair2: 0, stripes: 0, stubble: 0, cheeks: 0, sailor: 0, cane: 0, patch: 0, medal: 0, rednose: 0 };
 const SP = [
   // 1-50
   { n: 'SpongeBob', kind: 'sponge', skin: '#f7d84a', hair: '', hs: 8, tie: '#d83a2e', pants: '#8a5a2e', shoe: '#2a2430', mitt: '#f7d84a', item: 0 },
@@ -474,7 +474,6 @@ const SP = [
   { n: 'Dee Dee', hair: H_BLOND, hs: 16, coat: '#e86fa0', coat2: '#c2507e', lower: 'skirt', pants: '#f4f4ec', shoe: '#e86fa0', mitt: '#e86fa0', blush: 1, item: 0 },
   { n: 'Bubbles', hair: H_BLOND, hs: 16, coat: '#4a8fe0', coat2: '#2f6fd0', lower: 'skirt', pants: '#f4f4ec', shoe: '#2a2830', mitt: '#4a8fe0', blush: 1, item: 0 },
   { n: 'Danny Phantom', hair: '#f4f6fa', hs: 4, coat: '#2a2830', coat2: '#f4f6fa', pants: '#2a2830', shoe: '#f4f6fa', mitt: '#f4f6fa', item: 0 },
-  { n: 'Mojo Jojo', kind: 'monkey', skin: '#4a9a4a', hair: '', hs: 8, bigbrain: 1, cape: '#7a4fc0', coat: '#4a9a4a', coat2: '#3a7a3a', pants: '#4a9a4a', shoe: '#3a7a3a', mitt: '#4a9a4a', item: 0 },
   { n: 'Phineas', unit: 2, skin: '#ede4cf', hair: '', hs: 8, coat: '#36858a', hc: '#93fff2', mitt: '#e9dfce', pants: '#383748' },
   { n: 'Ferb', unit: 3, skin: '#ede4cf', hair: '', hs: 8, coat: '#de815b', hc: '#ffed95', mitt: '#e9dfce', pants: '#383748' },
   { n: 'Sharon Spitz', hair: H_BLOND, hs: 2, braces: 1, coat: '#4f9a8a', coat2: '#3a7a6a', pants: '#3a5a8c', shoe: '#2a2830', blush: 1, item: 0 },
@@ -635,9 +634,14 @@ function drawUnit({round,oval,line,light,pair},c,p) {
 function drawBack(a,c,p) {
   const {g,oval,line,round,shape,pair,light} = a;
   const fabric = light(c.coat,47,83);
+  if (p.board) pair(() => {
+    round(34,75,15,28,5,light(c.pants,76,103));
+    round(31,98,18,9,4,c.shoe);
+  });
   pair(side => {
+    if (p.board && side === p.board) return;
     g.save();
-    g.translate(0,p.hands === (side<0 ? 1 : 2) ? -3 : 0);
+    g.translate(0,p.board ? 14 : p.hands === (side<0 ? 1 : 2) ? -3 : 0);
     oval(25,49,6,6,light(c.mitt || c.skin,40,58));
     shape('M34 59 Q30 61 30 53 L19 52 C10 75 28 81 39 73Z',fabric);
     line('M20 56 l8 1','#fff7cc88',2);
@@ -662,6 +666,7 @@ function drawBack(a,c,p) {
     drawHat(a,c,true);
   }
   g.restore();
+  if (p.board) return;
   shape('M28 75 Q28 68 35 67 Q50 64 65 67 Q72 68 72 75 L69 90 Q68 94 62 94 H38 Q32 94 31 90Z',light('#42415a',64,95));
   line('M32 75 Q33 70 39 70 Q54 68 66 71','#938699',1.6);
   round(40,78,20,5,2,'#242135',null);
@@ -670,7 +675,7 @@ function drawBack(a,c,p) {
 
 function devFrame(seed, pose = {}) {
   const c = SP_BY_NAME.get(seed) || LEGACY_BY_NAME.get(seed) || SP[hash(seed) % SP.length];
-  const key = [c.name,pose.emo,pose.mood,pose.blink,pose.yawn,pose.hands,pose.wave,pose.step,pose.cup,pose.seated,pose.back].join('|');
+  const key = [c.name,pose.emo,pose.mood,pose.blink,pose.yawn,pose.hands,pose.wave,pose.step,pose.cup,pose.seated,pose.back,pose.board,pose.profile].join('|');
   if (devCache.has(key)) return devCache.get(key);
   const canvas = document.createElement('canvas');
   canvas.width = 200; canvas.height = 224;
@@ -679,7 +684,7 @@ function devFrame(seed, pose = {}) {
   const emo = pose.emo || ({ wave:'wacht', think:'denkt', happy:'blij' }[pose.mood] || 'kalm');
   if (pose.back) drawBack(a,c,pose);
   else {
-    drawOutfit(a,c,pose);
+    if (!pose.profile) drawOutfit(a,c,pose);
     a.g.save();
     a.g.translate(50,59);
     a.g.rotate(({denkt:-.095, sip:.075, blij:.045, moe:.09, boos:-.045})[emo] || 0);
@@ -689,10 +694,14 @@ function devFrame(seed, pose = {}) {
       drawHead(a,c);
       drawHair(a,c);
       drawHat(a,c);
+      if (pose.profile && emo !== 'wacht') {
+        a.g.translate(17,2);
+        a.g.scale(.8,1);
+      }
       drawExpression(a,c,emo,pose);
     }
     a.g.restore();
-    drawHands(a,c,pose);
+    if (!pose.profile) drawHands(a,c,pose);
   }
   // Houd ook bij langdurig gebruik het aantal opgeslagen houdingen begrensd.
   if (devCache.size >= 192) devCache.delete(devCache.keys().next().value);
@@ -859,10 +868,6 @@ function drawHead(a,c,back = false) {
   else if (c.antenna) {
     line('M50 21 V9',INK,3);
     oval(50,8,4,4,light('#eb6053',4,10));
-  }
-  if (c.bigbrain) {
-    round(25,14,50,21,9,light('#ece6eb',14,34));
-    line('M31 28 L37 21 L43 28 L50 21 L57 28 L63 21 L69 28','#785895',3);
   }
   if (k === 'crab' || k === 'snail') pair(() => {
     line('M40 41 L36 22',INK,7);
@@ -1406,6 +1411,102 @@ function drawWorker(w, t) {
   deskArt.oval(x+15,y-8,.65,.55,'#ffffffaa',null);
 }
 
+function drawPlan(t) {
+  const {round,line,oval} = deskArt;
+  ctx.save();
+  ctx.setTransform(1,0,0,1,0,0);
+  // Een stroomschema met twee vertakkingen en gekleurde plakbriefjes.
+  const pen = '#27527a';
+  round(169,550,42,13,3,'#bde7f5',pen,2);
+  line('M179 556 H201 M190 563 V573 H157 V582 M190 573 H221 V582',pen,2);
+  for (const x of [157,221]) {
+    const color = x===157 ? '#29897b' : '#ba5457';
+    round(x-16,582,32,14,3,x===157 ? '#c1f0dc' : '#ffdbbf',color,2);
+    line('M'+(x-8)+' 589 h16',color,2);
+    const n = Math.floor(t*1.5+x)%4;
+    for (let i=0;i<3;i++) oval(x-8+i*8,604,2,2,i<n ? color : '#acaab7',null);
+  }
+  round(132,551,13,12,1,'#ffcb59','#d49e48',1);
+  round(235,557,13,12,1,'#f28a85','#c36a61',1);
+  ctx.restore();
+}
+
+function drawSeated(w,pose,busy) {
+  // Lokale oorsprong op het zitkussen. Spiegel de volledige werkplek aan de overkant.
+  const {oval,line,round,shape,light} = deskArt;
+  const c = SP_BY_NAME.get(w.a.name) || LEGACY_BY_NAME.get(w.a.name) || SP[hash(w.a.name)%SP.length];
+  const front = w.slot === MEETING[0] || w.slot === MEETING[1];
+  const edge = front ? 26 : 20;
+  const coat = light(c.coat,-38,-4);
+  const pants = light(c.pants,-10,15);
+  const hand = c.mitt || c.skin;
+  ctx.scale(w.slot.side,1);
+  // Zitting, contactschaduw en benen achter de rand van het tafelblad.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-25,-20,edge+24,48);
+  ctx.clip();
+  round(-15,-4,edge+17,10,4,light('#f2cfa0',-5,6));
+  oval(3,-3,17,4,'#89453388',null);
+  shape('M-7 -14 Q3 -16 17 -12 Q24 -10 23 3 L22 18 H12 L10 0 Q-10 4 -9 -6Z',pants);
+  shape('M12 14 H22 Q31 17 28 22 H12Z',c.shoe);
+  line('M14 20 H26','#e7c9a8',1.5);
+  ctx.restore();
+  shape('M-11 -7 Q-16 -23 -6 -37 L8 -35 Q16 -27 13 -10 Q6 -4 -11 -7Z',coat);
+  // Verre arm en toetsenbord liggen achter het hoofd.
+  line('M8 -29 L17 -24 L29 -27',INK,10);
+  line('M8 -29 L17 -24 L29 -27',c.coat,6);
+  oval(edge+14,-17,21,6,'#582f3477',null);
+  shape('M17 -26 L47 -26 L54 -16 L23 -16Z','#aebbd0');
+  line('M23 -23 L39 -23 M25 -20 H41','#47516a',2);
+  oval(29,-26+(pose.hands===1 ? -2 : 0),6,4,hand);
+  // Het scherm staat schuin naar de gebruiker.
+  shape('M38 -21 L42 -47 Q43 -50 46 -49 L59 -43 L54 -15Z','#414158');
+  shape('M41 -23 L45 -46 L56 -41 L52 -19Z','#10252a',null);
+  for (let i=0;i<5;i++) {
+    const x = 46-i*.6, y = -42+i*3.6;
+    line('M'+x+' '+y+' l'+(i%2 ? 4 : 7)+' 2',busy ? (i===pose.hands ? '#c1ffe4' : '#52dc9a') : '#9bb8d1',1.5);
+  }
+  ctx.drawImage(devFrame(w.a.name,{...pose,profile:true}),-35,-80,80,90);
+  const lift = pose.hands===2 ? 3 : 0;
+  line('M-4 -26 Q-3 -13 5 -14 L22 -18',INK,12);
+  line('M-4 -26 Q-3 -13 5 -14 L22 -18',c.coat,8);
+  oval(23,-19-lift,6,5,hand);
+  // De lichte rugleuning omsluit de heup en valt over de mouw.
+  shape('M-18 1 L-26 -34 Q-22 -48 -14 -44 L-7 -7 Q-6 0 -18 1Z',light('#e7bd90',-45,3));
+  line('M-23 -33 L-17 -9','#ffedc8',3);
+  line('M-10 -4 L-17 -39','#a4684e',1.5);
+}
+
+function drawMeeting(w,t) {
+  const {side,board} = w.slot, pose = poseFor(w,t), {oval,line,round,shape} = deskArt;
+  const busy = ['working','thinking'].includes(w.a.status);
+  const x = w.pos.x*S, y = w.pos.y*S;
+  ctx.save();
+  ctx.setTransform(1,0,0,1,x,y);
+  ctx.imageSmoothingEnabled = true;
+  oval(0,0,25,5,'#20192d55',null);
+  if (board) {
+    ctx.drawImage(devFrame(w.a.name,{...pose,back:busy,board:side}),-44,-98,88,98);
+    if (busy) {
+      ctx.scale(side,1);
+      const lift = Math.sin(t*4+w.ph)*4;
+      ctx.save();
+      ctx.translate(0,lift);
+      line('M21 -37 Q30 -40 33 -59',INK,10);
+      line('M21 -37 Q30 -40 33 -59','#e4c6a9',6);
+      line('M31 -56 L41 -67',INK,5);
+      line('M31 -56 L38 -64','#f7f1dc',3);
+      oval(33,-57,5,5,'#f1cead');
+      ctx.restore();
+    }
+  } else {
+    drawSeated(w,pose,busy);
+  }
+  oval(board && !busy ? -26*side : -26,board ? -22 : -6,5,5,w.a.apiError ? '#ff756b' : LAMP[w.a.status]);
+  ctx.restore();
+}
+
 function drawCourier(c) {
   if (!c.from.pos || !c.to.pos) return;
   const p = clamp(c.age / c.dur, 0, 1), e = p * p * (3 - 2 * p);
@@ -1439,28 +1540,62 @@ function changeFloor(delta) {
 }
 $('#prev').onclick = () => changeFloor(-1);
 $('#next').onclick = () => changeFloor(1);
+// Twee laptops vooraan, twee plekken bij het bord en nog twee laptops achteraan.
+const MEETING = [[99,801],[266,801],[132,672],[244,672],[109,743],[256,743]]
+  .map(([x,y],i) => ({x:x/S, y:y/S, meeting:true, board:i===2 || i===3, side:i%2 ? -1 : 1}));
+
+function planFloors(list) {
+  const desks = [], teams = new Map(), pages = [];
+  for (const w of list) {
+    if (w.lounge) continue;
+    desks.push(w);
+    const team = w.a.projectName || w.a.project || w.id;
+    if (!teams.has(team)) teams.set(team,[]);
+    teams.get(team).push(w);
+  }
+  // Bij gelijke grootte gaat het eerst binnengekomen team voor.
+  const groups = [...teams.values()].filter(team => team.length > 1);
+  let remaining = desks.concat(list.filter(w => w.lounge));
+  do {
+    let meeting = [];
+    if (remaining.filter(w => !w.lounge).length > SLOTS.length) {
+      const largest = groups.reduce((best,team) => team.length > best.length ? team : best, []);
+      if (largest.length > 1) {
+        meeting = largest.slice(0,MEETING.length);
+        remaining = remaining.filter(w => !meeting.includes(w));
+      }
+    }
+    const office = remaining.splice(0,SLOTS.length);
+    pages.push({office,meeting});
+    if (remaining.length) {
+      const rest = new Set(remaining);
+      for (let i=0;i<groups.length;i++) groups[i] = groups[i].filter(w => rest.has(w));
+    }
+  } while (remaining.length);
+  return pages;
+}
+
 function assignSlots() {
   const list = [...workers.values()].filter(w => !w.dying && !outOfFocus(w.a.project));
-  // Geef de eerste werkplekken aan wie bezig is, daarna aan wie al pauze heeft.
-  if (list.length > SLOTS.length) list.sort((a,b) => Number(a.lounge) - Number(b.lounge));
-  floors = Math.max(1, Math.ceil(list.length / SLOTS.length));
+  const pages = list.length > SLOTS.length ? planFloors(list) : [{office:list,meeting:[]}];
+  floors = pages.length;
   floor = Math.min(floor, floors - 1);
   if ($('#pages').hidden !== (floors === 1)) $('#pages').hidden = floors === 1;
   setText($('#level'), 'Verdieping ' + (floor + 1) + ' / ' + floors);
-  const page = list.slice(floor * SLOTS.length, (floor + 1) * SLOTS.length);
-  // Houd bij vertrek van een collega de andere stoelen bezet.
-  const available = SLOTS.filter(slot => !page.some(w => w.slot === slot));
+  const {office,meeting} = pages[floor];
+  const available = SLOTS.filter(slot => !office.some(w => w.slot === slot));
   for (const w of workers.values()) {
     if (w.dying) continue;
-    const i = page.indexOf(w);
-    if (i < 0) {
+    const i = meeting.indexOf(w);
+    if (i < 0 && !office.includes(w)) {
       w.tx = w.pos = w.slot = w.at = undefined;
       w.route = null; w.initial = true;
       continue;
     }
-    const slot = w.slot || available.shift();
+    const slot = i >= 0 ? MEETING[i] : SLOTS.includes(w.slot) ? w.slot : available.shift();
     w.slot = slot;
-    w.tx = slot.x; w.ty = slot.y; w.seat = 'bureau:' + SLOTS.indexOf(slot);
+    w.tx = slot.x; w.ty = slot.y;
+    w.seat = i >= 0 ? 'zaal:' + i : 'bureau:' + SLOTS.indexOf(slot);
   }
 }
 
@@ -1473,7 +1608,12 @@ function floorGrid(self) {
   };
   // Houd de looppaden tussen de vaste bureaus, de koffiehoek en de deur vrij.
   block(0, 0, W, 290 / S);
-  block(0, 490 / S, 360 / S, H);
+  // Houd de doorgang rechts van de vergadertafel open.
+  block(0, 490/S, 360/S, 625/S);
+  block(0, 625/S, 48/S, H);
+  block(320/S, 625/S, 360/S, 712/S);
+  block(320/S, 838/S, 360/S, H);
+  block(130/S, 692/S, 235/S, 850/S);
   block(1460 / S, 0, W, H);
   block(0, 795 / S, 780 / S, H);
   block(1000 / S, 795 / S, W, H);
@@ -1661,9 +1801,12 @@ function frame() {
   ctx.clearRect(0, 0, W, H);
   const ws = [...workers.values()].filter(w => w.pos && !outOfFocus(w.a.project)).sort((a,b) => a.pos.y - b.pos.y);
   drawGames(t);
+  const phase = reduceMotion.matches ? 0 : t;
+  if (ws.some(w => w.slot?.meeting && !w.dying)) drawPlan(phase);
   for (const w of ws) {
     if (w.route) drawWalker(w, t);
     else if (w.lounge && w.act) drawLounger(w, t);
+    else if (w.slot?.meeting) drawMeeting(w,phase);
     else { drawWorker(w, t); drawSleepy(w, t); }
   }
   drawDarts(t);
@@ -1701,7 +1844,7 @@ function statItems(r) {
 }
 function placeDom() {
   for (const w of workers.values()) {
-    if (!w.slot || w.dying || outOfFocus(w.a.project)) {
+    if (!w.slot || (w.slot.meeting && w.slot !== MEETING[0]) || w.dying || outOfFocus(w.a.project)) {
       if (w.badge && !w.badge.hidden) w.badge.hidden = true;
       continue;
     }
@@ -1727,11 +1870,11 @@ function placeDom() {
     const [mark,name,close] = w.badge.children;
     mark.textContent = ENGINE_MARK[engineKey(a)].letter;
     mark.style.background = colors[engineLabel(a)];
-    name.textContent = a.projectName || r?.name || a.deskLabel;
+    name.textContent = (w.slot.meeting ? 'Zaal · ' : '') + (a.projectName || r?.name || a.deskLabel);
     name.title = name.textContent + ' · Klik om te hernoemen\n' + (r ? statItems(r).map(([,v,l]) => l + ': ' + v).join('\n') : '');
     close.hidden = a.sub || a.status !== 'idle';
-    w.badge.style.left = w.slot.x / W * 100 + '%';
-    w.badge.style.top = (w.slot.y + 2) / H * 100 + '%';
+    w.badge.style.left = (w.slot.meeting ? 182/S : w.slot.x) / W * 100 + '%';
+    w.badge.style.top = (w.slot.meeting ? 868/S : w.slot.y + 2) / H * 100 + '%';
     w.badge.style.setProperty('--dot', a.apiError ? '#ff756b' : LAMP[a.status]);
   }
 }
@@ -2157,7 +2300,14 @@ $('#focusbar').onclick = () => setFocus(null);
 function workerAt(cx, cy) {
   const rect = cv.getBoundingClientRect();
   const x = (cx - rect.left) * W / rect.width, y = (cy - rect.top) * H / rect.height;
-  for (const w of workers.values()) if (w.pos && !w.dying && !outOfFocus(w.a.project) && Math.abs(x - w.pos.x) < UW / 2 && y < w.pos.y + 4 && y > w.pos.y - UH - 8) return w;
+  for (const w of [...workers.values()].sort((a,b) => (b.pos?.y || 0) - (a.pos?.y || 0))) {
+    if (!w.pos || w.dying || outOfFocus(w.a.project)) continue;
+    if (w.slot?.meeting && !w.route) {
+      const dx = (x - w.pos.x)*S*w.slot.side, dy = (y - w.pos.y)*S;
+      if (w.slot.board ? Math.abs(dx)<33 && dy>-92 && dy<1
+        : dx>-31 && dx<60 && dy>-76 && dy<3 && (dx<35 || dy>-50)) return w;
+    } else if (Math.abs(x-w.pos.x)<UW/2 && y<w.pos.y+4 && y>w.pos.y-UH-8) return w;
+  }
   return null;
 }
 function showHover(w, cx, cy) {
@@ -2288,14 +2438,14 @@ $('#team-btn').onclick = openTeam;
 function lampHtml(c) { return `<span class="lamp" style="background:${c}"></span>`; }
 function openHelp() {
   const items = [
-    ['🏢', 'Kantoor', 'Klik op een agent voor de opdracht en de laatste stappen. Klik op de projectnaam om het project te hernoemen. Druk op <kbd>F</kbd> voor één project. Met de pijlen onder de vloer wissel je van verdieping als er meer dan acht agents zijn.'],
+    ['🏢', 'Kantoor', 'Klik op een agent voor de opdracht en de laatste stappen. Klik op de projectnaam om het project te hernoemen. Druk op <kbd>F</kbd> voor één project. Bij meer dan acht agents aan het werk krijgt het grootste team de vergaderzaal met vier laptops en twee plekken bij het whiteboard. Met de pijlen onder de vloer wissel je van verdieping.'],
     ['📊', 'Overzicht', 'Hier vind je alle agents, ook wie al naar huis is. Filter op status of open een kaart voor de details. De klok toont de tijd sinds de laatste stap. Verbruik toont het gebruikte weekquotum of het verbruikte tegoed. Klik voor details.'],
     ['☕', 'Pauze', 'Na 30 seconden rust gaat een agent naar de koffiehoek als er plek is. Na 15 minuten gaat hij naar huis. Een nieuwe opdracht brengt hem terug.'],
 
     ['🟠', 'Claude, Hermes of ChatGPT', 'Aan de hoek van het bureau staat een klein merkje: <b>C</b> oranje voor Claude, <b>H</b> blauw voor Hermes en <b>G</b> groen voor ChatGPT (Codex). Zo zie je in één oogopslag wie van welke kant komt, ook als ze aan hetzelfde project werken. In het kaartje en het Team-overzicht staat het er ook bij, met het model.'],
     ['🖥️', 'Het serverhok', 'Rechts staan drie racks, één per platform, met de quotumstand erop: <b>Claude</b>, <b>ChatGPT</b> en <b>OpenRouter</b>. Het grote percentage is je weekquotum (bij OpenRouter: hoeveel van je tegoed op is), met een ledbalk eronder. Klik op het serverhok voor de details over vensters, resettijd, kosten en tegoed.'],
 
-    ['🎭', 'Tekenfilmfiguren', 'Elke developer is één van de <b>tachtig</b> bekende tekenfilmfiguren, van SpongeBob, Pikachu en Homer Simpson tot Bender, Garfield, Ferb en de Powerpuff Girls. Tijdens werk en denkwerk kijk je over hun schouder mee met groene coderegen. Wie op je wacht, draait zich naar je toe. Bekijk alle tachtig figuren in de <a class="link" href="/#sprites" target="_blank" rel="noopener">avatargalerij</a>.'],
+    ['🎭', 'Tekenfilmfiguren', 'Elke developer krijgt een van de <b>79</b> avatars, van SpongeBob, Pikachu en Homer Simpson tot Bender, Garfield, Ferb en de Powerpuff Girls. Tijdens werk en denkwerk kijk je over hun schouder mee met groene coderegen. Wie op je wacht, draait zich naar je toe. Bekijk alle figuren in de <a class="link" href="/#sprites" target="_blank" rel="noopener">avatargalerij</a>.'],
 
     [lampHtml('#f7c948') + lampHtml('#5aa2ff'), 'Het lampje op het bureau', `${lampHtml('#f7c948')} werkt · ${lampHtml('#5aa2ff')} denkt na · ${lampHtml('#ff5a43')} wacht op jou · ${lampHtml('#3fd18b')} klaar.`],
     ['😤', 'Tien gezichtjes', 'Je ziet aan het gezicht hoe het gaat: <b>in de zone</b> (smalle ogen, typt snel), <b>nadenken</b> (kijkt schuin omhoog), <b>lezen</b> (kijkt omlaag), <b>wacht op jou</b> (wenkbrauwen op, mondje open), <b>blij</b> (klaar), <b>trots</b> (net klaar, rode wangen), <b>gefrustreerd</b> (een stap mislukte), <b>gestrest</b> (geheugen bijna vol, zweetdruppel), <b>slaperig</b> (al minuten stil, gaapt) en <b>verdrietig</b> (gestopt door een fout).'],
@@ -2380,7 +2530,7 @@ function panelExtras(a, stream) {
 
 // ───────────────────────── start ─────────────────────────
 if (location.hash === '#sprites') {
-  document.body.classList.add('gallery');               // galerij met alle tachtig figuren, van top tot teen
+  document.body.classList.add('gallery');               // galerij met alle figuren, van top tot teen
   for (const id of ['#bar', '#quota', '#openrouter', '#gpt']) $(id).style.display = 'none';
   const gallery = el('section','gallery-list');
   document.body.append(gallery);
