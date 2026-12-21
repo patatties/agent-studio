@@ -13,7 +13,7 @@ Bij het openen haalt het dashboard direct de actuele stand op. Als de liveverbin
 **Kantoor** opent standaard. Elke verdieping heeft acht bureaus. Zodra er te weinig bureaus zijn, verhuist het grootste team naar de vergaderzaal. Daar zijn vier laptops en twee plekken bij het whiteboard. Grotere teams gebruiken ook de bureaus. Is er dan nog ruimte tekort, dan wissel je onderaan van verdieping. Klik op een agent om zijn opdracht en laatste stappen te bekijken. Beweeg over een projectnaam voor de cijfers van vandaag of klik om het project te hernoemen. Projecten met dezelfde naam vormen één team.
 
 - Het lampje is geel tijdens het werk, blauw tijdens het nadenken, rood als iemand op je wacht en groen als het werk klaar is. Bij een fout blijft het lampje rood. Met `W` ga je naar de volgende agent die wacht.
-- Een envelop gaat van de opdrachtgever naar een helper en weer terug. Na 30 seconden rust is er plaats voor twee agents in de koffiehoek. Na 15 minuten gaan ze naar huis. Met een nieuwe opdracht komen ze terug.
+- Een envelop gaat van de opdrachtgever naar een helper en weer terug. Na 30 seconden rust is er plaats voor zes agents in de kantine linksboven: twee zitplaatsen aan het ronde tafeltje en vier staanplaatsen bij de bar. Na 15 minuten gaan ze naar huis. Met een nieuwe opdracht komen ze terug.
 - Met het kruisje haal je een afgeronde agent van de vloer. Dat verandert niets aan de sessie zelf. Geef opdrachten, antwoorden en toestemming in de app van de agent.
 - Klik op het serverhok voor de resterende quota, resettijden en kosten. De meters op de rekken tonen het gebruikte weekquotum van Claude en ChatGPT en het verbruikte tegoed van OpenRouter. Een streepje betekent dat de stand onbekend is.
 
